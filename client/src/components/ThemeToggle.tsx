@@ -1,20 +1,19 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import React from 'react';
 import { useApp } from '../context/AppContext';
 
 interface ThemeToggleProps {
   /** Icons only (phone header). */
   compact?: boolean;
-  /** Stretch to the container width with three equal segments (sidebar). */
+  /** Stretch to the container width with equal segments (sidebar). */
   fullWidth?: boolean;
 }
 
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false, fullWidth = false }) => {
   const { settings, updateSettings } = useApp();
-  const options: { value: 'light' | 'dark' | 'system'; label: string; icon: React.ReactNode }[] = [
+  const options: { value: 'light' | 'dark'; label: string; icon: React.ReactNode }[] = [
     { value: 'light', label: 'Light', icon: <Sun className="w-3.5 h-3.5 shrink-0" /> },
     { value: 'dark', label: 'Dark', icon: <Moon className="w-3.5 h-3.5 shrink-0" /> },
-    { value: 'system', label: 'System', icon: <Monitor className="w-3.5 h-3.5 shrink-0" /> },
   ];
 
   return (

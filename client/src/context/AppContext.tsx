@@ -57,16 +57,24 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+/** Copy of the theme setting in this browser, used before settings arrive from the server. */
+const THEME_CACHE_KEY = 'ledgerity_theme';
+
+function readCachedTheme(): 'light' | 'dark' {
+  try {
+    return window.localStorage.getItem(THEME_CACHE_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  // Start in the last theme used on this device (dark the first time), so the page doesn't
+  // flash the wrong theme while settings load
+  const [settings, setSettings] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, theme: readCachedTheme() }));
   const [ready, setReady] = useState(false);
   const [serverOnline, setServerOnline] = useState(true);
   const [initialLoadError, setInitialLoadError] = useState<string | null>(null);
-  const [systemDark, setSystemDark] = useState<boolean>(() =>
-    typeof window !== 'undefined' && window.matchMedia
-      ? window.matchMedia('(prefers-color-scheme: dark)').matches
-      : false
-  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
@@ -93,22 +101,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener(SERVER_STATUS_EVENT, onStatus);
   }, [ready, refreshContext]);
 
-  useEffect(() => {
-    if (!window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-
-  const resolvedTheme: 'light' | 'dark' = useMemo(() => {
-    if (settings.theme === 'dark') return 'dark';
-    if (settings.theme === 'light') return 'light';
-    return systemDark ? 'dark' : 'light';
-  }, [settings.theme, systemDark]);
+  const resolvedTheme: 'light' | 'dark' = settings.theme === 'light' ? 'light' : 'dark';
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+    try {
+      window.localStorage.setItem(THEME_CACHE_KEY, resolvedTheme);
+    } catch {
+      // storage unavailable: the saved setting still applies once loaded
+    }
   }, [resolvedTheme]);
 
   const updateSettings = useCallback(async (patch: Partial<Settings>) => {

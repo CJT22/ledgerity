@@ -23,7 +23,7 @@ export interface Settings {
   currencyCode: string;
   locale: string;
   dateFormat: string;
-  theme: 'light' | 'dark' | 'system';
+  theme: 'light' | 'dark';
   cutoffDays: number[]; // default [10, 25]
   defaultWeekendRule: WeekendRule; // default 'none'
   upcomingHorizonMonths: number; // default 12

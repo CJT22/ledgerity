@@ -107,6 +107,7 @@ class MockApiClient implements ApiClient {
             ...withIncomeDefaults(parsed),
             settings: {
               ...parsed.settings,
+              theme: parsed.settings.theme === 'light' ? 'light' : 'dark',
               lanAccess: parsed.settings.lanAccess ?? false,
               setupComplete: parsed.settings.setupComplete ?? true,
             },

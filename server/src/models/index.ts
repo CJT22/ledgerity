@@ -38,6 +38,8 @@ export class SettingsRepo {
     for (const k of Object.keys(DEFAULT_SETTINGS)) {
       if (k in stored) out[k] = stored[k];
     }
+    // "system" was removed in 2.3.0: anything but light means dark
+    if (out.theme !== 'light') out.theme = 'dark';
     return out as unknown as Settings;
   }
 

@@ -3,6 +3,18 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] - 2026-11-30
+
+### Changed
+- The theme choice is now just **Light** or **Dark**; **System** has been removed. Ledgerity starts in **Dark** until you pick otherwise, and remembers your choice. This browser also keeps a copy of it, so the page opens straight in your theme without a flash of the other one.
+
+### Fixed
+- The version number shown in the app could stay on an older number while the development server kept running. The server now restarts itself when the version changes, so the number shown is always current.
+
+### Upgrading
+- If you had **System** selected, Ledgerity switches to **Dark**. Pick **Light** in **Settings** or at the bottom of the sidebar if you prefer it.
+- JSON backups that use the **System** theme still import, in dark mode.
+
 ## [2.2.0] - 2026-11-30
 
 ### Added

@@ -29,7 +29,7 @@ export function createSeedState(today = todayISODate()): AppState {
     currencyCode: 'PHP',
     locale: 'en-PH',
     dateFormat: 'MMM d, yyyy',
-    theme: 'system',
+    theme: 'dark',
     cutoffDays: [10, 25],
     defaultWeekendRule: 'next_business_day',
     upcomingHorizonMonths: 12,

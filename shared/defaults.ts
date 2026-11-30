@@ -4,7 +4,7 @@ export const DEFAULT_SETTINGS: Settings = {
   currencyCode: 'PHP',
   locale: 'en-PH',
   dateFormat: 'MMM d, yyyy',
-  theme: 'system',
+  theme: 'dark',
   cutoffDays: [10, 25],
   defaultWeekendRule: 'none',
   upcomingHorizonMonths: 12,

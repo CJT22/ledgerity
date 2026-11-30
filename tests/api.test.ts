@@ -650,6 +650,33 @@ describe('Income API', () => {
   });
 });
 
+describe('theme setting', () => {
+  let t: Awaited<ReturnType<typeof startServer>>;
+  beforeAll(async () => {
+    t = await startServer(':memory:');
+  });
+  afterAll(() => t.close());
+
+  it('only offers light and dark, and reads the old "system" choice as dark', async () => {
+    expect((await t.call('GET', '/settings')).data.theme).toBe('dark');
+    expect((await t.call('PATCH', '/settings', { theme: 'system' })).status).toBe(400);
+    expect((await t.call('PATCH', '/settings', { theme: 'light' })).data.theme).toBe('light');
+
+    // A value saved by an older version
+    t.models.settings.set({ theme: 'system' as any });
+    expect((await t.call('GET', '/settings')).data.theme).toBe('dark');
+
+    // Older backups with "system" still import
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    const restored = await t.call('POST', '/import/backup.json', {
+      ...backup,
+      settings: { ...backup.settings, theme: 'system' },
+    });
+    expect(restored.status).toBe(200);
+    expect(restored.data.settings.theme).toBe('dark');
+  });
+});
+
 describe('migration 6 (Income page)', () => {
   it('keeps exclusions, leaves old projections without income and allows the new exclusion types', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledgerity-mig6-'));

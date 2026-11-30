@@ -61,7 +61,7 @@ const settingsBase = z.object({
   currencyCode: z.string().regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code'),
   locale: text(35),
   dateFormat: text(40),
-  theme: z.enum(['light', 'dark', 'system']),
+  theme: z.enum(['light', 'dark']),
   cutoffDays: z.array(z.number().int().min(1).max(31)).min(1).max(4),
   defaultWeekendRule: weekendRule,
   upcomingHorizonMonths: z.number().int().min(1).max(120),
@@ -73,6 +73,8 @@ const settingsBase = z.object({
 export const settingsPatchSchema = settingsBase.partial();
 /** Settings inside a backup file; older files (AI Studio demo) have no lanAccess. */
 const settingsInBackupSchema = settingsBase.extend({
+  // "system" was removed in 2.3.0; such backups open in dark mode
+  theme: z.enum(['light', 'dark', 'system']).transform((t) => (t === 'light' ? 'light' : 'dark')),
   lanAccess: z.boolean().default(false),
   setupComplete: z.boolean().default(true),
 });

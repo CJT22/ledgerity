@@ -2,14 +2,30 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, Plugin } from 'vite';
 
 const API_PORT = Number(process.env.LEDGERITY_PORT ?? 5174);
-const pkg = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8'));
+const pkgPath = path.resolve(import.meta.dirname, 'package.json');
+const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+
+/**
+ * The version shown in the UI is read from package.json when Vite starts. Restart the dev
+ * server when package.json changes (e.g. `npm version`), so the shown version never goes stale.
+ */
+const restartOnVersionChange = (): Plugin => ({
+  name: 'ledgerity-restart-on-version-change',
+  apply: 'serve',
+  configureServer(server) {
+    server.watcher.add(pkgPath);
+    server.watcher.on('change', (file) => {
+      if (path.resolve(file) === pkgPath) void server.restart();
+    });
+  },
+});
 
 export default defineConfig({
   root: path.resolve(import.meta.dirname, 'client'),
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), restartOnVersionChange()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
