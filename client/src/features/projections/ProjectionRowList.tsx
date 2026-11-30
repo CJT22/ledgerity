@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   CalendarCog,
+  CircleCheck,
+  FastForward,
   ChevronDown,
   ChevronRight,
   Edit3,
@@ -24,7 +26,20 @@ export interface RowHandlers {
   onDeleteSeries: (itemId: string) => void;
   onToggleExclusion: (row: ProjectionRow) => void;
   onDeleteCheckpoint: (checkpointId: string) => void;
+  /** Installment row from Expenses: plan paying it (and later ones) in advance. */
+  onPayInAdvance: (planId: string) => void;
+  onEditAdvance: (advanceId: string) => void;
+  onRecordAdvance: (row: ProjectionRow) => void;
+  onRemoveAdvanceDate: (row: ProjectionRow) => void;
 }
+
+/** Plan id of an unpaid installment row (not the down payment) that can be paid in advance. */
+const advanceablePlanId = (row: ProjectionRow): string | null => {
+  if (row.source !== 'linked_plan_due' || row.paid || !row.linkedSourceId) return null;
+  const sep = row.linkedSourceId.lastIndexOf(':');
+  if (sep < 0 || Number(row.linkedSourceId.slice(sep + 1)) < 1) return null;
+  return row.linkedSourceId.slice(0, sep);
+};
 
 interface SharedProps {
   handlers: RowHandlers;
@@ -168,8 +183,25 @@ const rowMenu = (row: ProjectionRow, h: RowHandlers, includeSeries = true): Menu
       ...(includeSeries ? seriesMenu(row.itemId, h) : []),
     ];
   }
-  if (row.isLinkedFromExpense) {
+  if (row.source === 'linked_plan_advance' && row.advanceId) {
+    const advanceId = row.advanceId;
     return [
+      { label: 'Edit advance payment', icon: icon(Edit3), onSelect: () => h.onEditAdvance(advanceId) },
+      ...(row.advanceDues?.length
+        ? [{ label: 'Record as paid…', icon: icon(CircleCheck), onSelect: () => h.onRecordAdvance(row) }]
+        : []),
+      ...(row.linkedExpenseId
+        ? [{ label: 'Open expense', icon: icon(ExternalLink), onSelect: () => {}, to: `/expenses/${row.linkedExpenseId}` }]
+        : []),
+      { label: 'Remove this date', icon: icon(Trash2), onSelect: () => h.onRemoveAdvanceDate(row), destructive: true },
+    ];
+  }
+  if (row.isLinkedFromExpense) {
+    const planId = advanceablePlanId(row);
+    return [
+      ...(planId
+        ? [{ label: 'Pay in advance…', icon: icon(FastForward), onSelect: () => h.onPayInAdvance(planId) }]
+        : []),
       row.excluded
         ? { label: 'Include again', icon: icon(RotateCcw), onSelect: () => h.onToggleExclusion(row) }
         : { label: 'Exclude from projection', icon: icon(EyeOff), onSelect: () => h.onToggleExclusion(row) },
@@ -225,6 +257,9 @@ const Tag: React.FC<{ tone: 'amber' | 'emerald' | 'slate'; children: React.React
 const RowTags: React.FC<{ row: ProjectionRow }> = ({ row }) => (
   <>
     {row.isLinkedFromExpense && <Tag tone="amber" title={row.linkedExpenseName}>Expenses</Tag>}
+    {row.source === 'linked_plan_advance' && (
+      <Tag tone="emerald" title="Planned to pay ahead of the due date">In advance</Tag>
+    )}
     {row.paid && <Tag tone="emerald">Paid</Tag>}
     {row.edited && !row.skipped && <Tag tone="slate" title="Changed for this date only">Edited</Tag>}
     {row.skipped && !row.isLinkedFromExpense && <Tag tone="slate">Skipped</Tag>}
@@ -268,7 +303,7 @@ const CutoffRow: React.FC<
         )}
         <RowTags row={row} />
       </div>
-      {row.note && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{row.note}</div>}
+      {row.note && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={row.note}>{row.note}</div>}
       <div className="md:hidden text-[11px] text-slate-500 dark:text-slate-400">
         Balance <Balance value={row.runningTotal} fmt={formatAmount} />
       </div>
@@ -586,7 +621,7 @@ export const LedgerList: React.FC<SharedProps & { rows: ProjectionRow[]; today: 
                     </span>
                     <RowTags row={row} />
                   </div>
-                  {row.note && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{row.note}</div>}
+                  {row.note && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={row.note}>{row.note}</div>}
                 </div>
                 <span className={`text-right font-mono-num tabular-nums font-semibold whitespace-nowrap ${amountClass(row)}`}>
                   {signedAmount(row, formatAmount)}

@@ -33,6 +33,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
+  InstallmentAdvance,
   ISODate,
   Money,
   OccurrenceOverride,
@@ -42,6 +43,7 @@ import {
 } from '@shared/types';
 import { CheckpointModal } from './CheckpointModal';
 import { ProjectionItemDrawer } from './ProjectionItemDrawer';
+import { RecordAdvanceModal } from './RecordAdvanceModal';
 import { StartSourcesModal } from './StartSourcesEditor';
 import { ProjectionDetailsModal } from './ProjectionDetailsModal';
 import { CutoffList, LedgerList, RowFilter, RowHandlers } from './ProjectionRowList';
@@ -71,6 +73,9 @@ export const ProjectionDetailPage: React.FC = () => {
   // Drawers & modals
   const [itemDrawerOpen, setItemDrawerOpen] = useState(false);
   const [editingSeriesItem, setEditingSeriesItem] = useState<ProjectionItem | null>(null);
+  const [editingAdvance, setEditingAdvance] = useState<InstallmentAdvance | null>(null);
+  const [advancePlanId, setAdvancePlanId] = useState<string | undefined>(undefined);
+  const [recordingAdvanceRow, setRecordingAdvanceRow] = useState<ProjectionRow | null>(null);
   const [checkpointOpen, setCheckpointOpen] = useState(false);
   const [startSourcesOpen, setStartSourcesOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -110,6 +115,12 @@ export const ProjectionDetailPage: React.FC = () => {
   const itemById = useMemo(() => {
     const map = new Map<string, ProjectionItem>();
     for (const it of result?.items ?? []) map.set(it.id, it);
+    return map;
+  }, [result]);
+
+  const advanceById = useMemo(() => {
+    const map = new Map<string, InstallmentAdvance>();
+    for (const a of result?.advances ?? []) map.set(a.id, a);
     return map;
   }, [result]);
 
@@ -243,6 +254,27 @@ export const ProjectionDetailPage: React.FC = () => {
     void load();
   };
 
+  const handleRemoveAdvanceDate = async (row: ProjectionRow) => {
+    const adv = row.advanceId ? advanceById.get(row.advanceId) : undefined;
+    if (!adv) return;
+    const ok = await confirm({
+      title: 'Remove this advance payment?',
+      message:
+        'The installments it covered go back to their usual due dates in this projection. Nothing on the Expenses page changes.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
+    const remaining = adv.dates.filter((d) => d.date !== row.advanceDate);
+    if (remaining.length > 0) {
+      await api.updateAdvance(adv.id, { dates: remaining });
+    } else {
+      await api.deleteAdvance(adv.id);
+    }
+    toast('Advance payment removed');
+    void load();
+  };
+
   // Neutral colour for the balance line
   const totalColor = isDark ? '#e2e8f0' : '#0f172a';
 
@@ -275,6 +307,22 @@ export const ProjectionDetailPage: React.FC = () => {
       if (series) void handleDeleteSeries(series);
     },
     onToggleExclusion: (row) => void handleToggleExclusion(row),
+    onPayInAdvance: (planId) => {
+      setEditingSeriesItem(null);
+      setEditingAdvance(null);
+      setAdvancePlanId(planId);
+      setItemDrawerOpen(true);
+    },
+    onEditAdvance: (advanceId) => {
+      const adv = advanceById.get(advanceId);
+      if (!adv) return;
+      setEditingSeriesItem(null);
+      setAdvancePlanId(undefined);
+      setEditingAdvance(adv);
+      setItemDrawerOpen(true);
+    },
+    onRecordAdvance: (row) => setRecordingAdvanceRow(row),
+    onRemoveAdvanceDate: (row) => void handleRemoveAdvanceDate(row),
     onDeleteCheckpoint: async (checkpointId) => {
       await api.deleteCheckpoint(checkpointId);
       toast('Checkpoint removed');
@@ -699,9 +747,27 @@ export const ProjectionDetailPage: React.FC = () => {
         rangeStart={projection.startDate}
         rangeEnd={projection.endDate}
         item={editingSeriesItem}
-        onClose={() => setItemDrawerOpen(false)}
+        includeExpenseDues={projection.includeExpenseDues}
+        advances={result.advances}
+        advance={editingAdvance}
+        advancePlanId={advancePlanId}
+        onClose={() => {
+          setItemDrawerOpen(false);
+          setEditingAdvance(null);
+          setAdvancePlanId(undefined);
+        }}
         onSaved={() => void load()}
       />
+
+      <RecordAdvanceModal
+        row={recordingAdvanceRow}
+        advance={
+          recordingAdvanceRow?.advanceId ? advanceById.get(recordingAdvanceRow.advanceId) ?? null : null
+        }
+        onClose={() => setRecordingAdvanceRow(null)}
+        onSaved={() => void load()}
+      />
+
 
       <ProjectionDetailsModal
         open={detailsOpen}

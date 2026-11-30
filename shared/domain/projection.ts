@@ -3,6 +3,7 @@ import {
   BalanceCheckpoint,
   CutoffPeriodGroup,
   Expense,
+  InstallmentAdvance,
   InstallmentPlan,
   ISODate,
   LinkedExclusion,
@@ -17,6 +18,7 @@ import {
   ProjectionTimelinePoint,
   Settings,
 } from '../types';
+import { allocateAdvances } from './advance';
 import { getCutoffPeriods } from './cutoff';
 import { addDaysISO, formatDisplayDate, todayISODate } from './date';
 import { getExpenseRelatedPayments } from './expense';
@@ -54,9 +56,11 @@ export function runProjection(
   checkpoints: BalanceCheckpoint[],
   expensesContext: ExpensesContext,
   settings: Pick<Settings, 'cutoffDays' | 'defaultWeekendRule'>,
-  today: ISODate = todayISODate()
+  today: ISODate = todayISODate(),
+  advances: InstallmentAdvance[] = []
 ): ProjectionResult {
   const projItems = items.filter((it) => it.projectionId === projection.id);
+  const projAdvances = advances.filter((a) => a.projectionId === projection.id);
   const projExclusions = exclusions.filter((ex) => ex.projectionId === projection.id);
   const projCheckpoints = checkpoints.filter((cp) => cp.projectionId === projection.id);
 
@@ -223,8 +227,16 @@ export function runProjection(
       // 2a. Plan dues & charges
       for (const plan of expPlans) {
         const sched = buildSchedule(plan, expPayments, today);
+        const planAdvances = projAdvances.filter((a) => a.planId === plan.id);
+        const allocation = planAdvances.length
+          ? allocateAdvances(sched, planAdvances, expPayments, (seq, dueDate) =>
+              exclusionSet.has(`plan_due::${computePlanDueKey(plan.id, seq)}::${dueDate}`)
+            )
+          : null;
 
         for (const due of sched.dues) {
+          // Paid in advance in this projection: shown on the advance date instead (below)
+          if (due.kind === 'installment' && allocation?.claimedSeqs.has(due.seq)) continue;
           const dueKey = computePlanDueKey(plan.id, due.seq);
           pushLinked({
             rowKey: `plan_due::${dueKey}::${due.dueDate}`,
@@ -260,6 +272,61 @@ export function runProjection(
             paid: chPayments.reduce((s, p) => s + p.amount, 0),
             payments: chPayments,
             name: `${exp.name} — ${ch.reason}`,
+          });
+        }
+
+        // Advance payments: one combined row per planned date
+        for (const claim of allocation?.claims ?? []) {
+          const missing = claim.requested - claim.recorded - claim.dues.length;
+          // Fully recorded in Expenses: the real payments show as paid rows instead
+          if (claim.dues.length === 0 && missing === 0) continue;
+          if (claim.date > projection.endDate) continue;
+          const carried = claim.date < projection.startDate;
+          const advance = planAdvances.find((a) => a.id === claim.advanceId);
+          const total = claim.dues.reduce((s, d) => s + d.amount, 0);
+          const seqs = claim.dues.map((d) => `${d.seq}/${plan.termCount}`).join(', ');
+
+          const notes: string[] = [];
+          if (carried) notes.push(`Planned for ${formatDisplayDate(claim.date)}, before this projection started`);
+          if (claim.dues.length > 0) {
+            notes.push(
+              `Covers ${claim.dues
+                .map((d) => `${d.seq}/${plan.termCount} (due ${formatDisplayDate(d.dueDate, 'MMM d, yyyy')})`)
+                .join(', ')}`
+            );
+          }
+          if (claim.recorded > 0) {
+            notes.push(`${claim.recorded} already recorded in Expenses`);
+          }
+          if (missing > 0) {
+            notes.push(
+              claim.dues.length === 0
+                ? 'Nothing left to pay in advance'
+                : `Only ${claim.dues.length} of ${claim.requested - claim.recorded} installments left to pay in advance`
+            );
+          }
+          if (advance?.note) notes.unshift(advance.note);
+
+          rawRows.push({
+            rowKey: `advance::${claim.advanceId}::${claim.dateIndex}`,
+            source: 'linked_plan_advance',
+            originalDate: claim.date,
+            effectiveDate: carried ? projection.startDate : claim.date,
+            type: 'minus',
+            name: `${exp.name} — ${plan.name}${seqs ? ` (${seqs})` : ''}`,
+            plannedAmount: total,
+            effectiveAmount: total,
+            skipped: total === 0,
+            excluded: false,
+            isLinkedFromExpense: true,
+            linkedExpenseId: exp.id,
+            linkedExpenseName: exp.name,
+            linkedSourceType: 'plan_due',
+            linkedSourceId: plan.id,
+            advanceId: claim.advanceId,
+            advanceDate: claim.date,
+            advanceDues: claim.dues,
+            note: notes.join(' · '),
           });
         }
       }
@@ -495,6 +562,7 @@ export function runProjection(
     overrides: projOverrides,
     exclusions: projExclusions,
     checkpoints: projCheckpoints,
+    advances: projAdvances,
     rows,
     cutoffGroups,
     timeline,
@@ -520,7 +588,8 @@ export function checkAffordability(
   date: ISODate,
   amount: Money,
   label = 'Hypothetical purchase',
-  today: ISODate = todayISODate()
+  today: ISODate = todayISODate(),
+  advances: InstallmentAdvance[] = []
 ): AffordabilityResult {
   const baseline = runProjection(
     projection,
@@ -530,7 +599,8 @@ export function checkAffordability(
     checkpoints,
     expensesContext,
     settings,
-    today
+    today,
+    advances
   );
 
   // Find baseline balance on `date`
@@ -563,7 +633,8 @@ export function checkAffordability(
     checkpoints,
     expensesContext,
     settings,
-    today
+    today,
+    advances
   );
 
   const afterPointOnDate =

@@ -7,6 +7,7 @@ import {
   AppState,
   BalanceCheckpoint,
   Expense,
+  InstallmentAdvance,
   InstallmentPlan,
   LinkedExclusion,
   OccurrenceOverride,
@@ -342,6 +343,18 @@ export class CheckpointsRepo extends TableRepo<BalanceCheckpoint> {
   }
 }
 
+export class AdvancesRepo extends TableRepo<InstallmentAdvance> {
+  constructor(db: Db) {
+    super(db, 'projection_advances', [
+      col('id', 'id'),
+      col('projectionId', 'projection_id'),
+      col('planId', 'plan_id'),
+      col('dates', 'dates_json', 'json'),
+      col('note', 'note'),
+    ]);
+  }
+}
+
 /** All repositories bound to one database. */
 export class Models {
   readonly settings: SettingsRepo;
@@ -354,6 +367,7 @@ export class Models {
   readonly overrides: OverridesRepo;
   readonly exclusions: ExclusionsRepo;
   readonly checkpoints: CheckpointsRepo;
+  readonly advances: AdvancesRepo;
 
   constructor(readonly db: Db) {
     this.settings = new SettingsRepo(db);
@@ -366,12 +380,13 @@ export class Models {
     this.overrides = new OverridesRepo(db);
     this.exclusions = new ExclusionsRepo(db);
     this.checkpoints = new CheckpointsRepo(db);
+    this.advances = new AdvancesRepo(db);
   }
 
   /** Full snapshot, the shape the shared query layer works on. */
   loadState(): AppState {
     return {
-      version: 3,
+      version: 4,
       settings: this.settings.get(),
       expenses: this.expenses.list(),
       parts: this.parts.list(),
@@ -382,6 +397,7 @@ export class Models {
       overrides: this.overrides.list(),
       exclusions: this.exclusions.list(),
       checkpoints: this.checkpoints.list(),
+      advances: this.advances.list(),
     };
   }
 
@@ -436,6 +452,10 @@ export class Models {
       for (const ov of state.overrides) if (itemIds.has(ov.itemId)) this.overrides.upsert(ov);
       for (const ex of state.exclusions) if (projIds.has(ex.projectionId)) this.exclusions.upsert(ex);
       for (const cp of state.checkpoints) if (projIds.has(cp.projectionId)) this.checkpoints.insert(cp);
+      const planIds = new Set(state.plans.filter((pl) => expenseIds.has(pl.expenseId)).map((pl) => pl.id));
+      for (const adv of state.advances ?? []) {
+        if (projIds.has(adv.projectionId) && planIds.has(adv.planId)) this.advances.insert(adv);
+      }
     });
   }
 }

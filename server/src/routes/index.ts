@@ -50,6 +50,9 @@ export function createApiRouter(services: Services): Router {
   r.put('/overrides', c.projections.upsertOverride);
   r.delete('/overrides/:itemId/:originalDate', c.projections.deleteOverride);
   r.post('/exclusions/toggle', c.projections.toggleExclusion);
+  r.post('/advances', c.projections.createAdvance);
+  r.patch('/advances/:id', c.projections.updateAdvance);
+  r.delete('/advances/:id', c.projections.deleteAdvance);
   r.post('/checkpoints', c.projections.createCheckpoint);
   r.delete('/checkpoints/:id', c.projections.deleteCheckpoint);
 

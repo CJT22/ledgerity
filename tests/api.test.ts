@@ -342,6 +342,66 @@ describe('REST API', () => {
     expect(legacy.data.recurrence.interval).toBe(2);
   });
 
+  it('plans installment advance payments per projection, copies them to scenarios and backs them up', async () => {
+    const proj = (await t.call('GET', '/projections/proj_main')).data;
+    const date = proj.startDate;
+    const bad = await t.call('POST', '/advances', { projectionId: 'proj_main', planId: 'plan_car', dates: [] });
+    expect(bad.status).toBe(400);
+    const missingPlan = await t.call('POST', '/advances', {
+      projectionId: 'proj_main',
+      planId: 'nope',
+      dates: [{ date, count: 1 }],
+    });
+    expect(missingPlan.status).toBe(400);
+
+    const created = await t.call('POST', '/advances', {
+      projectionId: 'proj_main',
+      planId: 'plan_car',
+      dates: [{ date: proj.endDate, count: 1 }, { date, count: 2 }],
+      note: 'Bonus month',
+    });
+    expect(created.status).toBe(201);
+    expect(created.data.dates.map((d: any) => d.date)).toEqual([date, proj.endDate]); // sorted
+
+    const run = (await t.call('GET', '/projections/proj_main/run')).data;
+    expect(run.advances).toHaveLength(1);
+    const advRow = run.rows.find((r: any) => r.source === 'linked_plan_advance' && r.effectiveDate === date);
+    expect(advRow.advanceDues).toHaveLength(2);
+    expect(advRow.note).toContain('Bonus month');
+    // The covered installments are no longer on their own due dates
+    for (const d of advRow.advanceDues) {
+      expect(run.rows.some((r: any) => r.linkedSourceId === `plan_car:${d.seq}`)).toBe(false);
+    }
+
+    const patched = await t.call('PATCH', `/advances/${created.data.id}`, { dates: [{ date, count: 1 }] });
+    expect(patched.status).toBe(200);
+    expect(patched.data.dates).toEqual([{ date, count: 1 }]);
+    expect(patched.data.note).toBe('Bonus month');
+
+    const dup = await t.call('POST', '/projections/proj_main/duplicate', { name: 'With advance' });
+    const dupRun = (await t.call('GET', `/projections/${dup.data.id}/run`)).data;
+    expect(dupRun.advances).toHaveLength(1);
+    expect(dupRun.advances[0].id).not.toBe(created.data.id);
+
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    expect(backup.version).toBe(4);
+    expect(backup.advances).toHaveLength(2);
+    const restored = await t.call('POST', '/import/backup.json', backup);
+    expect(restored.data.advances).toHaveLength(2);
+    // Backups made before advance payments existed still import
+    const { advances: _omit, ...old } = backup;
+    const oldImport = await t.call('POST', '/import/backup.json', { ...old, version: 3 });
+    expect(oldImport.status).toBe(200);
+    expect(oldImport.data.advances).toEqual([]);
+    await t.call('POST', '/import/backup.json', backup);
+
+    expect((await t.call('DELETE', `/advances/${created.data.id}`)).status).toBe(204);
+    expect((await t.call('DELETE', `/advances/${created.data.id}`)).status).toBe(404);
+    // Deleting the plan removes advances that point at it
+    await t.call('DELETE', '/plans/plan_car');
+    expect((await t.call('GET', `/projections/${dup.data.id}/run`)).data.advances).toHaveLength(0);
+  });
+
   it('exports CSV and imports a JSON backup (including AI Studio demo exports)', async () => {
     const csv = await t.call('GET', '/export/expenses.csv');
     expect(csv.status).toBe(200);

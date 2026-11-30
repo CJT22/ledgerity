@@ -11,6 +11,8 @@ import {
   checkpointCreateSchema,
   duplicateSchema,
   exclusionSchema,
+  advanceCreateSchema,
+  advancePatchSchema,
   expenseCreateSchema,
   expensePatchSchema,
   itemCreateSchema,
@@ -135,6 +137,14 @@ export function createControllers(s: Services) {
     }) as Handler,
     toggleExclusion: ((req, res) =>
       res.json({ excluded: s.projections.toggleExclusion(parse(exclusionSchema, req.body)) })) as Handler,
+    createAdvance: ((req, res) =>
+      res.status(201).json(s.projections.createAdvance(parse(advanceCreateSchema, req.body)))) as Handler,
+    updateAdvance: ((req, res) =>
+      res.json(s.projections.updateAdvance(param(req, 'id'), parse(advancePatchSchema, req.body)))) as Handler,
+    deleteAdvance: ((req, res) => {
+      s.projections.deleteAdvance(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
     createCheckpoint: ((req, res) =>
       res.status(201).json(s.projections.createCheckpoint(parse(checkpointCreateSchema, req.body)))) as Handler,
     deleteCheckpoint: ((req, res) => {

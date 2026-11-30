@@ -3,6 +3,25 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- **Pay installments in advance** in a projection. In **Add item**, choose **⏩ Pay in advance**, pick an installment plan from Expenses, then add one or more payment dates and how many installments you pay on each.
+  - An advance payment covers the plan's **last** unpaid installments. Your regular monthly dues keep their usual dates, so the plan simply ends sooner. For example, a plan ending in April with one month paid in advance in January still has its February and March dues and ends in March.
+  - The form shows which installments each date pays and when your regular payments will now end.
+  - On the payment date, the installments show as one combined row tagged **In advance**, listing which installments it covers.
+  - Installment rows from Expenses have a **Pay in advance…** shortcut in their **⋯** menu.
+  - Advance payment rows have **Edit advance payment**, **Record as paid…**, **Open expense** and **Remove this date** in their **⋯** menu.
+- **Record as paid…** logs the covered installments on the Expenses page in one step.
+- Recording an advance payment in Expenses never counts it twice in a projection. An installment counts toward a planned advance payment when it was paid on the planned date. It also counts when it was paid ahead of schedule (before the previous installment was due) within about two weeks of the planned date. Paying your next regular due a few days early isn't mistaken for an advance payment.
+- Advance payments only change the projection they're added to. Scenarios duplicated from that projection get a copy.
+- Hovering a row's note shows the full text when it's cut off.
+
+### Upgrading
+- Your database is updated automatically (schema version 5). This only adds a table, so existing data doesn't change.
+- The JSON export format is now version 4 and includes advance payments. Older exports still import, with no advance payments. Exports from 2.1.0 import into older versions, but their advance payments are dropped.
+- Advance payments only show when the projection has **Include dues from Expenses** turned on. Deleting an installment plan also removes its advance payments.
+
 ## [2.0.0] - 2026-11-28
 
 ### Added

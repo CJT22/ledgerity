@@ -7,6 +7,7 @@ import {
 import {
   AffordabilityResult,
   BalanceCheckpoint,
+  InstallmentAdvance,
   LinkedExclusion,
   OccurrenceOverride,
   Projection,
@@ -17,6 +18,8 @@ import {
 import { BadRequestError, NotFoundError } from '../lib/errors';
 import { applyPatch, uid, withId } from '../lib/util';
 import {
+  advanceCreateSchema,
+  advancePatchSchema,
   affordabilitySchema,
   checkpointCreateSchema,
   exclusionSchema,
@@ -108,7 +111,7 @@ export class ProjectionsService {
     this.m.projections.delete(id);
   }
 
-  /** Deep copy (items, overrides, exclusions, checkpoints) as a scenario of the source. */
+  /** Deep copy (items, overrides, exclusions, checkpoints, advances) as a scenario of the source. */
   duplicate(id: string, newName?: string | null): Projection {
     const src = this.requireProjection(id);
     const copy: Projection = {
@@ -136,6 +139,9 @@ export class ProjectionsService {
       }
       for (const cp of this.m.checkpoints.list('projection_id = ?', id)) {
         this.m.checkpoints.insert({ ...cp, id: uid('cp'), projectionId: copy.id });
+      }
+      for (const adv of this.m.advances.list('projection_id = ?', id)) {
+        this.m.advances.insert({ ...adv, id: uid('adv'), projectionId: copy.id });
       }
     });
     return this.m.projections.get(copy.id)!;
@@ -183,6 +189,42 @@ export class ProjectionsService {
     }
     this.m.exclusions.insert(ex as LinkedExclusion);
     return true;
+  }
+
+  // ---- Advance payments ---------------------------------------------------
+
+  private requireAdvance(id: string): InstallmentAdvance {
+    const adv = this.m.advances.get(id);
+    if (!adv) throw new NotFoundError('Advance payment');
+    return adv;
+  }
+
+  private checkPlan(planId: string): void {
+    if (!this.m.plans.get(planId)) throw new BadRequestError('Installment plan does not exist');
+  }
+
+  private static sortDates<T extends { dates: InstallmentAdvance['dates'] }>(a: T): T {
+    return { ...a, dates: [...a.dates].sort((x, y) => x.date.localeCompare(y.date)) };
+  }
+
+  createAdvance(data: Input<typeof advanceCreateSchema>): InstallmentAdvance {
+    this.requireProjection(data.projectionId);
+    this.checkPlan(data.planId);
+    const adv = withId<InstallmentAdvance>(ProjectionsService.sortDates(data), uid('adv'));
+    this.m.advances.insert(adv);
+    return this.m.advances.get(adv.id)!;
+  }
+
+  updateAdvance(id: string, patch: Input<typeof advancePatchSchema>): InstallmentAdvance {
+    const updated = ProjectionsService.sortDates(applyPatch(this.requireAdvance(id), patch));
+    if (patch.planId) this.checkPlan(patch.planId);
+    this.m.advances.update(updated);
+    return this.m.advances.get(id)!;
+  }
+
+  deleteAdvance(id: string): void {
+    this.requireAdvance(id);
+    this.m.advances.delete(id);
   }
 
   createCheckpoint(data: Input<typeof checkpointCreateSchema>): BalanceCheckpoint {

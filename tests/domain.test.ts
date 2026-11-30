@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustWeekend,
+  allocateAdvances,
   allocateFinancingCost,
   buildSchedule,
   expand,
@@ -13,6 +14,7 @@ import {
 import { createSeedState } from '@shared/seed';
 import type {
   Expense,
+  InstallmentAdvance,
   InstallmentPlan,
   Part,
   Payment,
@@ -339,5 +341,126 @@ describe('projection engine', () => {
     expect(r.summary.startTotal).toBe(1_000_000);
     expect(r.timeline[0].total).toBe(1_000_000);
     expect(r.summary.endBalance).toBe(700_000);
+  });
+});
+
+describe('installment advance payments', () => {
+  const exp: Expense = { id: 'e', name: 'Switch', icon: '🎮', color: '#000', archived: false };
+  // 6 × ₱1,000 monthly on the 25th: Nov 25 … Apr 25
+  const plan = basePlan({ id: 'pl', expenseId: 'e', principal: 600_000, termCount: 6, firstDueDate: '2026-11-25' });
+  const proj: Projection = {
+    id: 'pr',
+    name: 'P',
+    startDate: '2026-12-01',
+    endDate: '2027-04-30',
+    includeExpenseDues: true,
+    startSources: [{ label: 'Bank', amount: 1_000_000 }],
+  };
+  const settings = { cutoffDays: [10, 25], defaultWeekendRule: 'none' as const };
+  const paidFirst: Payment = { id: 'p1', date: '2026-11-25', amount: 100_000, targetType: 'plan_due', targetId: 'pl:1' };
+  const adv = (dates: { date: string; count: number }[], id = 'a1'): InstallmentAdvance => ({
+    id,
+    projectionId: 'pr',
+    planId: 'pl',
+    dates,
+  });
+  const run = (advances: InstallmentAdvance[], payments: Payment[] = [paidFirst], p = proj) =>
+    runProjection(
+      p,
+      [],
+      [],
+      [],
+      [],
+      { expenses: [exp], parts: [], plans: [plan], payments },
+      settings,
+      '2026-12-01',
+      advances
+    );
+  const dueRow = (r: ReturnType<typeof run>, seq: number) => r.rows.find((x) => x.linkedSourceId === `pl:${seq}`);
+  const advRows = (r: ReturnType<typeof run>) => r.rows.filter((x) => x.source === 'linked_plan_advance');
+
+  it('pays the LAST installment early and keeps the regular monthly dues, ending a month sooner', () => {
+    const base = run([]);
+    const r = run([adv([{ date: '2027-01-10', count: 1 }])]);
+    const [row] = advRows(r);
+    expect(row.effectiveDate).toBe('2027-01-10');
+    expect(row.effectiveAmount).toBe(100_000);
+    expect(row.advanceDues!.map((d) => d.seq)).toEqual([6]);
+    expect(dueRow(r, 6)).toBeUndefined(); // no longer on Apr 25
+    expect(dueRow(r, 4)!.effectiveDate).toBe('2027-02-25'); // regular dues untouched
+    expect(dueRow(r, 5)!.effectiveDate).toBe('2027-03-25');
+    expect(r.summary.endBalance).toBe(base.summary.endBalance); // same money, earlier
+    expect(r.timeline.find((t) => t.date === '2027-01-10')!.total).toBe(
+      base.timeline.find((t) => t.date === '2027-01-10')!.total - 100_000
+    );
+  });
+
+  it('supports several installments and several dates, taking from the end in date order', () => {
+    const r = run([adv([{ date: '2027-02-10', count: 1 }, { date: '2027-01-10', count: 2 }])]);
+    const rows = advRows(r);
+    expect(rows.map((x) => [x.effectiveDate, x.advanceDues!.map((d) => d.seq)])).toEqual([
+      ['2027-01-10', [5, 6]],
+      ['2027-02-10', [4]],
+    ]);
+    expect(dueRow(r, 2)!.effectiveDate).toBe('2026-12-25');
+    expect(dueRow(r, 3)!.effectiveDate).toBe('2027-01-25');
+  });
+
+  it('only covers installments due after the advance date and notes any shortfall', () => {
+    // On Mar 1 only #5 (Mar 25) and #6 (Apr 25) are still ahead
+    const r = run([adv([{ date: '2027-03-01', count: 4 }])]);
+    const [row] = advRows(r);
+    expect(row.advanceDues!.map((d) => d.seq)).toEqual([5, 6]);
+    expect(row.note).toContain('Only 2 of 4');
+  });
+
+  it('does not double count once the advance is recorded as paid on the planned date', () => {
+    const planned = run([adv([{ date: '2027-01-10', count: 1 }])]);
+    const recorded = run(
+      [adv([{ date: '2027-01-10', count: 1 }])],
+      [paidFirst, { id: 'p6', date: '2027-01-10', amount: 100_000, targetType: 'plan_due', targetId: 'pl:6' }]
+    );
+    expect(advRows(recorded)).toHaveLength(0);
+    expect(dueRow(recorded, 6)!.paid).toBe(true);
+    expect(dueRow(recorded, 6)!.effectiveDate).toBe('2027-01-10');
+    expect(dueRow(recorded, 5)!.effectiveDate).toBe('2027-03-25'); // #5 is not pulled forward
+    expect(recorded.summary.endBalance).toBe(planned.summary.endBalance);
+  });
+
+  it('counts an early payment recorded a few days off the planned date, but not a regular one', () => {
+    const early = run(
+      [adv([{ date: '2027-01-10', count: 1 }])],
+      [paidFirst, { id: 'p6', date: '2027-01-14', amount: 100_000, targetType: 'plan_due', targetId: 'pl:6' }]
+    );
+    expect(advRows(early)).toHaveLength(0);
+
+    // Paying the NEXT due (#2, due Dec 25) a few days early is a regular payment
+    const regular = run(
+      [adv([{ date: '2026-12-20', count: 1 }])],
+      [paidFirst, { id: 'p2', date: '2026-12-22', amount: 100_000, targetType: 'plan_due', targetId: 'pl:2' }]
+    );
+    expect(advRows(regular)[0].advanceDues!.map((d) => d.seq)).toEqual([6]);
+  });
+
+  it('matches each recorded payment to its own planned date when dates are close together', () => {
+    const r = run(
+      [adv([{ date: '2027-01-10', count: 1 }, { date: '2027-01-20', count: 1 }])],
+      [paidFirst, { id: 'p6', date: '2027-01-10', amount: 100_000, targetType: 'plan_due', targetId: 'pl:6' }]
+    );
+    const rows = advRows(r);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].effectiveDate).toBe('2027-01-20');
+    expect(rows[0].advanceDues!.map((d) => d.seq)).toEqual([5]);
+  });
+
+  it('ignores advances when Expenses dues are not included, or for other projections', () => {
+    expect(advRows(run([adv([{ date: '2027-01-10', count: 1 }])], [paidFirst], { ...proj, includeExpenseDues: false }))).toHaveLength(0);
+    expect(advRows(run([{ ...adv([{ date: '2027-01-10', count: 1 }]), projectionId: 'other' }]))).toHaveLength(0);
+  });
+
+  it('allocateAdvances leaves the down payment alone', () => {
+    const withDp = basePlan({ id: 'pl', principal: 700_000, downPayment: 100_000, termCount: 6, firstDueDate: '2026-11-25' });
+    const alloc = allocateAdvances(buildSchedule(withDp, [], '2026-11-01'), [adv([{ date: '2026-11-01', count: 10 }])], []);
+    expect([...alloc.claimedSeqs].sort()).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

@@ -152,6 +152,25 @@ export interface OccurrenceOverride {
   note?: string;
 }
 
+/** One planned early payment: `count` installments paid on `date`. */
+export interface AdvancePaymentDate {
+  date: ISODate;
+  count: number;
+}
+
+/**
+ * Paying installments of an Expenses plan in advance, inside one projection only.
+ * Each date covers the plan's LAST unpaid installments, so the regular dues keep their
+ * dates and the plan simply ends sooner.
+ */
+export interface InstallmentAdvance {
+  id: string;
+  projectionId: string;
+  planId: string;
+  dates: AdvancePaymentDate[];
+  note?: string;
+}
+
 export interface LinkedExclusion {
   projectionId: string;
   sourceType: 'plan_due' | 'plan_charge' | 'recurring_part';
@@ -245,6 +264,7 @@ export type ProjectionRowSource =
   | 'linked_plan_due'
   | 'linked_plan_charge'
   | 'linked_recurring_part'
+  | 'linked_plan_advance'
   | 'checkpoint';
 
 export interface ProjectionRow {
@@ -269,6 +289,11 @@ export interface ProjectionRow {
   linkedSourceType?: 'plan_due' | 'plan_charge' | 'recurring_part';
   linkedSourceId?: string;
   checkpointId?: string;
+  /** Advance payment rows only: which advance and which of its dates this row is. */
+  advanceId?: string;
+  advanceDate?: ISODate;
+  /** Advance payment rows only: the installments this payment covers. */
+  advanceDues?: { seq: number; dueDate: ISODate; amount: Money }[];
   note?: string;
   runningTotal: Money;
   isPayday?: boolean;
@@ -311,6 +336,7 @@ export interface ProjectionResult {
   overrides: OccurrenceOverride[];
   exclusions: LinkedExclusion[];
   checkpoints: BalanceCheckpoint[];
+  advances: InstallmentAdvance[];
   rows: ProjectionRow[];
   cutoffGroups: CutoffPeriodGroup[];
   timeline: ProjectionTimelinePoint[];
@@ -400,6 +426,8 @@ export interface AppState {
   overrides: OccurrenceOverride[];
   exclusions: LinkedExclusion[];
   checkpoints: BalanceCheckpoint[];
+  /** Added in export version 4; older backups import with none. */
+  advances: InstallmentAdvance[];
 }
 
 // Server / system types

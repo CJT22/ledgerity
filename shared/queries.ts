@@ -82,7 +82,8 @@ export function runProjectionById(state: AppState, id: string, today: ISODate): 
     state.checkpoints,
     expensesContext(state),
     state.settings,
-    today
+    today,
+    state.advances ?? []
   );
 }
 
@@ -104,7 +105,8 @@ export function checkAffordabilityForState(
     params.date,
     params.amount,
     params.label,
-    today
+    today,
+    state.advances ?? []
   );
 }
 

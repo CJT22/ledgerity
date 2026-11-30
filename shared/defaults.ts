@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Blank workspace with default settings. */
 export function createEmptyState(settings: Partial<Settings> = {}): AppState {
   return {
-    version: 3,
+    version: 4,
     settings: { ...DEFAULT_SETTINGS, ...settings },
     expenses: [],
     parts: [],
@@ -27,5 +27,6 @@ export function createEmptyState(settings: Partial<Settings> = {}): AppState {
     overrides: [],
     exclusions: [],
     checkpoints: [],
+    advances: [],
   };
 }

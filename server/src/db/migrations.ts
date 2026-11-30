@@ -12,6 +12,8 @@
  *    sources" that simply add up, and everything else runs on one pooled balance.
  *  - Version 4 removed "done" tracking on projection items: a recorded actual amount/date
  *    became that occurrence's planned amount/date, so balances do not change.
+ *  - Version 5 added advance payments: per projection, an installment plan's last unpaid
+ *    installments can be planned on earlier dates. Additive (new table only).
  */
 export interface Migration {
   version: number;
@@ -269,6 +271,22 @@ export const migrations: Migration[] = [
       ALTER TABLE occurrence_overrides DROP COLUMN status;
       ALTER TABLE occurrence_overrides DROP COLUMN actual_amount_minor;
       ALTER TABLE occurrence_overrides DROP COLUMN actual_date;
+    `,
+  },
+  {
+    version: 5,
+    name: 'installment advance payments in projections',
+    sql: `
+      CREATE TABLE projection_advances (
+        id            TEXT PRIMARY KEY,
+        projection_id TEXT NOT NULL REFERENCES projections(id) ON DELETE CASCADE,
+        plan_id       TEXT NOT NULL REFERENCES installment_plans(id) ON DELETE CASCADE,
+        dates_json    TEXT NOT NULL,
+        note          TEXT,
+        created_at    ${ts},
+        updated_at    ${ts}
+      );
+      CREATE INDEX idx_advances_projection ON projection_advances(projection_id);
     `,
   },
 ];

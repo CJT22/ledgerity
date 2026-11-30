@@ -7,6 +7,7 @@ import {
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  InstallmentAdvance,
   InstallmentPlan,
   ISODate,
   LinkedExclusion,
@@ -74,6 +75,10 @@ export interface ApiClient {
   deleteOverride(itemId: string, originalDate: ISODate): Promise<void>;
 
   toggleExclusion(exclusion: LinkedExclusion): Promise<boolean>;
+
+  createAdvance(data: Omit<InstallmentAdvance, 'id'>): Promise<InstallmentAdvance>;
+  updateAdvance(id: string, patch: Partial<InstallmentAdvance>): Promise<InstallmentAdvance>;
+  deleteAdvance(id: string): Promise<void>;
 
   createCheckpoint(data: Omit<BalanceCheckpoint, 'id'>): Promise<BalanceCheckpoint>;
   deleteCheckpoint(id: string): Promise<void>;

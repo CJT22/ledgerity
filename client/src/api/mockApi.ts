@@ -19,6 +19,7 @@ import {
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  InstallmentAdvance,
   InstallmentPlan,
   ISODate,
   LinkedExclusion,
@@ -92,10 +93,11 @@ class MockApiClient implements ApiClient {
         const parsed = JSON.parse(raw) as AppState;
         // Version 1 (with accounts) is not compatible: re-seed instead.
         // Version 2 still had "done" tracking: fold actual amounts/dates into the occurrence.
-        if (parsed && parsed.settings && (parsed.version === 2 || parsed.version === 3)) {
+        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 4) {
           return {
             ...parsed,
-            version: 3,
+            version: 4,
+            advances: parsed.advances ?? [],
             overrides: migrateLegacyOverrides(parsed.overrides),
             settings: {
               ...parsed.settings,
@@ -207,6 +209,7 @@ class MockApiClient implements ApiClient {
       expenses: this.state.expenses.filter((e) => e.id !== id),
       parts: this.state.parts.filter((p) => p.expenseId !== id),
       plans: this.state.plans.filter((pl) => pl.expenseId !== id),
+      advances: this.state.advances.filter((a) => !planIds.has(a.planId)),
       payments,
     });
   }
@@ -301,6 +304,7 @@ class MockApiClient implements ApiClient {
     this.saveState({
       ...this.state,
       plans: this.state.plans.filter((pl) => pl.id !== id),
+      advances: this.state.advances.filter((a) => a.planId !== id),
       payments: this.state.payments.filter(
         (p) =>
           !(p.targetType === 'plan_due' && (dueKeys.has(p.targetId) || p.targetId === id)) &&
@@ -439,6 +443,7 @@ class MockApiClient implements ApiClient {
       overrides: this.state.overrides.filter((ov) => !itemIds.has(ov.itemId)),
       exclusions: this.state.exclusions.filter((ex) => ex.projectionId !== id),
       checkpoints: this.state.checkpoints.filter((cp) => cp.projectionId !== id),
+      advances: this.state.advances.filter((a) => a.projectionId !== id),
     });
   }
 
@@ -490,8 +495,13 @@ class MockApiClient implements ApiClient {
         projectionId: newProjId,
       }));
 
+    const newAdvances: InstallmentAdvance[] = this.state.advances
+      .filter((a) => a.projectionId === id)
+      .map((a) => ({ ...deepClone(a), id: uid('adv'), projectionId: newProjId }));
+
     this.saveState({
       ...this.state,
+      advances: [...this.state.advances, ...newAdvances],
       projections: [...this.state.projections, duplicated],
       projectionItems: [...this.state.projectionItems, ...newItems],
       overrides: [...this.state.overrides, ...newOverrides],
@@ -610,6 +620,32 @@ class MockApiClient implements ApiClient {
     return true;
   }
 
+  async createAdvance(data: Omit<InstallmentAdvance, 'id'>): Promise<InstallmentAdvance> {
+    await this.delay();
+    const created: InstallmentAdvance = { ...data, id: uid('adv'), dates: sortAdvanceDates(data.dates) };
+    this.saveState({ ...this.state, advances: [...this.state.advances, created] });
+    return deepClone(created);
+  }
+
+  async updateAdvance(id: string, patch: Partial<InstallmentAdvance>): Promise<InstallmentAdvance> {
+    await this.delay();
+    let updated: InstallmentAdvance | null = null;
+    const advances = this.state.advances.map((a) => {
+      if (a.id !== id) return a;
+      const next: InstallmentAdvance = { ...a, ...patch, id, projectionId: a.projectionId };
+      updated = { ...next, dates: sortAdvanceDates(next.dates) };
+      return updated;
+    });
+    if (!updated) throw new Error('Advance payment not found');
+    this.saveState({ ...this.state, advances });
+    return deepClone(updated);
+  }
+
+  async deleteAdvance(id: string): Promise<void> {
+    await this.delay();
+    this.saveState({ ...this.state, advances: this.state.advances.filter((a) => a.id !== id) });
+  }
+
   async createCheckpoint(data: Omit<BalanceCheckpoint, 'id'>): Promise<BalanceCheckpoint> {
     await this.delay();
     const created: BalanceCheckpoint = { ...data, id: uid('cp') };
@@ -653,7 +689,8 @@ class MockApiClient implements ApiClient {
     }
     const state: AppState = {
       ...parsed,
-      version: 3,
+      version: 4,
+      advances: parsed.advances ?? [],
       overrides: migrateLegacyOverrides(parsed.overrides),
     };
     this.saveState(state);
@@ -713,6 +750,10 @@ class MockApiClient implements ApiClient {
   async getSystemInfo(): Promise<SystemInfo | null> {
     return null;
   }
+}
+
+function sortAdvanceDates(dates: InstallmentAdvance['dates']): InstallmentAdvance['dates'] {
+  return [...dates].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export const mockApi: ApiClient = new MockApiClient();

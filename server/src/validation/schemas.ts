@@ -205,6 +205,19 @@ export const exclusionSchema = z.object({
   occurrenceDate: isoDate,
 });
 
+const advanceDateSchema = z.object({
+  date: isoDate,
+  count: z.number().int().min(1, 'Pay at least 1 installment').max(1000),
+});
+const advanceBase = z.object({
+  projectionId: id,
+  planId: id,
+  dates: z.array(advanceDateSchema).min(1, 'Add at least one payment date').max(100),
+  note: optText(),
+});
+export const advanceCreateSchema = advanceBase;
+export const advancePatchSchema = advanceBase.omit({ projectionId: true }).partial();
+
 export const checkpointCreateSchema = z.object({
   projectionId: id,
   date: isoDate,
@@ -232,4 +245,6 @@ export const appStateSchema = z.object({
   overrides: z.array(overrideSchema).default([]),
   exclusions: z.array(exclusionSchema).default([]),
   checkpoints: z.array(checkpointCreateSchema.extend({ id })).default([]),
+  // Added in export version 4
+  advances: z.array(advanceBase.extend({ id })).default([]),
 });

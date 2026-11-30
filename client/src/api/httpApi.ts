@@ -7,6 +7,7 @@ import {
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  InstallmentAdvance,
   InstallmentPlan,
   ISODate,
   LinkedExclusion,
@@ -163,6 +164,14 @@ class HttpApiClient implements ApiClient {
 
   toggleExclusion = async (e: LinkedExclusion) =>
     (await post<{ excluded: boolean }>('/exclusions/toggle', e)).excluded;
+
+  createAdvance = (data: Omit<InstallmentAdvance, 'id'>) => post<InstallmentAdvance>('/advances', data);
+  updateAdvance = (id: string, p: Partial<InstallmentAdvance>) => {
+    // The projection an advance belongs to cannot change
+    const { projectionId: _projectionId, ...rest } = stripReadOnly(p);
+    return patch<InstallmentAdvance>(`/advances/${enc(id)}`, rest);
+  };
+  deleteAdvance = (id: string) => del(`/advances/${enc(id)}`);
 
   createCheckpoint = (data: Omit<BalanceCheckpoint, 'id'>) =>
     post<BalanceCheckpoint>('/checkpoints', data);

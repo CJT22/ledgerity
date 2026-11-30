@@ -604,7 +604,7 @@ export function createSeedState(today = todayISODate()): AppState {
   void elevenMonthsAgo;
 
   return {
-    version: 3,
+    version: 4,
     settings,
     expenses,
     parts,
@@ -615,5 +615,6 @@ export function createSeedState(today = todayISODate()): AppState {
     overrides,
     exclusions: [],
     checkpoints: [],
+    advances: [],
   };
 }
