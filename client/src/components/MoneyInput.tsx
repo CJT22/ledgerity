@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useId } from 'react';
 import { useApp } from '../context/AppContext';
 import { getCurrencySymbol, parseMoneyInput } from '@shared/domain';
 import { Money } from '@shared/types';
@@ -28,6 +28,9 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
   className = '',
   compact = false,
 }) => {
+  // Ties the label to the input even when no id is passed (click-to-focus, screen readers)
+  const autoId = useId();
+  const inputId = id ?? autoId;
   const { settings } = useApp();
   const symbol = getCurrencySymbol(settings.currencyCode, settings.locale);
   const [text, setText] = useState<string>(() =>
@@ -61,7 +64,7 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
     <div className={className}>
       {label && (
         <label
-          htmlFor={id}
+          htmlFor={inputId}
           className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
         >
           {label}
@@ -73,7 +76,7 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
           {symbol}
         </span>
         <input
-          id={id}
+          id={inputId}
           type="text"
           inputMode="decimal"
           value={text}

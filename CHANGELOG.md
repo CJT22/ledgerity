@@ -3,6 +3,24 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.3.1] - 2026-11-30
+
+### Fixed
+- **Projection page:** on the Start Balance card, **Edit sources** and the start note ran together on one line ("Edit sourcesAdd start note"). They're now on separate lines.
+- **Phone layout:** with five pages, the bottom navigation bar wrapped **Settings** onto a second row. All pages now fit on one row.
+- **"Can I afford it?"** could show *Comfortable* for a purchase dated outside the projection's dates, because the purchase was silently left out. It now asks you to pick a date within the projection. Switching projections also moves the date into the new projection's range.
+- **"Can I afford it?"** kept showing the previous verdict when a check failed. It now clears it and shows what went wrong.
+- **Income page on phones:** names in the history list are no longer cut off after a few letters, and the rows use the space better.
+- **Dashboard:** the cashflow chart now fills its card instead of leaving an empty gap below it.
+- Clicking the label of an amount or date field now focuses the field, and screen readers announce the label.
+
+### Changed
+- **Investments:** money put in and taken out now shows in blue instead of red, since moving money into an investment isn't a loss. The card that only showed payouts is now called **Paid Out to You**.
+- The app subtitle and page title now mention Income ("Expenses, Income & Projections").
+
+### Security
+- Tightened the check on which addresses the app answers to. It used to accept any `*.local` network name; now it only accepts this computer's own name, `localhost` and IP addresses. This closes a way for another device on your network to reach the app through a look-alike name (DNS rebinding).
+
 ## [2.3.0] - 2026-11-30
 
 ### Changed

@@ -92,23 +92,37 @@ describe('REST API', () => {
     });
     expect(noHeader.status).toBe(403);
     // fetch() refuses to override Host, so use node:http (simulates DNS rebinding)
-    const status = await new Promise<number>((resolve, reject) => {
-      http
-        .get(
-          {
-            host: '127.0.0.1',
-            port: (t.server.address() as AddressInfo).port,
-            path: '/api/v1/settings',
-            headers: { Host: 'evil.example.com' },
-          },
-          (res) => {
-            res.resume();
-            resolve(res.statusCode ?? 0);
-          }
-        )
-        .on('error', reject);
-    });
-    expect(status).toBe(403);
+    const statusFor = (hostHeader: string) =>
+      new Promise<number>((resolve, reject) => {
+        http
+          .get(
+            {
+              host: '127.0.0.1',
+              port: (t.server.address() as AddressInfo).port,
+              path: '/api/v1/settings',
+              headers: { Host: hostHeader },
+            },
+            (res) => {
+              res.resume();
+              resolve(res.statusCode ?? 0);
+            }
+          )
+          .on('error', reject);
+      });
+    expect(await statusFor('evil.example.com')).toBe(403);
+    // Another device's mDNS name could be re-pointed at this machine too
+    expect(await statusFor('someone-else.local')).toBe(403);
+    expect(await statusFor(`${os.hostname().toLowerCase()}.local:5174`)).toBe(200);
+    expect(await statusFor('localhost:5174')).toBe(200);
+  });
+
+  it('refuses an affordability check outside the projection dates', async () => {
+    const proj = (await t.call('GET', '/projections/proj_main')).data;
+    const inside = await t.call('POST', '/affordability', { projectionId: 'proj_main', date: proj.startDate, amount: 100 });
+    expect(inside.status).toBe(200);
+    const after = await t.call('POST', '/affordability', { projectionId: 'proj_main', date: '2099-01-01', amount: 100 });
+    expect(after.status).toBe(400);
+    expect(after.data.error).toMatch(/Pick a date within/);
   });
 
   it('validates input with readable errors', async () => {

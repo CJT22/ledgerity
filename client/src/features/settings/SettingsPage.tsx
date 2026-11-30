@@ -615,7 +615,7 @@ export const SettingsPage: React.FC = () => {
               About Ledgerity
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Local-first expense tracking and funds projection. Open source under the MIT license.
+              Local-first tracking of expenses and income, and funds projection. Open source under the MIT license.
             </p>
           </div>
         </div>

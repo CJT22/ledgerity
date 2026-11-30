@@ -424,7 +424,7 @@ export const ProjectionDetailPage: React.FC = () => {
           label="Start Balance"
           value={formatAmount(summary.startTotal)}
           subtext={
-            <div className="space-y-1">
+            <div className="flex flex-col items-start gap-1">
               {projection.startSources.length > 1 && (
                 <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px]">
                   {projection.startSources.map((s, i) => (
@@ -442,7 +442,7 @@ export const ProjectionDetailPage: React.FC = () => {
                 Edit sources
               </button>
               {editingStartNote ? (
-                <div className="flex items-center gap-1 mt-1">
+                <div className="flex w-full items-center gap-1 mt-1">
                   <input
                     type="text"
                     value={startNoteDraft}
@@ -476,7 +476,7 @@ export const ProjectionDetailPage: React.FC = () => {
           tone={summary.endBalance < 0 ? 'negative' : 'positive'}
           subtext={
             editingEndNote ? (
-              <div className="flex items-center gap-1 mt-1">
+              <div className="flex w-full items-center gap-1 mt-1">
                 <input
                   type="text"
                   value={endNoteDraft}

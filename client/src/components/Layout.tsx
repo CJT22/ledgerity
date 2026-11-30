@@ -36,7 +36,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <VersionTag />
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Expenses &amp; Funds Projection
+            Expenses, Income &amp; Projections
           </p>
         </div>
 
@@ -100,7 +100,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       {/* Mobile Bottom Tab Bar (<= 15% viewport height) */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 pb-[env(safe-area-inset-bottom)] border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm grid grid-cols-4"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 pb-[env(safe-area-inset-bottom)] border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm grid"
+        // One column per page, so adding a page never wraps the bar onto a second row
+        style={{ gridTemplateColumns: `repeat(${NAV_ITEMS.length}, minmax(0, 1fr))` }}
         aria-label="Mobile Navigation"
       >
         {NAV_ITEMS.map((item) => {

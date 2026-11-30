@@ -39,11 +39,11 @@ export function flowTypesFor(kind: IncomeSourceKind, scheduled: boolean): Income
 export const INCOME_EMOJIS = ['💼', '🏢', '🎥', '🛍️', '💻', '📈', '🏦', '🪙', '🏠', '🎨', '🚚', '🌾'];
 export const INCOME_COLORS = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#64748b'];
 
-/** Text colour for an amount by direction (in = green, out = red). */
+/** Text colour for an amount: earned = green, cost = red, investment transfers = blue. */
 export function flowToneClass(type: IncomeFlowType): string {
-  return type === 'income' || type === 'withdrawal'
-    ? 'text-emerald-600 dark:text-emerald-400'
-    : 'text-rose-600 dark:text-rose-400';
+  // Moving money into or out of an investment is neither a gain nor a loss
+  if (type === 'contribution' || type === 'withdrawal') return 'text-sky-600 dark:text-sky-400';
+  return type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
 }
 
 export const flowSignChar = (type: IncomeFlowType) => (type === 'income' || type === 'withdrawal' ? '+' : '−');

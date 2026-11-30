@@ -12,6 +12,7 @@ import {
   checkAffordability,
   computePlanDueKey,
   expand,
+  formatDisplayDate,
   getExpenseRelatedPayments,
   getNextPaydayInfo,
   runProjection,
@@ -38,6 +39,14 @@ export class NotFoundError extends Error {
   constructor(what: string) {
     super(`${what} not found`);
     this.name = 'NotFoundError';
+  }
+}
+
+/** Input that is well-formed but can't be used (the server answers 400). */
+export class BadRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BadRequestError';
   }
 }
 
@@ -148,6 +157,12 @@ export function checkAffordabilityForState(
 ): AffordabilityResult {
   const proj = state.projections.find((p) => p.id === params.projectionId);
   if (!proj) throw new NotFoundError('Projection');
+  // Outside the range the purchase would silently not count, and the check would look fine
+  if (params.date < proj.startDate || params.date > proj.endDate) {
+    throw new BadRequestError(
+      `Pick a date within ${proj.name} (${formatDisplayDate(proj.startDate)} to ${formatDisplayDate(proj.endDate)})`
+    );
+  }
   return checkAffordability(
     proj,
     state.projectionItems,

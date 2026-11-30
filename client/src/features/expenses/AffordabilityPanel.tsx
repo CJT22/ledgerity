@@ -26,6 +26,7 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
   const [label, setLabel] = useState(defaultLabel);
   const [result, setResult] = useState<AffordabilityResult | null>(null);
   const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState('');
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
@@ -54,10 +55,12 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
   useEffect(() => {
     if (!projectionId || amount <= 0 || !date) {
       setResult(null);
+      setCheckError('');
       return;
     }
     let cancelled = false;
     setChecking(true);
+    setCheckError('');
     void api
       .checkAffordability({
         projectionId,
@@ -67,6 +70,13 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
       })
       .then((res) => {
         if (!cancelled) setResult(res);
+      })
+      .catch((err: unknown) => {
+        // Never leave an old verdict on screen for new inputs
+        if (!cancelled) {
+          setResult(null);
+          setCheckError(err instanceof Error ? err.message : 'Could not check this purchase');
+        }
       })
       .finally(() => {
         if (!cancelled) setChecking(false);
@@ -149,7 +159,14 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
           </label>
           <select
             value={projectionId}
-            onChange={(e) => setProjectionId(e.target.value)}
+            onChange={(e) => {
+              const next = projections.find((p) => p.projection.id === e.target.value)?.projection;
+              setProjectionId(e.target.value);
+              // Keep the date inside the newly picked projection
+              if (next && (date < next.startDate || date > next.endDate)) {
+                setDate(date < next.startDate ? next.startDate : next.endDate);
+              }
+            }}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
           >
             {projections.map((p) => (
@@ -170,6 +187,10 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
 
         <MoneyInput label="Amount" value={amount} onChange={setAmount} />
       </div>
+
+      {checkError && !checking && (
+        <p className="text-xs text-rose-600 dark:text-rose-400 py-2">{checkError}</p>
+      )}
 
       {checking && (
         <div className="text-xs text-slate-500 dark:text-slate-400 py-2">

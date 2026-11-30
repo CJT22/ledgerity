@@ -219,7 +219,7 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {chartData.length > 0 ? (
-            <div className="h-64 w-full">
+            <div className="h-64 lg:h-auto lg:flex-1 lg:min-h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData} margin={{ top: 22, right: 16, left: 4, bottom: 0 }}>
                   <defs>

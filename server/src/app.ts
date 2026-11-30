@@ -22,7 +22,9 @@ function isAllowedHost(hostHeader: string | undefined): boolean {
   if (host === 'localhost' || host.endsWith('.localhost')) return true;
   if (IPV4.test(host) || host.startsWith('[')) return true;
   const machine = os.hostname().toLowerCase();
-  return host === machine || host === `${machine}.local` || host.endsWith('.local');
+  // Only this computer's own names: any other "*.local" name could be re-pointed at it by
+  // another device on the network (DNS rebinding over mDNS)
+  return host === machine || host === `${machine}.local`;
 }
 
 export function createApp(ctx: ServiceContext): { app: express.Express; services: Services } {

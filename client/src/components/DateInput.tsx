@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useApp } from '../context/AppContext';
 import { ISODate } from '@shared/types';
 
@@ -29,6 +29,9 @@ export const DateInput: React.FC<DateInputProps> = ({
   className = '',
   showFormattedHint = true,
 }) => {
+  // Ties the label to the input even when no id is passed (click-to-focus, screen readers)
+  const autoId = useId();
+  const inputId = id ?? autoId;
   const { formatDate } = useApp();
 
   return (
@@ -36,7 +39,7 @@ export const DateInput: React.FC<DateInputProps> = ({
       {label && (
         <div className="flex items-center justify-between mb-1">
           <label
-            htmlFor={id}
+            htmlFor={inputId}
             className="text-xs font-medium text-slate-700 dark:text-slate-300"
           >
             {label}
@@ -50,7 +53,7 @@ export const DateInput: React.FC<DateInputProps> = ({
         </div>
       )}
       <input
-        id={id}
+        id={inputId}
         type="date"
         value={value}
         min={min}

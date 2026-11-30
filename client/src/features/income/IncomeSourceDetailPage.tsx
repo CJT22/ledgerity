@@ -345,7 +345,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
             }
           />
           <StatCard
-            label="Payouts & Costs"
+            label="Paid Out to You"
             value={formatAmount(summary.earnedSoFar)}
             tone="positive"
             subtext={
@@ -767,14 +767,14 @@ const FlowRow: React.FC<{
   const muted = f.skipped;
   const originLabel = f.origin === 'schedule' ? 'Scheduled' : f.origin === 'entry' ? 'Logged' : 'Expense';
   return (
-    <li className="px-4 py-2.5 flex items-center gap-3 text-xs">
-      <span className={`w-20 shrink-0 font-mono-num tabular-nums ${muted ? 'text-slate-400 line-through' : 'text-slate-600 dark:text-slate-400'}`}>
+    <li className="px-3 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3 text-xs">
+      <span className={`w-14 sm:w-20 shrink-0 font-mono-num tabular-nums ${muted ? 'text-slate-400 line-through' : 'text-slate-600 dark:text-slate-400'}`}>
         {formatShortDate(f.date)}
         <span className="block text-[10px] text-slate-400">{f.date.slice(0, 4)}</span>
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className={`font-medium truncate ${muted ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-slate-100'}`}>
+          <span className={`font-medium break-words min-w-0 ${muted ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-slate-100'}`}>
             {f.name}
           </span>
           <Tag>{originLabel}</Tag>
@@ -799,7 +799,7 @@ const FlowRow: React.FC<{
         {flowSignChar(f.type)}
         {formatAmount(f.amount)}
       </span>
-      <span className="w-14 shrink-0 flex justify-end gap-0.5">
+      <span className="w-12 sm:w-14 shrink-0 flex justify-end gap-0.5">
         {f.origin === 'schedule' && (
           <button type="button" aria-label="Edit this date" title="Edit this date" onClick={onEditDate} className={iconBtn}>
             <CalendarCog className="w-3.5 h-3.5" />
