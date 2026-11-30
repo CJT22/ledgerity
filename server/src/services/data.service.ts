@@ -77,7 +77,10 @@ export class DataService {
     // Safety copy first, unless there is nothing worth keeping (e.g. the first-run welcome)
     const current = this.m.loadState();
     const hasData =
-      current.expenses.length > 0 || current.payments.length > 0 || current.projections.length > 0;
+      current.expenses.length > 0 ||
+      current.payments.length > 0 ||
+      current.projections.length > 0 ||
+      current.incomeSources.length > 0;
     if (hasData) this.backups.create('pre-restore');
     this.m.replaceState(state);
     return this.m.loadState();

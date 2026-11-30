@@ -22,6 +22,7 @@ import { allocateAdvances } from './advance';
 import { getCutoffPeriods } from './cutoff';
 import { addDaysISO, formatDisplayDate, todayISODate } from './date';
 import { getExpenseRelatedPayments } from './expense';
+import { expandIncomeSchedule, IncomeContext, incomeFlowSign } from './income';
 import { buildSchedule, computePlanDueKey } from './installment';
 import { expand } from './recurrence';
 
@@ -30,6 +31,8 @@ export interface ExpensesContext {
   parts: Part[];
   plans: InstallmentPlan[];
   payments: Payment[];
+  /** The Income page; used when a projection has includeIncome on. */
+  income?: IncomeContext;
 }
 
 /** How far back to look for unpaid recurring occurrences to carry into a projection. */
@@ -360,6 +363,65 @@ export function runProjection(
             name: `${exp.name} — ${part.name}`,
           });
         }
+      }
+    }
+  }
+
+  // 2c. Income page: scheduled dates and logged entries of active sources. Costs paid through
+  //     linked Expenses are not added here; they already come in as Expenses dues.
+  const income = expensesContext.income;
+  if (projection.includeIncome && income) {
+    for (const src of income.sources) {
+      if (src.archived) continue;
+      const linked = {
+        isLinkedFromExpense: false,
+        linkedIncomeSourceId: src.id,
+        linkedIncomeSourceName: src.name,
+      };
+      for (const sched of income.schedules) {
+        if (sched.sourceId !== src.id) continue;
+        const occs = expandIncomeSchedule(sched, income.overrides, projection.startDate, projection.endDate);
+        for (const occ of occs) {
+          const excluded = exclusionSet.has(`income_schedule::${sched.id}::${occ.originalDate}`);
+          rawRows.push({
+            ...linked,
+            rowKey: `income_schedule::${sched.id}::${occ.originalDate}`,
+            source: 'linked_income',
+            originalDate: occ.originalDate,
+            effectiveDate: occ.date,
+            type: incomeFlowSign(sched.type) > 0 ? 'add' : 'minus',
+            name: `${src.name} — ${sched.name}`,
+            plannedAmount: occ.amount,
+            effectiveAmount: occ.skipped || excluded ? 0 : occ.amount,
+            skipped: occ.skipped,
+            excluded,
+            edited: occ.edited,
+            linkedSourceType: 'income_schedule',
+            linkedSourceId: sched.id,
+            note: occ.skipped ? 'Marked as missed on the Income page' : occ.note ?? sched.note,
+            isPayday: sched.type === 'income' && src.kind === 'job',
+          });
+        }
+      }
+      for (const e of income.entries) {
+        if (e.sourceId !== src.id || e.date < projection.startDate || e.date > projection.endDate) continue;
+        const excluded = exclusionSet.has(`income_entry::${e.id}::${e.date}`);
+        rawRows.push({
+          ...linked,
+          rowKey: `income_entry::${e.id}`,
+          source: 'linked_income',
+          originalDate: e.date,
+          effectiveDate: e.date,
+          type: incomeFlowSign(e.type) > 0 ? 'add' : 'minus',
+          name: `${src.name} — ${e.name}`,
+          plannedAmount: e.amount,
+          effectiveAmount: excluded ? 0 : e.amount,
+          skipped: false,
+          excluded,
+          linkedSourceType: 'income_entry',
+          linkedSourceId: e.id,
+          note: e.note,
+        });
       }
     }
   }

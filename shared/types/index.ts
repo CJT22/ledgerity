@@ -41,6 +41,8 @@ export interface Expense {
   color: string;
   archived: boolean;
   notes?: string;
+  /** Optional: counts what is paid on this expense as a cost of an income source. */
+  incomeSourceId?: string | null;
 }
 
 export type PartKind = 'one_time' | 'recurring';
@@ -120,6 +122,8 @@ export interface Projection {
   endDate: ISODate;
   parentProjectionId?: string | null;
   includeExpenseDues: boolean;
+  /** Include scheduled income, costs and logged entries from the Income page. */
+  includeIncome: boolean;
   /** Where the starting money comes from. Their amounts add up to the starting balance. */
   startSources: StartSource[];
   startNote?: string;
@@ -171,9 +175,16 @@ export interface InstallmentAdvance {
   note?: string;
 }
 
+export type LinkedSourceType =
+  | 'plan_due'
+  | 'plan_charge'
+  | 'recurring_part'
+  | 'income_schedule'
+  | 'income_entry';
+
 export interface LinkedExclusion {
   projectionId: string;
-  sourceType: 'plan_due' | 'plan_charge' | 'recurring_part';
+  sourceType: LinkedSourceType;
   sourceId: string;
   occurrenceDate: ISODate;
 }
@@ -184,6 +195,165 @@ export interface BalanceCheckpoint {
   date: ISODate;
   actualBalance: Money;
   note?: string;
+}
+
+// ---- Income ---------------------------------------------------------------
+
+export type IncomeSourceKind = 'job' | 'business' | 'investment' | 'other';
+
+/** Where money comes from: a job, a business or venture, an investment, or anything else. */
+export interface IncomeSource {
+  id: string;
+  name: string;
+  kind: IncomeSourceKind;
+  description?: string;
+  icon: string; // emoji
+  color: string;
+  archived: boolean;
+  notes?: string;
+}
+
+/**
+ * Money moving because of a source:
+ *  - income: money you earn (pay, sales, dividends, interest paid out)
+ *  - cost: money you spend on it (setup/capital, running costs, tax)
+ *  - contribution: money you put into an investment (it still belongs to you)
+ *  - withdrawal: money you take back out of an investment
+ */
+export type IncomeFlowType = 'income' | 'cost' | 'contribution' | 'withdrawal';
+export type IncomeCostCategory = 'setup' | 'operating' | 'tax' | 'other';
+
+/** Money that comes in or goes out on a schedule. Past dates count automatically. */
+export interface IncomeSchedule {
+  id: string;
+  sourceId: string;
+  name: string;
+  type: Exclude<IncomeFlowType, 'withdrawal'>;
+  amount: Money;
+  /** Costs only. */
+  category?: IncomeCostCategory;
+  recurrence: RecurrenceRule;
+  note?: string;
+}
+
+/** A change to one date of a schedule: a different amount, a different day, or missed. */
+export interface IncomeScheduleOverride {
+  scheduleId: string;
+  originalDate: ISODate;
+  skipped?: boolean;
+  movedToDate?: ISODate;
+  amount?: Money;
+  note?: string;
+}
+
+/** A one-off amount logged on a source. */
+export interface IncomeEntry {
+  id: string;
+  sourceId: string;
+  type: IncomeFlowType;
+  date: ISODate;
+  amount: Money;
+  name: string;
+  /** Costs only. */
+  category?: IncomeCostCategory;
+  note?: string;
+}
+
+/** What an investment was worth on a date (from your bank, broker or app). */
+export interface IncomeValuation {
+  id: string;
+  sourceId: string;
+  date: ISODate;
+  value: Money;
+  note?: string;
+}
+
+/** One dated amount on an income source, from a schedule, a logged entry or a linked expense. */
+export interface IncomeFlow {
+  key: string;
+  origin: 'schedule' | 'entry' | 'expense';
+  type: IncomeFlowType;
+  date: ISODate;
+  amount: Money;
+  name: string;
+  category?: IncomeCostCategory;
+  note?: string;
+  /** True when dated after today (an expected amount, not yet happened). */
+  upcoming: boolean;
+  /** Schedule dates marked as missed: shown, but counted as zero. */
+  skipped?: boolean;
+  /** Schedule dates changed by hand (amount, day or missed). */
+  edited?: boolean;
+  scheduleId?: string;
+  originalDate?: ISODate;
+  /** Planned amount of a schedule date (before a change for that date). */
+  plannedAmount?: Money;
+  entryId?: string;
+  expenseId?: string;
+}
+
+export interface IncomeSeriesPoint {
+  date: ISODate;
+  /** Cumulative income (and withdrawals, for investments) up to this date. */
+  income: Money;
+  costs: Money;
+  net: Money;
+  /** Investments: money put in minus money taken out, cumulative. */
+  invested?: Money;
+  /** Investments: estimated value (last value update, plus contributions since). */
+  value?: Money | null;
+  /** Dated after today: an estimate from schedules. */
+  projected: boolean;
+}
+
+export type IncomeStanding = 'profit' | 'recovering' | 'no_activity';
+
+export interface IncomeSourceSummary {
+  source: IncomeSource;
+  earnedSoFar: Money;
+  costsSoFar: Money;
+  /** earnedSoFar − costsSoFar (investments: the gain, see below). */
+  netSoFar: Money;
+  /** Costs by category so far, linked expenses under 'expenses'. */
+  costBreakdown: Record<IncomeCostCategory | 'expenses', Money>;
+  standing: IncomeStanding;
+  /** First date the running total turned (and stayed) positive after being negative. */
+  breakEvenDate: ISODate | null;
+  /** Not yet in profit: estimated date it will be, from schedules (within the horizon). */
+  projectedBreakEvenDate: ISODate | null;
+  /** Investments */
+  contributedSoFar: Money;
+  withdrawnSoFar: Money;
+  currentValue: Money | null;
+  lastValuation: IncomeValuation | null;
+  /** currentValue + withdrawn + earned − contributed − costs */
+  gain: Money | null;
+  /** gain / contributed, e.g. 0.12 for +12% */
+  returnRate: number | null;
+  nextIncomeDate: ISODate | null;
+  nextIncomeAmount: Money;
+  /** Expected income in the next 30 days. */
+  expectedNext30Days: Money;
+  /** Expected income and costs from today to the end of the horizon. */
+  upcomingIncome: Money;
+  upcomingCosts: Money;
+  /** Still owed on linked expenses (already counted in projections through Expenses). */
+  linkedExpensesRemaining: Money;
+  linkedExpenseCount: number;
+  scheduleCount: number;
+  series: IncomeSeriesPoint[];
+}
+
+export interface IncomeSourceDetailPayload {
+  source: IncomeSource;
+  schedules: IncomeSchedule[];
+  overrides: IncomeScheduleOverride[];
+  entries: IncomeEntry[];
+  valuations: IncomeValuation[];
+  linkedExpenses: { id: string; name: string; icon: string; paidSoFar: Money; remaining: Money }[];
+  /** Past and upcoming flows, oldest first. */
+  flows: IncomeFlow[];
+  summary: IncomeSourceSummary;
 }
 
 // Computed domain result types
@@ -265,6 +435,7 @@ export type ProjectionRowSource =
   | 'linked_plan_charge'
   | 'linked_recurring_part'
   | 'linked_plan_advance'
+  | 'linked_income'
   | 'checkpoint';
 
 export interface ProjectionRow {
@@ -286,7 +457,10 @@ export interface ProjectionRow {
   isLinkedFromExpense: boolean;
   linkedExpenseId?: string;
   linkedExpenseName?: string;
-  linkedSourceType?: 'plan_due' | 'plan_charge' | 'recurring_part';
+  linkedSourceType?: LinkedSourceType;
+  /** Rows from the Income page: which income source they belong to. */
+  linkedIncomeSourceId?: string;
+  linkedIncomeSourceName?: string;
   linkedSourceId?: string;
   checkpointId?: string;
   /** Advance payment rows only: which advance and which of its dates this row is. */
@@ -428,6 +602,12 @@ export interface AppState {
   checkpoints: BalanceCheckpoint[];
   /** Added in export version 4; older backups import with none. */
   advances: InstallmentAdvance[];
+  /** Added in export version 5 (Income page); older backups import with none. */
+  incomeSources: IncomeSource[];
+  incomeSchedules: IncomeSchedule[];
+  incomeOverrides: IncomeScheduleOverride[];
+  incomeEntries: IncomeEntry[];
+  incomeValuations: IncomeValuation[];
 }
 
 // Server / system types

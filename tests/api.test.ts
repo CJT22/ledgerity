@@ -384,7 +384,7 @@ describe('REST API', () => {
     expect(dupRun.advances[0].id).not.toBe(created.data.id);
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(4);
+    expect(backup.version).toBe(5);
     expect(backup.advances).toHaveLength(2);
     const restored = await t.call('POST', '/import/backup.json', backup);
     expect(restored.data.advances).toHaveLength(2);
@@ -511,6 +511,181 @@ describe('migration 4 (done tracking removed)', () => {
         { itemId: 'i', originalDate: '2026-12-01', skipped: false, movedToDate: '2026-12-02', plannedAmount: 123_400 },
         { itemId: 'i', originalDate: '2026-12-15', skipped: true },
       ]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Income API', () => {
+  let t: Awaited<ReturnType<typeof startServer>>;
+  beforeAll(async () => {
+    t = await startServer(':memory:');
+  });
+  afterAll(() => t.close());
+
+  it('creates sources, schedules, entries and value updates, and validates them', async () => {
+    const list = (await t.call('GET', '/income')).data;
+    expect(list.map((s: any) => s.source.id)).toEqual(['inc_job', 'inc_content', 'inc_fund']);
+
+    const src = await t.call('POST', '/income/sources', { name: 'Shop', kind: 'business', icon: '🛍️', color: '#000' });
+    expect(src.status).toBe(201);
+    expect(src.data.archived).toBe(false);
+    expect((await t.call('POST', '/income/sources', { name: 'X', kind: 'nope', icon: 'x', color: '#000' })).status).toBe(400);
+
+    const sch = await t.call('POST', '/income/schedules', {
+      sourceId: src.data.id,
+      name: 'Sales',
+      type: 'income',
+      amount: 100_000,
+      category: 'tax', // ignored: only costs have a category
+      recurrence: { freq: 'monthly', interval: 1, startDate: '2026-09-01', byMonthDays: [1], weekendRule: 'none' },
+    });
+    expect(sch.status).toBe(201);
+    expect(sch.data.category).toBeUndefined();
+    const cost = await t.call('POST', '/income/entries', {
+      sourceId: src.data.id,
+      type: 'cost',
+      date: '2026-09-01',
+      amount: 500_000,
+      name: 'Stall',
+    });
+    expect(cost.data.category).toBe('other');
+    // Contributions are only for investments
+    const contrib = await t.call('POST', '/income/entries', {
+      sourceId: src.data.id,
+      type: 'contribution',
+      date: '2026-09-01',
+      amount: 1,
+      name: 'X',
+    });
+    expect(contrib.status).toBe(400);
+    expect((await t.call('POST', '/income/valuations', { sourceId: 'nope', date: '2026-09-01', value: 1 })).status).toBe(404);
+
+    const ov = await t.call('PUT', '/income/overrides', {
+      scheduleId: sch.data.id,
+      originalDate: '2026-11-01',
+      skipped: true,
+    });
+    expect(ov.status).toBe(200);
+
+    const detail = (await t.call('GET', `/income/sources/${src.data.id}`)).data;
+    expect(detail.summary.earnedSoFar).toBe(200_000); // Sep 1, Oct 1 (Nov 1 missed)
+    expect(detail.summary.costsSoFar).toBe(500_000);
+    expect(detail.summary.standing).toBe('recovering');
+    expect(detail.overrides).toHaveLength(1);
+
+    expect((await t.call('DELETE', `/income/overrides/${sch.data.id}/2026-11-01`)).status).toBe(204);
+    expect((await t.call('DELETE', `/income/overrides/${sch.data.id}/2026-11-01`)).status).toBe(404);
+  });
+
+  it('links expenses, includes income in new projections and cleans up on delete', async () => {
+    const src = (await t.call('POST', '/income/sources', { name: 'Studio', kind: 'business', icon: '🎨', color: '#000' })).data;
+    expect((await t.call('PATCH', '/expenses/exp_pc', { incomeSourceId: 'nope' })).status).toBe(400);
+    expect((await t.call('PATCH', '/expenses/exp_pc', { incomeSourceId: src.id })).status).toBe(200);
+    const detail = (await t.call('GET', `/income/sources/${src.id}`)).data;
+    expect(detail.linkedExpenses.map((e: any) => e.id)).toEqual(['exp_pc']);
+    expect(detail.summary.costsSoFar).toBeGreaterThan(0);
+
+    // New projections include the Income page unless told otherwise
+    const proj = (
+      await t.call('POST', '/projections', {
+        name: 'New',
+        startDate: TODAY,
+        endDate: '2027-02-28',
+        includeExpenseDues: false,
+        startSources: [],
+      })
+    ).data;
+    expect(proj.includeIncome).toBe(true);
+    const sch = (
+      await t.call('POST', '/income/schedules', {
+        sourceId: src.id,
+        name: 'Commissions',
+        type: 'income',
+        amount: 50_000,
+        recurrence: { freq: 'monthly', interval: 1, startDate: TODAY, byMonthDays: [28], weekendRule: 'none' },
+      })
+    ).data;
+    const run = (await t.call('GET', `/projections/${proj.id}/run`)).data;
+    const row = run.rows.find((r: any) => r.linkedSourceId === sch.id);
+    expect(row).toMatchObject({ source: 'linked_income', type: 'add', linkedIncomeSourceId: src.id });
+    const ex = await t.call('POST', '/exclusions/toggle', {
+      projectionId: proj.id,
+      sourceType: 'income_schedule',
+      sourceId: sch.id,
+      occurrenceDate: row.originalDate,
+    });
+    expect(ex.data.excluded).toBe(true);
+
+    expect((await t.call('DELETE', `/income/sources/${src.id}`)).status).toBe(204);
+    expect((await t.call('GET', `/income/sources/${src.id}`)).status).toBe(404);
+    // The expense is kept, only unlinked; exclusions for its schedules are removed
+    const exp = (await t.call('GET', '/expenses/exp_pc')).data;
+    expect(exp.expense.incomeSourceId).toBeUndefined();
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    expect(backup.exclusions.some((e: any) => e.sourceId === sch.id)).toBe(false);
+  });
+
+  it('backs up and restores income, and keeps old backups balanced', async () => {
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    expect(backup.version).toBe(5);
+    expect(backup.incomeSources.length).toBeGreaterThan(0);
+    expect(backup.incomeValuations.length).toBeGreaterThan(0);
+    const restored = await t.call('POST', '/import/backup.json', backup);
+    expect(restored.status).toBe(200);
+    expect(restored.data.incomeSchedules).toEqual(backup.incomeSchedules);
+
+    // A backup from before the Income page: projections must not suddenly gain income
+    const old: any = { ...backup, version: 4 };
+    for (const k of ['incomeSources', 'incomeSchedules', 'incomeOverrides', 'incomeEntries', 'incomeValuations']) {
+      delete old[k];
+    }
+    old.projections = backup.projections.map(({ includeIncome: _i, ...p }: any) => p);
+    const oldImport = await t.call('POST', '/import/backup.json', old);
+    expect(oldImport.status).toBe(200);
+    expect(oldImport.data.incomeSources).toEqual([]);
+    expect(oldImport.data.projections.every((p: any) => p.includeIncome === false)).toBe(true);
+    await t.call('POST', '/import/backup.json', backup);
+  });
+});
+
+describe('migration 6 (Income page)', () => {
+  it('keeps exclusions, leaves old projections without income and allows the new exclusion types', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledgerity-mig6-'));
+    const file = path.join(dir, 'old.sqlite');
+    try {
+      const old = new DatabaseSync(file);
+      old.exec('PRAGMA foreign_keys = ON;');
+      old.exec(`CREATE TABLE schema_migrations (
+        version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+        applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));`);
+      for (const m of migrations.filter((x) => x.version <= 5)) {
+        old.exec(m.sql);
+        old.prepare('INSERT INTO schema_migrations (version, name) VALUES (?, ?)').run(m.version, m.name);
+      }
+      old.exec(`
+        INSERT INTO projections (id, name, start_date, end_date) VALUES ('p', 'Old', '2026-12-01', '2027-01-31');
+        INSERT INTO projection_exclusions (projection_id, source_type, source_id, occurrence_date)
+          VALUES ('p', 'plan_due', 'plan:1', '2026-12-15');
+        INSERT INTO expenses (id, name, icon, color) VALUES ('e', 'Old expense', 'x', '#000');
+      `);
+      old.close();
+
+      const db = new Db(file);
+      const models = new Models(db);
+      const state = models.loadState();
+      expect(state.projections[0].includeIncome).toBe(false);
+      expect(state.exclusions).toEqual([
+        { projectionId: 'p', sourceType: 'plan_due', sourceId: 'plan:1', occurrenceDate: '2026-12-15' },
+      ]);
+      expect(state.expenses[0].incomeSourceId).toBeUndefined();
+      models.exclusions.upsert({ projectionId: 'p', sourceType: 'income_entry', sourceId: 'x', occurrenceDate: '2026-12-20' });
+      expect(models.loadState().exclusions).toHaveLength(2);
+      // Deleting a projection still cascades to its exclusions after the rebuild
+      models.projections.delete('p');
+      expect(models.loadState().exclusions).toHaveLength(0);
+      db.close();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

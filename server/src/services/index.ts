@@ -2,6 +2,7 @@ import { BackupService } from './backup.service';
 import { ServiceContext } from './context';
 import { DataService } from './data.service';
 import { ExpensesService } from './expenses.service';
+import { IncomeService } from './income.service';
 import { ProjectionsService } from './projections.service';
 import { SettingsService } from './settings.service';
 
@@ -13,6 +14,7 @@ export function createServices(ctx: ServiceContext) {
     settings: new SettingsService(ctx),
     expenses: new ExpensesService(ctx),
     projections: new ProjectionsService(ctx),
+    income: new IncomeService(ctx),
     backups,
     data: new DataService(ctx, backups),
   };

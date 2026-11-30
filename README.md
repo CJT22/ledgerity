@@ -1,11 +1,12 @@
 # Ledgerity
 
-**Track what big purchases really cost, and project your balance from payday to payday. Runs on your own computer.**
+**Track what big purchases really cost, what your income sources really earn, and project your balance from payday to payday. Runs on your own computer.**
 
-Ledgerity answers two questions:
+Ledgerity answers three questions:
 
 1. **What has this big expense really cost me, and am I keeping up with it?** Break a car, a PC or a console into parts and follow each one: installments (with interest, fees and late charges), recurring costs and one-off payments. See the true total, what you've paid so far, what's left, and which dues are coming up or overdue.
-2. **How much money will I have, and when?** Start from an amount you enter (one lump sum, or several sources such as bank + cash on hand that add up) and project it forward with recurring income and bills, cutoff by cutoff. Dues from your expenses are included automatically, and you can test "what if" scenarios before you buy.
+2. **What has each source of income earned me, and was it worth it?** Follow a job, a side business or an investment: what it has paid you, what it cost (setup, running costs, tax), whether a venture has paid for itself yet, and how an investment's value has grown.
+3. **How much money will I have, and when?** Start from an amount you enter (one lump sum, or several sources such as bank + cash on hand that add up) and project it forward with recurring income and bills, cutoff by cutoff. Dues from your expenses and pay from your income sources are included automatically, and you can test "what if" scenarios before you buy.
 
 Ledgerity is not a bank-account or budgeting tracker. It doesn't hold your account balances; you tell it what you're starting with, and it works forward from there.
 
@@ -16,11 +17,17 @@ Everything is stored in a single SQLite file on your machine. There is no sign-u
 <table>
   <tr>
     <td><img src="docs/screenshots/expense-detail.png" alt="Expense detail with installment plan"></td>
-    <td><img src="docs/screenshots/projection-dark.png" alt="Funds projection (dark mode)"></td>
+    <td><img src="docs/screenshots/income-detail.png" alt="Income source detail: earnings vs. costs and break-even"></td>
   </tr>
   <tr>
     <td align="center"><sub>Expense breakdown: parts, interest, payments</sub></td>
-    <td align="center"><sub>Funds projection by cutoff period (dark mode)</sub></td>
+    <td align="center"><sub>Income source: earnings vs. costs and when it breaks even</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/projection-dark.png" alt="Funds projection (dark mode)" width="50%"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Funds projection by cutoff period (dark mode)</sub></td>
   </tr>
 </table>
 
@@ -36,12 +43,23 @@ Everything is stored in a single SQLite file on your machine. There is no sign-u
 - Charts for cost per part, paid vs. remaining, and cumulative payments over time.
 - **"Can I afford it?"** for planned parts: test the purchase against a projection, then add it to that projection or to a new scenario.
 
+**Income**
+- One page per **income source**: a **job**, a **business or venture**, an **investment**, or anything else that pays you.
+- **Scheduled amounts** such as a semi-monthly salary, a monthly subscription for your venture, a quarterly tax payment or a regular top-up into a fund. Dates that have passed count automatically. You can change the amount or day of a single date, or mark it as missed (a late or smaller paycheck, for example).
+- **Logged entries** for one-off amounts: bonuses, sales, setup costs, taxes. Costs are filed as setup / capital, running cost, tax or other.
+- **Is it paying off?** Ventures show earned vs. costs, net profit, and either the date they broke even or roughly when they should, based on what's scheduled. A chart tracks earnings, costs and net over time.
+- **Investments:** record money put in and taken out, and update the value whenever you check your bank, broker or app. See the current value, gain or loss, return in %, and a chart of value vs. money put in.
+- **Link an expense to a source** (e.g. a camera bought on installment for content creation) and what you've paid on it counts as that source's cost.
+- Totals across all sources: earned, costs, net, and income expected in the next 30 days.
+
 **Funds projection**
 - **Starting balance** from one lump sum or several named sources that add up to the total. You can edit it at any time.
 - **Recurring income and bills:** once, daily, weekly (every N weeks), twice a month, monthly, yearly, or custom (pick exact dates on a calendar), with an optional end date or number of times. Weekend dates can stay as they are or move to the previous or next business day.
 - View by **cutoff period** (the 10th and 25th by default), where repeats of the same item fold into one expandable row, or as a day-by-day **ledger** with each day's end balance. Filter by income or expenses, and see a chart marking paydays and big outflows.
 - **Adjusting to reality:** change the amount or date of a single occurrence, skip it, or set your actual total balance on a date (a checkpoint) and everything after it re-projects from there.
 - **Dues from Expenses show up automatically.** Overdue ones are carried to the start of the projection, and you can exclude any of them.
+- **Pay installments in advance:** plan to pay one or more installments of a plan early, on one date or spread over several. An advance covers the plan's last installments, so your regular monthly dues carry on as usual and the plan simply ends sooner. When you've actually paid, **Record as paid** logs it on the Expenses page in one step, without counting it twice.
+- **Income from the Income page shows up too:** scheduled pay, venture costs, investment top-ups and logged entries, so you don't have to enter your salary twice. Each projection has its own on/off switch, and you can exclude any single date.
 - **Scenarios:** duplicate a projection, change it, and compare up to three side by side.
 
 **Dashboard**
@@ -130,10 +148,10 @@ TypeScript everywhere:
 ```
 client/    View: React app
   src/api/        ApiClient interface: httpApi (real server) and mockApi (demo mode)
-  src/features/   Dashboard, Expenses, Projections, Settings
+  src/features/   Dashboard, Expenses, Income, Projections, Settings
 shared/    Code used by both the client and the server
-  domain/         Pure calculation engine: money, recurrence, cutoffs, installments, projections
-  queries.ts      Read models (dashboard, expense detail, comparisons, CSV)
+  domain/         Pure calculation engine: money, recurrence, cutoffs, installments, income, projections
+  queries.ts      Read models (dashboard, expense and income detail, comparisons, CSV)
   types/          Domain types
 server/    Model + Controller
   src/db/         SQLite connection and schema migrations

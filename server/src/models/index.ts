@@ -7,6 +7,11 @@ import {
   AppState,
   BalanceCheckpoint,
   Expense,
+  IncomeEntry,
+  IncomeSchedule,
+  IncomeScheduleOverride,
+  IncomeSource,
+  IncomeValuation,
   InstallmentAdvance,
   InstallmentPlan,
   LinkedExclusion,
@@ -63,6 +68,7 @@ export class ExpensesRepo extends TableRepo<Expense> {
       col('color', 'color'),
       col('archived', 'archived', 'bool'),
       col('notes', 'notes'),
+      col('incomeSourceId', 'income_source_id'),
     ]);
   }
 }
@@ -219,6 +225,7 @@ export class ProjectionsRepo {
       col('endDate', 'end_date'),
       col('parentProjectionId', 'parent_projection_id', 'text', 'null'),
       col('includeExpenseDues', 'include_expense_dues', 'bool'),
+      col('includeIncome', 'include_income', 'bool'),
       col('startNote', 'start_note'),
       col('endNote', 'end_note'),
     ]);
@@ -355,6 +362,81 @@ export class AdvancesRepo extends TableRepo<InstallmentAdvance> {
   }
 }
 
+export class IncomeSourcesRepo extends TableRepo<IncomeSource> {
+  constructor(db: Db) {
+    super(db, 'income_sources', [
+      col('id', 'id'),
+      col('name', 'name'),
+      col('kind', 'kind'),
+      col('description', 'description'),
+      col('icon', 'icon'),
+      col('color', 'color'),
+      col('archived', 'archived', 'bool'),
+      col('notes', 'notes'),
+    ]);
+  }
+}
+
+export class IncomeSchedulesRepo extends TableRepo<IncomeSchedule> {
+  constructor(db: Db) {
+    super(db, 'income_schedules', [
+      col('id', 'id'),
+      col('sourceId', 'source_id'),
+      col('name', 'name'),
+      col('type', 'type'),
+      col('amount', 'amount_minor', 'int'),
+      col('category', 'category'),
+      col('recurrence', 'recurrence_json', 'json'),
+      col('note', 'note'),
+    ]);
+  }
+}
+
+export class IncomeOverridesRepo extends TableRepo<IncomeScheduleOverride> {
+  constructor(db: Db) {
+    super(
+      db,
+      'income_schedule_overrides',
+      [
+        col('scheduleId', 'schedule_id'),
+        col('originalDate', 'original_date'),
+        col('skipped', 'skipped', 'bool'),
+        col('movedToDate', 'moved_to_date'),
+        col('amount', 'amount_minor', 'int'),
+        col('note', 'note'),
+      ],
+      ['scheduleId', 'originalDate']
+    );
+  }
+}
+
+export class IncomeEntriesRepo extends TableRepo<IncomeEntry> {
+  constructor(db: Db) {
+    super(db, 'income_entries', [
+      col('id', 'id'),
+      col('sourceId', 'source_id'),
+      col('type', 'type'),
+      col('date', 'date'),
+      col('amount', 'amount_minor', 'int'),
+      col('name', 'name'),
+      col('category', 'category'),
+      col('note', 'note'),
+    ]);
+  }
+}
+
+export class IncomeValuationsRepo extends TableRepo<IncomeValuation> {
+  constructor(db: Db) {
+    super(db, 'income_valuations', [
+      col('id', 'id'),
+      col('sourceId', 'source_id'),
+      col('date', 'date'),
+      col('value', 'value_minor', 'int'),
+      col('note', 'note'),
+    ]);
+  }
+}
+
 /** All repositories bound to one database. */
 export class Models {
   readonly settings: SettingsRepo;
@@ -368,6 +450,11 @@ export class Models {
   readonly exclusions: ExclusionsRepo;
   readonly checkpoints: CheckpointsRepo;
   readonly advances: AdvancesRepo;
+  readonly incomeSources: IncomeSourcesRepo;
+  readonly incomeSchedules: IncomeSchedulesRepo;
+  readonly incomeOverrides: IncomeOverridesRepo;
+  readonly incomeEntries: IncomeEntriesRepo;
+  readonly incomeValuations: IncomeValuationsRepo;
 
   constructor(readonly db: Db) {
     this.settings = new SettingsRepo(db);
@@ -381,12 +468,17 @@ export class Models {
     this.exclusions = new ExclusionsRepo(db);
     this.checkpoints = new CheckpointsRepo(db);
     this.advances = new AdvancesRepo(db);
+    this.incomeSources = new IncomeSourcesRepo(db);
+    this.incomeSchedules = new IncomeSchedulesRepo(db);
+    this.incomeOverrides = new IncomeOverridesRepo(db);
+    this.incomeEntries = new IncomeEntriesRepo(db);
+    this.incomeValuations = new IncomeValuationsRepo(db);
   }
 
   /** Full snapshot, the shape the shared query layer works on. */
   loadState(): AppState {
     return {
-      version: 4,
+      version: 5,
       settings: this.settings.get(),
       expenses: this.expenses.list(),
       parts: this.parts.list(),
@@ -398,6 +490,11 @@ export class Models {
       exclusions: this.exclusions.list(),
       checkpoints: this.checkpoints.list(),
       advances: this.advances.list(),
+      incomeSources: this.incomeSources.list(),
+      incomeSchedules: this.incomeSchedules.list(),
+      incomeOverrides: this.incomeOverrides.list(),
+      incomeEntries: this.incomeEntries.list(),
+      incomeValuations: this.incomeValuations.list(),
     };
   }
 
@@ -408,10 +505,33 @@ export class Models {
       this.payments.deleteAll();
       this.projections.deleteAll();
       this.expenses.deleteAll();
+      this.incomeSources.deleteAll(); // schedules, overrides, entries, values cascade
       this.settings.deleteAll();
 
       this.settings.set(state.settings);
-      for (const e of state.expenses) this.expenses.insert(e);
+
+      // Income sources before expenses, which may link to them
+      const sourceIds = new Set<string>();
+      for (const src of state.incomeSources ?? []) {
+        this.incomeSources.insert(src);
+        sourceIds.add(src.id);
+      }
+      const scheduleIds = new Set<string>();
+      for (const sch of state.incomeSchedules ?? []) {
+        if (!sourceIds.has(sch.sourceId)) continue;
+        this.incomeSchedules.insert(sch);
+        scheduleIds.add(sch.id);
+      }
+      for (const ov of state.incomeOverrides ?? []) {
+        if (scheduleIds.has(ov.scheduleId)) this.incomeOverrides.upsert(ov);
+      }
+      for (const en of state.incomeEntries ?? []) if (sourceIds.has(en.sourceId)) this.incomeEntries.insert(en);
+      for (const v of state.incomeValuations ?? []) if (sourceIds.has(v.sourceId)) this.incomeValuations.insert(v);
+
+      for (const e of state.expenses) {
+        const linkOk = e.incomeSourceId && sourceIds.has(e.incomeSourceId);
+        this.expenses.insert({ ...e, incomeSourceId: linkOk ? e.incomeSourceId : null });
+      }
       const expenseIds = new Set(state.expenses.map((e) => e.id));
       for (const p of state.parts) if (expenseIds.has(p.expenseId)) this.parts.insert(p);
       const partIds = new Set(state.parts.filter((p) => expenseIds.has(p.expenseId)).map((p) => p.id));

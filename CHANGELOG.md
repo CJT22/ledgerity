@@ -3,6 +3,35 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-11-30
+
+### Added
+- **New Income page** (between Expenses and Projections), the counterpart to Expenses. It shows how much you've earned from each job, business and investment, what it cost you, and what's coming next.
+  - Add an **income source** and choose its kind: **Job**, **Business / venture**, **Investment** or **Other**.
+  - **Scheduled** amounts come in or go out on set dates, using the same "How often" choices as elsewhere. Examples: a semi-monthly salary on the 10th and 25th, a monthly software subscription, a quarterly tax payment, or a monthly top-up into a fund. Dates that have passed count automatically, so there's nothing to tick off.
+  - **Edit this date** on any scheduled date changes the amount received (overtime, a smaller pay), moves it to another day (paid late or early), or marks it as missed. **Reset to schedule** undoes it.
+  - **Log entry** records one-off amounts: a bonus, a sale, a setup cost or a tax payment. Costs can be filed as *Setup / capital*, *Running cost*, *Tax* or *Other*. An entry with a future date counts once that day comes.
+  - **History** and **Upcoming** lists show every amount, with tags for scheduled, logged, missed and edited entries.
+- **Businesses and ventures** show whether they've paid for themselves. Each one shows earned, costs (broken down by category), net, and a badge with **In profit** or how much is left **to break even**. A message says when it broke even or, from what's scheduled, roughly when it should. A chart compares earnings, costs and net over time, with expected amounts dashed.
+- **Investments** track their growth.
+  - Record **money put in** (one-off or as a regular top-up) and **money taken out**.
+  - Use **Update value** whenever you check your bank, broker or app.
+  - The page shows the current value (your last update plus anything put in or taken out since), the gain or loss, and the return in %. A chart compares the value with the money put in over time. Dividends or interest paid out to you can be logged as income.
+- **Link an expense to an income source**, for example equipment bought on installment for a side business. What you've paid on it counts as that source's cost. Link it from the income source page, or with the new **Cost of an income source** option when creating or editing an expense.
+- The Income page header shows totals across all sources: earned, costs, net, and income expected in the next 30 days with the next payday.
+- **Projections can include the Income page.** A new **Include income from Income page** toggle on each projection adds scheduled pay, costs, investment top-ups and logged entries in the projection's date range. These rows are tagged **Income** and have **Exclude from projection** and **Open income source** in their **⋯** menu. Dates marked as missed on the Income page show as missed. Pay from a *Job* counts as a payday on the chart.
+- Demo data includes a day job, a content-creation venture and an index fund. The demo projections now get their salary from the Income page.
+
+### Changed
+- Projection CSV exports show `Income` in the **Source** column for rows from the Income page.
+
+### Upgrading
+- Your database is updated automatically (schema version 6). This adds new tables, a link from expenses to income sources, and a setting on projections. Existing data doesn't change.
+- **Existing projections keep their balances.** Income from the Income page is off for them until you switch on **Include income from Income page**. If a projection has its own Salary item, remove it when you switch this on, or your pay is counted twice. New projections include the Income page by default.
+- Costs you've paid through linked expenses already come into projections as Expenses dues, so linking an expense never counts it twice.
+- Archived income sources still show their history on the Income page but are left out of projections.
+- The JSON export format is now version 5 and includes the Income page. Older exports still import, with no income sources and with income off on their projections. Exports from 2.2.0 import into older versions, but their income data is dropped.
+
 ## [2.1.0] - 2026-11-30
 
 ### Added

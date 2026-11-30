@@ -7,6 +7,8 @@ import {
   checkAffordabilityForState,
   compareProjections,
   getExpenseDetail,
+  getIncomeSourceDetail,
+  listIncomeSummaries,
   listExpenseSummaries,
   runProjectionById,
 } from '@shared/queries';
@@ -19,6 +21,13 @@ import {
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  IncomeEntry,
+  IncomeSchedule,
+  IncomeScheduleOverride,
+  IncomeSource,
+  IncomeSourceDetailPayload,
+  IncomeSourceSummary,
+  IncomeValuation,
   InstallmentAdvance,
   InstallmentPlan,
   ISODate,
@@ -93,12 +102,9 @@ class MockApiClient implements ApiClient {
         const parsed = JSON.parse(raw) as AppState;
         // Version 1 (with accounts) is not compatible: re-seed instead.
         // Version 2 still had "done" tracking: fold actual amounts/dates into the occurrence.
-        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 4) {
+        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 5) {
           return {
-            ...parsed,
-            version: 4,
-            advances: parsed.advances ?? [],
-            overrides: migrateLegacyOverrides(parsed.overrides),
+            ...withIncomeDefaults(parsed),
             settings: {
               ...parsed.settings,
               lanAccess: parsed.settings.lanAccess ?? false,
@@ -385,6 +391,157 @@ class MockApiClient implements ApiClient {
 
   private runProjectionSync(id: string): ProjectionResult {
     return runProjectionById(this.state, id, todayISODate());
+  }
+
+  // ---- Income ---------------------------------------------------------------
+
+  async getIncomeSources(): Promise<IncomeSourceSummary[]> {
+    await this.delay();
+    return deepClone(listIncomeSummaries(this.state, todayISODate()));
+  }
+
+  async getIncomeSource(id: string): Promise<IncomeSourceDetailPayload> {
+    await this.delay();
+    return deepClone(getIncomeSourceDetail(this.state, id, todayISODate()));
+  }
+
+  async createIncomeSource(data: Omit<IncomeSource, 'id'>): Promise<IncomeSource> {
+    await this.delay();
+    const created: IncomeSource = { ...data, id: uid('inc') };
+    this.saveState({ ...this.state, incomeSources: [...this.state.incomeSources, created] });
+    return deepClone(created);
+  }
+
+  async updateIncomeSource(id: string, patch: Partial<IncomeSource>): Promise<IncomeSource> {
+    await this.delay();
+    const found = this.state.incomeSources.find((s) => s.id === id);
+    if (!found) throw new Error('Income source not found');
+    const updated: IncomeSource = { ...found, ...patch, id };
+    this.saveState({
+      ...this.state,
+      incomeSources: this.state.incomeSources.map((s) => (s.id === id ? updated : s)),
+    });
+    return deepClone(updated);
+  }
+
+  async deleteIncomeSource(id: string): Promise<void> {
+    await this.delay();
+    const scheduleIds = new Set(this.state.incomeSchedules.filter((s) => s.sourceId === id).map((s) => s.id));
+    const entryIds = new Set(this.state.incomeEntries.filter((e) => e.sourceId === id).map((e) => e.id));
+    this.saveState({
+      ...this.state,
+      incomeSources: this.state.incomeSources.filter((s) => s.id !== id),
+      incomeSchedules: this.state.incomeSchedules.filter((s) => s.sourceId !== id),
+      incomeOverrides: this.state.incomeOverrides.filter((o) => !scheduleIds.has(o.scheduleId)),
+      incomeEntries: this.state.incomeEntries.filter((e) => e.sourceId !== id),
+      incomeValuations: this.state.incomeValuations.filter((v) => v.sourceId !== id),
+      expenses: this.state.expenses.map((e) => (e.incomeSourceId === id ? { ...e, incomeSourceId: null } : e)),
+      exclusions: this.state.exclusions.filter(
+        (x) =>
+          !(x.sourceType === 'income_schedule' && scheduleIds.has(x.sourceId)) &&
+          !(x.sourceType === 'income_entry' && entryIds.has(x.sourceId))
+      ),
+    });
+  }
+
+  async createIncomeSchedule(data: Omit<IncomeSchedule, 'id'>): Promise<IncomeSchedule> {
+    await this.delay();
+    const created: IncomeSchedule = withCategory({ ...data, id: uid('isch') });
+    this.saveState({ ...this.state, incomeSchedules: [...this.state.incomeSchedules, created] });
+    return deepClone(created);
+  }
+
+  async updateIncomeSchedule(id: string, patch: Partial<IncomeSchedule>): Promise<IncomeSchedule> {
+    await this.delay();
+    const found = this.state.incomeSchedules.find((s) => s.id === id);
+    if (!found) throw new Error('Schedule not found');
+    const updated = withCategory({ ...found, ...patch, id, sourceId: found.sourceId });
+    this.saveState({
+      ...this.state,
+      incomeSchedules: this.state.incomeSchedules.map((s) => (s.id === id ? updated : s)),
+    });
+    return deepClone(updated);
+  }
+
+  async deleteIncomeSchedule(id: string): Promise<void> {
+    await this.delay();
+    this.saveState({
+      ...this.state,
+      incomeSchedules: this.state.incomeSchedules.filter((s) => s.id !== id),
+      incomeOverrides: this.state.incomeOverrides.filter((o) => o.scheduleId !== id),
+      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'income_schedule' && x.sourceId === id)),
+    });
+  }
+
+  async upsertIncomeOverride(override: IncomeScheduleOverride): Promise<IncomeScheduleOverride> {
+    await this.delay();
+    const others = this.state.incomeOverrides.filter(
+      (o) => !(o.scheduleId === override.scheduleId && o.originalDate === override.originalDate)
+    );
+    this.saveState({ ...this.state, incomeOverrides: [...others, override] });
+    return deepClone(override);
+  }
+
+  async deleteIncomeOverride(scheduleId: string, originalDate: ISODate): Promise<void> {
+    await this.delay();
+    this.saveState({
+      ...this.state,
+      incomeOverrides: this.state.incomeOverrides.filter(
+        (o) => !(o.scheduleId === scheduleId && o.originalDate === originalDate)
+      ),
+    });
+  }
+
+  async createIncomeEntry(data: Omit<IncomeEntry, 'id'>): Promise<IncomeEntry> {
+    await this.delay();
+    const created: IncomeEntry = withCategory({ ...data, id: uid('ient') });
+    this.saveState({ ...this.state, incomeEntries: [...this.state.incomeEntries, created] });
+    return deepClone(created);
+  }
+
+  async updateIncomeEntry(id: string, patch: Partial<IncomeEntry>): Promise<IncomeEntry> {
+    await this.delay();
+    const found = this.state.incomeEntries.find((e) => e.id === id);
+    if (!found) throw new Error('Entry not found');
+    const updated = withCategory({ ...found, ...patch, id, sourceId: found.sourceId });
+    this.saveState({
+      ...this.state,
+      incomeEntries: this.state.incomeEntries.map((e) => (e.id === id ? updated : e)),
+    });
+    return deepClone(updated);
+  }
+
+  async deleteIncomeEntry(id: string): Promise<void> {
+    await this.delay();
+    this.saveState({
+      ...this.state,
+      incomeEntries: this.state.incomeEntries.filter((e) => e.id !== id),
+      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'income_entry' && x.sourceId === id)),
+    });
+  }
+
+  async createIncomeValuation(data: Omit<IncomeValuation, 'id'>): Promise<IncomeValuation> {
+    await this.delay();
+    const created: IncomeValuation = { ...data, id: uid('ival') };
+    this.saveState({ ...this.state, incomeValuations: [...this.state.incomeValuations, created] });
+    return deepClone(created);
+  }
+
+  async updateIncomeValuation(id: string, patch: Partial<IncomeValuation>): Promise<IncomeValuation> {
+    await this.delay();
+    const found = this.state.incomeValuations.find((v) => v.id === id);
+    if (!found) throw new Error('Value update not found');
+    const updated: IncomeValuation = { ...found, ...patch, id, sourceId: found.sourceId };
+    this.saveState({
+      ...this.state,
+      incomeValuations: this.state.incomeValuations.map((v) => (v.id === id ? updated : v)),
+    });
+    return deepClone(updated);
+  }
+
+  async deleteIncomeValuation(id: string): Promise<void> {
+    await this.delay();
+    this.saveState({ ...this.state, incomeValuations: this.state.incomeValuations.filter((v) => v.id !== id) });
   }
 
   async getProjections(): Promise<ProjectionResult[]> {
@@ -687,12 +844,7 @@ class MockApiClient implements ApiClient {
     ) {
       throw new Error('Invalid Ledgerity backup file.');
     }
-    const state: AppState = {
-      ...parsed,
-      version: 4,
-      advances: parsed.advances ?? [],
-      overrides: migrateLegacyOverrides(parsed.overrides),
-    };
+    const state: AppState = withIncomeDefaults(parsed);
     this.saveState(state);
     return deepClone(state);
   }
@@ -750,6 +902,32 @@ class MockApiClient implements ApiClient {
   async getSystemInfo(): Promise<SystemInfo | null> {
     return null;
   }
+}
+
+/** Only costs have a category. */
+function withCategory<T extends { type: string; category?: IncomeSchedule['category'] }>(row: T): T {
+  return row.type === 'cost' ? { ...row, category: row.category ?? 'other' } : { ...row, category: undefined };
+}
+
+/** Fills in what older saved data or backups lack (advances, the Income page). */
+function withIncomeDefaults(parsed: AppState): AppState {
+  const hadIncome = parsed.version >= 5;
+  return {
+    ...parsed,
+    version: 5,
+    advances: parsed.advances ?? [],
+    overrides: migrateLegacyOverrides(parsed.overrides),
+    // Projections saved before the Income page keep their balances
+    projections: parsed.projections.map((p) => ({
+      ...p,
+      includeIncome: hadIncome ? (p.includeIncome ?? false) : false,
+    })),
+    incomeSources: parsed.incomeSources ?? [],
+    incomeSchedules: parsed.incomeSchedules ?? [],
+    incomeOverrides: parsed.incomeOverrides ?? [],
+    incomeEntries: parsed.incomeEntries ?? [],
+    incomeValuations: parsed.incomeValuations ?? [],
+  };
 }
 
 function sortAdvanceDates(dates: InstallmentAdvance['dates']): InstallmentAdvance['dates'] {

@@ -15,6 +15,15 @@ import {
   advancePatchSchema,
   expenseCreateSchema,
   expensePatchSchema,
+  incomeEntryCreateSchema,
+  incomeEntryPatchSchema,
+  incomeOverrideSchema,
+  incomeScheduleCreateSchema,
+  incomeSchedulePatchSchema,
+  incomeSourceCreateSchema,
+  incomeSourcePatchSchema,
+  incomeValuationCreateSchema,
+  incomeValuationPatchSchema,
   itemCreateSchema,
   itemPatchSchema,
   overrideSchema,
@@ -153,6 +162,52 @@ export function createControllers(s: Services) {
     }) as Handler,
   };
 
+  const income = {
+    list: ((_req, res) => res.json(s.income.list())) as Handler,
+    get: ((req, res) => res.json(s.income.get(param(req, 'id')))) as Handler,
+    createSource: ((req, res) =>
+      res.status(201).json(s.income.createSource(parse(incomeSourceCreateSchema, req.body)))) as Handler,
+    updateSource: ((req, res) =>
+      res.json(s.income.updateSource(param(req, 'id'), parse(incomeSourcePatchSchema, req.body)))) as Handler,
+    deleteSource: ((req, res) => {
+      s.income.deleteSource(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
+
+    createSchedule: ((req, res) =>
+      res.status(201).json(s.income.createSchedule(parse(incomeScheduleCreateSchema, req.body)))) as Handler,
+    updateSchedule: ((req, res) =>
+      res.json(s.income.updateSchedule(param(req, 'id'), parse(incomeSchedulePatchSchema, req.body)))) as Handler,
+    deleteSchedule: ((req, res) => {
+      s.income.deleteSchedule(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
+    upsertOverride: ((req, res) =>
+      res.json(s.income.upsertOverride(parse(incomeOverrideSchema, req.body)))) as Handler,
+    deleteOverride: ((req, res) => {
+      s.income.deleteOverride(param(req, 'scheduleId'), param(req, 'originalDate'));
+      noContent(res);
+    }) as Handler,
+
+    createEntry: ((req, res) =>
+      res.status(201).json(s.income.createEntry(parse(incomeEntryCreateSchema, req.body)))) as Handler,
+    updateEntry: ((req, res) =>
+      res.json(s.income.updateEntry(param(req, 'id'), parse(incomeEntryPatchSchema, req.body)))) as Handler,
+    deleteEntry: ((req, res) => {
+      s.income.deleteEntry(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
+
+    createValuation: ((req, res) =>
+      res.status(201).json(s.income.createValuation(parse(incomeValuationCreateSchema, req.body)))) as Handler,
+    updateValuation: ((req, res) =>
+      res.json(s.income.updateValuation(param(req, 'id'), parse(incomeValuationPatchSchema, req.body)))) as Handler,
+    deleteValuation: ((req, res) => {
+      s.income.deleteValuation(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
+  };
+
   const data = {
     dashboard: ((_req, res) => res.json(s.data.dashboard())) as Handler,
     exportJson: ((_req, res) => res.type('application/json').send(s.data.exportJson())) as Handler,
@@ -182,5 +237,5 @@ export function createControllers(s: Services) {
     download: ((req, res) => res.download(s.backups.resolve(param(req, 'fileName')))) as Handler,
   };
 
-  return { settings, expenses, projections, data, backups };
+  return { settings, expenses, projections, income, data, backups };
 }

@@ -50,7 +50,15 @@ export class ExpensesService {
     return e;
   }
 
+  /** A linked income source must exist. */
+  private checkIncomeSource(sourceId: string | null | undefined): void {
+    if (sourceId && !this.m.incomeSources.get(sourceId)) {
+      throw new BadRequestError('Income source does not exist');
+    }
+  }
+
   create(data: Input<typeof expenseCreateSchema>): Expense {
+    this.checkIncomeSource(data.incomeSourceId);
     const expense = withId<Expense>(data, uid('exp'));
     this.m.expenses.insert(expense);
     return this.m.expenses.get(expense.id)!;
@@ -58,6 +66,7 @@ export class ExpensesService {
 
   update(id: string, patch: Input<typeof expensePatchSchema>): Expense {
     const updated = applyPatch(this.requireExpense(id), patch);
+    if (patch.incomeSourceId !== undefined) this.checkIncomeSource(patch.incomeSourceId);
     this.m.expenses.update(updated);
     return this.m.expenses.get(id)!;
   }

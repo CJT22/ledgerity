@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { Modal } from '../../components';
 import { useApp } from '../../context/AppContext';
-import { Expense } from '@shared/types';
+import { Expense, IncomeSource } from '@shared/types';
 
 const EMOJI_CHOICES = ['🖥️', '🚗', '🎮', '🤝', '💻', '🏠', '📱', '✈️', '🎓', '🏥', '🛠️', '🛒'];
 const COLOR_CHOICES = ['#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#ef4444', '#64748b'];
@@ -26,6 +26,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   const [icon, setIcon] = useState('🖥️');
   const [color, setColor] = useState('#0ea5e9');
   const [notes, setNotes] = useState('');
+  const [incomeSourceId, setIncomeSourceId] = useState('');
+  const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -36,6 +38,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       setIcon(expense?.icon ?? '🖥️');
       setColor(expense?.color ?? '#0ea5e9');
       setNotes(expense?.notes ?? '');
+      setIncomeSourceId(expense?.incomeSourceId ?? '');
+      api
+        .getIncomeSources()
+        .then((list) => setIncomeSources(list.map((s) => s.source)))
+        .catch(() => setIncomeSources([]));
       setError('');
     }
   }, [open, expense]);
@@ -55,6 +62,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             icon,
             color,
             notes: notes.trim() || undefined,
+            incomeSourceId: incomeSourceId || null,
           })
         : await api.createExpense({
             name: name.trim(),
@@ -63,6 +71,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             color,
             archived: false,
             notes: notes.trim() || undefined,
+            incomeSourceId: incomeSourceId || null,
           });
       toast(expense ? 'Expense updated' : 'Expense created');
       onSaved(saved);
@@ -153,6 +162,31 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
           />
         </div>
+
+        {incomeSources.some((s) => !s.archived || s.id === incomeSourceId) && (
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Cost of an income source (optional)
+            </label>
+            <select
+              value={incomeSourceId}
+              onChange={(e) => setIncomeSourceId(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+            >
+              <option value="">None</option>
+              {incomeSources
+                .filter((s) => !s.archived || s.id === incomeSourceId)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.icon} {s.name}
+                  </option>
+                ))}
+            </select>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              e.g. equipment for a side business. What you pay on it counts toward that source's costs on the Income page.
+            </p>
+          </div>
+        )}
 
         <div>
           <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

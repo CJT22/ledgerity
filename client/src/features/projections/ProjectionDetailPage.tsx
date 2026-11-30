@@ -171,6 +171,12 @@ export const ProjectionDetailPage: React.FC = () => {
     void load();
   };
 
+  const handleToggleIncludeIncome = async () => {
+    await api.updateProjection(projection.id, { includeIncome: !projection.includeIncome });
+    toast(!projection.includeIncome ? 'Income page included in projection' : 'Income page hidden from projection');
+    void load();
+  };
+
   const handleDuplicateScenario = async () => {
     const dup = await api.duplicateProjection(
       projection.id,
@@ -703,6 +709,16 @@ export const ProjectionDetailPage: React.FC = () => {
             className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
           />
           <span>Include dues from Expenses</span>
+        </label>
+
+        <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={projection.includeIncome}
+            onChange={() => void handleToggleIncludeIncome()}
+            className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+          />
+          <span>Include income from Income page</span>
         </label>
       </div>
 

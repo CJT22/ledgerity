@@ -11,6 +11,10 @@ import {
 import {
   AppState,
   Expense,
+  IncomeEntry,
+  IncomeSchedule,
+  IncomeSource,
+  IncomeValuation,
   InstallmentPlan,
   OccurrenceOverride,
   Part,
@@ -475,6 +479,7 @@ export function createSeedState(today = todayISODate()): AppState {
       endDate: projEnd,
       parentProjectionId: null,
       includeExpenseDues: true,
+      includeIncome: true,
       startSources: [
         { label: 'Payroll bank', amount: 4500000 },
         { label: 'Cash on hand', amount: 500000 },
@@ -490,6 +495,7 @@ export function createSeedState(today = todayISODate()): AppState {
       endDate: projEnd,
       parentProjectionId: 'proj_main',
       includeExpenseDues: true,
+      includeIncome: true,
       startSources: [
         { label: 'Payroll bank', amount: 4500000 },
         { label: 'Cash on hand', amount: 500000 },
@@ -502,21 +508,6 @@ export function createSeedState(today = todayISODate()): AppState {
 
   // Helper to build items for a projection
   const buildBaseItems = (projectionId: string, prefix: string): ProjectionItem[] => [
-    {
-      id: `${prefix}_salary`,
-      projectionId,
-      type: 'add',
-      name: 'Salary (Semi-monthly)',
-      amount: 3500000,
-      note: '10th & 25th; weekend moves to Monday',
-      recurrence: {
-        freq: 'semi_monthly',
-        interval: 1,
-        startDate: projStart,
-        byMonthDays: [10, 25],
-        weekendRule: 'next_business_day',
-      },
-    },
     {
       id: `${prefix}_rent`,
       projectionId,
@@ -599,12 +590,66 @@ export function createSeedState(today = todayISODate()): AppState {
     break;
   }
 
+  // Income page: a day job (the salary used by the projections), a side venture that is still
+  // recovering its setup costs, and an index fund with monthly top-ups and value updates.
+  const incomeSources: IncomeSource[] = [
+    { id: 'inc_job', name: 'Day job', kind: 'job', description: 'Full-time, paid semi-monthly', icon: '💼', color: '#10b981', archived: false },
+    { id: 'inc_content', name: 'Content creation', kind: 'business', description: 'YouTube channel and sponsorships', icon: '🎥', color: '#8b5cf6', archived: false },
+    { id: 'inc_fund', name: 'Index fund', kind: 'investment', description: 'Monthly top-ups', icon: '📈', color: '#0ea5e9', archived: false },
+  ];
+  const incomeSchedules: IncomeSchedule[] = [
+    {
+      id: 'isch_salary',
+      sourceId: 'inc_job',
+      name: 'Salary (Semi-monthly)',
+      type: 'income',
+      amount: 3500000,
+      note: '10th & 25th; weekend moves to Monday',
+      recurrence: { freq: 'semi_monthly', interval: 1, startDate: elevenMonthsAgo, byMonthDays: [10, 25], weekendRule: 'next_business_day' },
+    },
+    {
+      id: 'isch_adsense',
+      sourceId: 'inc_content',
+      name: 'Ad revenue',
+      type: 'income',
+      amount: 450000,
+      recurrence: { freq: 'monthly', interval: 1, startDate: addMonthsISO(sixMonthsAgo, 1), byMonthDays: [21], weekendRule: 'none' },
+    },
+    {
+      id: 'isch_editing_app',
+      sourceId: 'inc_content',
+      name: 'Editing software',
+      type: 'cost',
+      category: 'operating',
+      amount: 120000,
+      recurrence: { freq: 'monthly', interval: 1, startDate: sixMonthsAgo, byMonthDays: [5], weekendRule: 'none' },
+    },
+    {
+      id: 'isch_fund_topup',
+      sourceId: 'inc_fund',
+      name: 'Monthly top-up',
+      type: 'contribution',
+      amount: 500000,
+      recurrence: { freq: 'monthly', interval: 1, startDate: elevenMonthsAgo, byMonthDays: [11], weekendRule: 'none' },
+    },
+  ];
+  const incomeEntries: IncomeEntry[] = [
+    { id: 'ient_camera', sourceId: 'inc_content', type: 'cost', category: 'setup', date: sixMonthsAgo, amount: 4800000, name: 'Camera and microphone' },
+    { id: 'ient_sponsor', sourceId: 'inc_content', type: 'income', date: addMonthsISO(today, -2), amount: 1500000, name: 'Brand sponsorship' },
+    { id: 'ient_tax', sourceId: 'inc_content', type: 'cost', category: 'tax', date: addMonthsISO(today, -1), amount: 180000, name: 'Quarterly income tax' },
+    { id: 'ient_fund_initial', sourceId: 'inc_fund', type: 'contribution', date: addDaysISO(elevenMonthsAgo, -3), amount: 2000000, name: 'Initial investment' },
+  ];
+  const incomeValuations: IncomeValuation[] = [
+    { id: 'ival_1', sourceId: 'inc_fund', date: addMonthsISO(today, -5), value: 5050000, note: 'From the broker app' },
+    { id: 'ival_2', sourceId: 'inc_fund', date: addDaysISO(today, -10), value: 7900000, note: 'From the broker app' },
+  ];
+
   // Also ensure at least one past occurrence on projStart is present if today == projStart
   // (already handled cleanly if projStart < today)
   void elevenMonthsAgo;
 
   return {
-    version: 4,
+    version: 5,
     settings,
     expenses,
     parts,
@@ -616,5 +661,10 @@ export function createSeedState(today = todayISODate()): AppState {
     exclusions: [],
     checkpoints: [],
     advances: [],
+    incomeSources,
+    incomeSchedules,
+    incomeOverrides: [],
+    incomeEntries,
+    incomeValuations,
   };
 }

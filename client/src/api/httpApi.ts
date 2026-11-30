@@ -7,6 +7,13 @@ import {
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  IncomeEntry,
+  IncomeSchedule,
+  IncomeScheduleOverride,
+  IncomeSource,
+  IncomeSourceDetailPayload,
+  IncomeSourceSummary,
+  IncomeValuation,
   InstallmentAdvance,
   InstallmentPlan,
   ISODate,
@@ -132,6 +139,36 @@ class HttpApiClient implements ApiClient {
   logPayment = (data: Omit<Payment, 'id'>) => post<Payment>('/payments', data);
   updatePayment = (id: string, p: Partial<Payment>) => patch<Payment>(`/payments/${enc(id)}`, p);
   deletePayment = (id: string) => del(`/payments/${enc(id)}`);
+
+  getIncomeSources = () => get<IncomeSourceSummary[]>('/income');
+  getIncomeSource = (id: string) => get<IncomeSourceDetailPayload>(`/income/sources/${enc(id)}`);
+  createIncomeSource = (data: Omit<IncomeSource, 'id'>) => post<IncomeSource>('/income/sources', data);
+  updateIncomeSource = (id: string, p: Partial<IncomeSource>) =>
+    patch<IncomeSource>(`/income/sources/${enc(id)}`, stripReadOnly(p));
+  deleteIncomeSource = (id: string) => del(`/income/sources/${enc(id)}`);
+  createIncomeSchedule = (data: Omit<IncomeSchedule, 'id'>) => post<IncomeSchedule>('/income/schedules', data);
+  updateIncomeSchedule = (id: string, p: Partial<IncomeSchedule>) => {
+    // A schedule cannot move to another source
+    const { sourceId: _sourceId, ...rest } = stripReadOnly(p);
+    return patch<IncomeSchedule>(`/income/schedules/${enc(id)}`, rest);
+  };
+  deleteIncomeSchedule = (id: string) => del(`/income/schedules/${enc(id)}`);
+  upsertIncomeOverride = (o: IncomeScheduleOverride) => put<IncomeScheduleOverride>('/income/overrides', o);
+  deleteIncomeOverride = (scheduleId: string, originalDate: ISODate) =>
+    del(`/income/overrides/${enc(scheduleId)}/${enc(originalDate)}`);
+  createIncomeEntry = (data: Omit<IncomeEntry, 'id'>) => post<IncomeEntry>('/income/entries', data);
+  updateIncomeEntry = (id: string, p: Partial<IncomeEntry>) => {
+    const { sourceId: _sourceId, ...rest } = stripReadOnly(p);
+    return patch<IncomeEntry>(`/income/entries/${enc(id)}`, rest);
+  };
+  deleteIncomeEntry = (id: string) => del(`/income/entries/${enc(id)}`);
+  createIncomeValuation = (data: Omit<IncomeValuation, 'id'>) =>
+    post<IncomeValuation>('/income/valuations', data);
+  updateIncomeValuation = (id: string, p: Partial<IncomeValuation>) => {
+    const { sourceId: _sourceId, ...rest } = stripReadOnly(p);
+    return patch<IncomeValuation>(`/income/valuations/${enc(id)}`, rest);
+  };
+  deleteIncomeValuation = (id: string) => del(`/income/valuations/${enc(id)}`);
 
   getProjections = () => get<ProjectionResult[]>('/projections');
   getProjection = (id: string) => get<Projection>(`/projections/${enc(id)}`);

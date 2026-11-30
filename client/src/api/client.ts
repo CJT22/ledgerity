@@ -7,6 +7,13 @@ import {
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  IncomeEntry,
+  IncomeSchedule,
+  IncomeScheduleOverride,
+  IncomeSource,
+  IncomeSourceDetailPayload,
+  IncomeSourceSummary,
+  IncomeValuation,
   InstallmentAdvance,
   InstallmentPlan,
   ISODate,
@@ -50,6 +57,23 @@ export interface ApiClient {
   logPayment(data: Omit<Payment, 'id'>): Promise<Payment>;
   updatePayment(id: string, patch: Partial<Payment>): Promise<Payment>;
   deletePayment(id: string): Promise<void>;
+
+  getIncomeSources(): Promise<IncomeSourceSummary[]>;
+  getIncomeSource(id: string): Promise<IncomeSourceDetailPayload>;
+  createIncomeSource(data: Omit<IncomeSource, 'id'>): Promise<IncomeSource>;
+  updateIncomeSource(id: string, patch: Partial<IncomeSource>): Promise<IncomeSource>;
+  deleteIncomeSource(id: string): Promise<void>;
+  createIncomeSchedule(data: Omit<IncomeSchedule, 'id'>): Promise<IncomeSchedule>;
+  updateIncomeSchedule(id: string, patch: Partial<IncomeSchedule>): Promise<IncomeSchedule>;
+  deleteIncomeSchedule(id: string): Promise<void>;
+  upsertIncomeOverride(override: IncomeScheduleOverride): Promise<IncomeScheduleOverride>;
+  deleteIncomeOverride(scheduleId: string, originalDate: ISODate): Promise<void>;
+  createIncomeEntry(data: Omit<IncomeEntry, 'id'>): Promise<IncomeEntry>;
+  updateIncomeEntry(id: string, patch: Partial<IncomeEntry>): Promise<IncomeEntry>;
+  deleteIncomeEntry(id: string): Promise<void>;
+  createIncomeValuation(data: Omit<IncomeValuation, 'id'>): Promise<IncomeValuation>;
+  updateIncomeValuation(id: string, patch: Partial<IncomeValuation>): Promise<IncomeValuation>;
+  deleteIncomeValuation(id: string): Promise<void>;
 
   getProjections(): Promise<ProjectionResult[]>;
   getProjection(id: string): Promise<Projection>;

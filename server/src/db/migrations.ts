@@ -14,6 +14,10 @@
  *    became that occurrence's planned amount/date, so balances do not change.
  *  - Version 5 added advance payments: per projection, an installment plan's last unpaid
  *    installments can be planned on earlier dates. Additive (new table only).
+ *  - Version 6 added the Income page: income sources with schedules, per-date changes, logged
+ *    entries and investment value updates; expenses can be linked to a source; projections can
+ *    include income. Additive, except that projection_exclusions is rebuilt to widen its
+ *    source_type CHECK (rows are copied as-is).
  */
 export interface Migration {
   version: number;
@@ -287,6 +291,92 @@ export const migrations: Migration[] = [
         updated_at    ${ts}
       );
       CREATE INDEX idx_advances_projection ON projection_advances(projection_id);
+    `,
+  },
+  {
+    version: 6,
+    name: 'income page',
+    sql: `
+      CREATE TABLE income_sources (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        kind        TEXT NOT NULL CHECK (kind IN ('job','business','investment','other')),
+        description TEXT,
+        icon        TEXT NOT NULL,
+        color       TEXT NOT NULL,
+        archived    INTEGER NOT NULL DEFAULT 0,
+        notes       TEXT,
+        created_at  ${ts},
+        updated_at  ${ts}
+      );
+
+      CREATE TABLE income_schedules (
+        id              TEXT PRIMARY KEY,
+        source_id       TEXT NOT NULL REFERENCES income_sources(id) ON DELETE CASCADE,
+        name            TEXT NOT NULL,
+        type            TEXT NOT NULL CHECK (type IN ('income','cost','contribution')),
+        amount_minor    INTEGER NOT NULL,
+        category        TEXT CHECK (category IN ('setup','operating','tax','other')),
+        recurrence_json TEXT NOT NULL,
+        note            TEXT,
+        created_at      ${ts},
+        updated_at      ${ts}
+      );
+      CREATE INDEX idx_income_schedules_source ON income_schedules(source_id);
+
+      CREATE TABLE income_schedule_overrides (
+        schedule_id   TEXT NOT NULL REFERENCES income_schedules(id) ON DELETE CASCADE,
+        original_date TEXT NOT NULL,
+        skipped       INTEGER NOT NULL DEFAULT 0,
+        moved_to_date TEXT,
+        amount_minor  INTEGER,
+        note          TEXT,
+        created_at    ${ts},
+        updated_at    ${ts},
+        PRIMARY KEY (schedule_id, original_date)
+      );
+
+      CREATE TABLE income_entries (
+        id           TEXT PRIMARY KEY,
+        source_id    TEXT NOT NULL REFERENCES income_sources(id) ON DELETE CASCADE,
+        type         TEXT NOT NULL CHECK (type IN ('income','cost','contribution','withdrawal')),
+        date         TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        name         TEXT NOT NULL,
+        category     TEXT CHECK (category IN ('setup','operating','tax','other')),
+        note         TEXT,
+        created_at   ${ts},
+        updated_at   ${ts}
+      );
+      CREATE INDEX idx_income_entries_source ON income_entries(source_id);
+
+      CREATE TABLE income_valuations (
+        id          TEXT PRIMARY KEY,
+        source_id   TEXT NOT NULL REFERENCES income_sources(id) ON DELETE CASCADE,
+        date        TEXT NOT NULL,
+        value_minor INTEGER NOT NULL,
+        note        TEXT,
+        created_at  ${ts},
+        updated_at  ${ts}
+      );
+      CREATE INDEX idx_income_valuations_source ON income_valuations(source_id);
+
+      ALTER TABLE expenses ADD COLUMN income_source_id TEXT REFERENCES income_sources(id) ON DELETE SET NULL;
+      ALTER TABLE projections ADD COLUMN include_income INTEGER NOT NULL DEFAULT 0;
+
+      CREATE TABLE projection_exclusions_v6 (
+        projection_id   TEXT NOT NULL REFERENCES projections(id) ON DELETE CASCADE,
+        source_type     TEXT NOT NULL CHECK (source_type IN
+                          ('plan_due','plan_charge','recurring_part','income_schedule','income_entry')),
+        source_id       TEXT NOT NULL,
+        occurrence_date TEXT NOT NULL,
+        created_at      ${ts},
+        PRIMARY KEY (projection_id, source_type, source_id, occurrence_date)
+      );
+      INSERT INTO projection_exclusions_v6 (projection_id, source_type, source_id, occurrence_date, created_at)
+      SELECT projection_id, source_type, source_id, occurrence_date, created_at FROM projection_exclusions;
+      DROP TABLE projection_exclusions;
+      ALTER TABLE projection_exclusions_v6 RENAME TO projection_exclusions;
     `,
   },
 ];

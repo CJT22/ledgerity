@@ -85,6 +85,7 @@ const expenseBase = z.object({
   color: text(32),
   archived: z.boolean(),
   notes: optText(5000),
+  incomeSourceId: id.nullish(),
 });
 export const expenseCreateSchema = expenseBase.extend({ archived: z.boolean().default(false) });
 export const expensePatchSchema = expenseBase.partial();
@@ -155,6 +156,7 @@ const projectionBase = z.object({
   endDate: isoDate,
   parentProjectionId: id.nullish(),
   includeExpenseDues: z.boolean(),
+  includeIncome: z.boolean(),
   startSources: z.array(startSourceSchema).max(100),
   startNote: optText(),
   endNote: optText(),
@@ -162,7 +164,10 @@ const projectionBase = z.object({
 const dateOrder = (p: { startDate?: string; endDate?: string }) =>
   !p.startDate || !p.endDate || p.endDate >= p.startDate;
 const dateOrderMsg = { message: 'End date must be on or after the start date', path: ['endDate'] };
-export const projectionCreateSchema = projectionBase.refine(dateOrder, dateOrderMsg);
+// New projections include the Income page unless told otherwise
+export const projectionCreateSchema = projectionBase
+  .extend({ includeIncome: z.boolean().default(true) })
+  .refine(dateOrder, dateOrderMsg);
 export const projectionPatchSchema = projectionBase.partial().refine(dateOrder, dateOrderMsg);
 export const duplicateSchema = z.object({ name: optText(150) });
 
@@ -200,7 +205,7 @@ export const overrideSchema = z.object({
 
 export const exclusionSchema = z.object({
   projectionId: id,
-  sourceType: z.enum(['plan_due', 'plan_charge', 'recurring_part']),
+  sourceType: z.enum(['plan_due', 'plan_charge', 'recurring_part', 'income_schedule', 'income_entry']),
   sourceId: id,
   occurrenceDate: isoDate,
 });
@@ -217,6 +222,64 @@ const advanceBase = z.object({
 });
 export const advanceCreateSchema = advanceBase;
 export const advancePatchSchema = advanceBase.omit({ projectionId: true }).partial();
+
+// ---- Income -------------------------------------------------------------
+
+const costCategory = z.enum(['setup', 'operating', 'tax', 'other']);
+
+const incomeSourceBase = z.object({
+  name: text(150).min(1),
+  kind: z.enum(['job', 'business', 'investment', 'other']),
+  description: optText(),
+  icon: text(16).min(1),
+  color: text(32),
+  archived: z.boolean(),
+  notes: optText(5000),
+});
+export const incomeSourceCreateSchema = incomeSourceBase.extend({ archived: z.boolean().default(false) });
+export const incomeSourcePatchSchema = incomeSourceBase.partial();
+
+const incomeScheduleBase = z.object({
+  sourceId: id,
+  name: text(150).min(1),
+  type: z.enum(['income', 'cost', 'contribution']),
+  amount: nonNegMoney,
+  category: costCategory.nullish(),
+  recurrence: recurrenceRuleSchema,
+  note: optText(),
+});
+export const incomeScheduleCreateSchema = incomeScheduleBase;
+export const incomeSchedulePatchSchema = incomeScheduleBase.omit({ sourceId: true }).partial();
+
+export const incomeOverrideSchema = z.object({
+  scheduleId: id,
+  originalDate: isoDate,
+  skipped: z.boolean().nullish(),
+  movedToDate: isoDate.nullish(),
+  amount: nonNegMoney.nullish(),
+  note: optText(),
+});
+
+const incomeEntryBase = z.object({
+  sourceId: id,
+  type: z.enum(['income', 'cost', 'contribution', 'withdrawal']),
+  date: isoDate,
+  amount: money.positive('Amount must be greater than zero'),
+  name: text(150).min(1),
+  category: costCategory.nullish(),
+  note: optText(),
+});
+export const incomeEntryCreateSchema = incomeEntryBase;
+export const incomeEntryPatchSchema = incomeEntryBase.omit({ sourceId: true }).partial();
+
+const incomeValuationBase = z.object({
+  sourceId: id,
+  date: isoDate,
+  value: money,
+  note: optText(),
+});
+export const incomeValuationCreateSchema = incomeValuationBase;
+export const incomeValuationPatchSchema = incomeValuationBase.omit({ sourceId: true }).partial();
 
 export const checkpointCreateSchema = z.object({
   projectionId: id,
@@ -240,11 +303,18 @@ export const appStateSchema = z.object({
   parts: z.array(partBase.extend({ id })),
   plans: z.array(planBase.extend({ id, charges: z.array(chargeSchema).default([]) })),
   payments: z.array(paymentBase.extend({ id })),
-  projections: z.array(projectionBase.extend({ id })),
+  // includeIncome added in export version 5: older projections keep their balances
+  projections: z.array(projectionBase.extend({ id, includeIncome: z.boolean().default(false) })),
   projectionItems: z.array(itemBase.extend({ id })),
   overrides: z.array(overrideSchema).default([]),
   exclusions: z.array(exclusionSchema).default([]),
   checkpoints: z.array(checkpointCreateSchema.extend({ id })).default([]),
   // Added in export version 4
   advances: z.array(advanceBase.extend({ id })).default([]),
+  // Added in export version 5 (Income page)
+  incomeSources: z.array(incomeSourceBase.extend({ id })).default([]),
+  incomeSchedules: z.array(incomeScheduleBase.extend({ id })).default([]),
+  incomeOverrides: z.array(incomeOverrideSchema).default([]),
+  incomeEntries: z.array(incomeEntryBase.extend({ id })).default([]),
+  incomeValuations: z.array(incomeValuationBase.extend({ id })).default([]),
 });

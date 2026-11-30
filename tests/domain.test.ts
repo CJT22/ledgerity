@@ -249,6 +249,7 @@ describe('projection engine', () => {
     startDate: '2026-12-01',
     endDate: '2027-01-31',
     includeExpenseDues: true,
+    includeIncome: false,
     startSources: [{ label: 'Starting balance', amount: 1_000_000 }],
   };
   const settings = { cutoffDays: [10, 25], defaultWeekendRule: 'next_business_day' as const };
@@ -354,6 +355,7 @@ describe('installment advance payments', () => {
     startDate: '2026-12-01',
     endDate: '2027-04-30',
     includeExpenseDues: true,
+    includeIncome: false,
     startSources: [{ label: 'Bank', amount: 1_000_000 }],
   };
   const settings = { cutoffDays: [10, 25], defaultWeekendRule: 'none' as const };

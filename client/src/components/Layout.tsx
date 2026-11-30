@@ -1,4 +1,5 @@
 import {
+  HandCoins,
   LayoutDashboard,
   Receipt,
   Settings as SettingsIcon,
@@ -12,6 +13,7 @@ import { ThemeToggle } from './ThemeToggle';
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/expenses', label: 'Expenses', icon: Receipt, end: false },
+  { to: '/income', label: 'Income', icon: HandCoins, end: false },
   { to: '/projections', label: 'Projections', icon: TrendingUp, end: false },
   { to: '/settings', label: 'Settings', icon: SettingsIcon, end: false },
 ];

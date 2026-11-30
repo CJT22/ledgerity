@@ -7,6 +7,7 @@
  */
 import {
   addDaysISO,
+  buildIncomeFlows,
   buildSchedule,
   checkAffordability,
   computePlanDueKey,
@@ -15,6 +16,7 @@ import {
   getNextPaydayInfo,
   runProjection,
   summarizeExpense,
+  summarizeIncomeSource,
 } from './domain';
 import {
   AffordabilityResult,
@@ -23,6 +25,8 @@ import {
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  IncomeSourceDetailPayload,
+  IncomeSourceSummary,
   ISODate,
   Money,
   ProjectionComparison,
@@ -43,6 +47,56 @@ function expensesContext(state: AppState) {
     parts: state.parts,
     plans: state.plans,
     payments: state.payments,
+    income: incomeContext(state),
+  };
+}
+
+function incomeContext(state: AppState) {
+  return {
+    sources: state.incomeSources ?? [],
+    schedules: state.incomeSchedules ?? [],
+    overrides: state.incomeOverrides ?? [],
+    entries: state.incomeEntries ?? [],
+    valuations: state.incomeValuations ?? [],
+  };
+}
+
+function incomeSourceData(state: AppState, sourceId: string, today: ISODate) {
+  const income = incomeContext(state);
+  const source = income.sources.find((s) => s.id === sourceId);
+  if (!source) throw new NotFoundError('Income source');
+  const flows = buildIncomeFlows(source, income, state, state.settings, today);
+  const linkedExpenses = state.expenses
+    .filter((e) => e.incomeSourceId === source.id)
+    .map((e) => {
+      const sum = summarizeExpense(e, state.parts, state.plans, state.payments, state.settings, today);
+      return { id: e.id, name: e.name, icon: e.icon, paidSoFar: sum.paidSoFar, remaining: sum.remainingCommitted };
+    });
+  const schedules = income.schedules.filter((s) => s.sourceId === source.id);
+  const summary = summarizeIncomeSource(source, flows, income.valuations, today, {
+    remaining: linkedExpenses.reduce((s, e) => s + e.remaining, 0),
+    count: linkedExpenses.length,
+    scheduleCount: schedules.length,
+  });
+  return { income, source, flows, linkedExpenses, schedules, summary };
+}
+
+export function listIncomeSummaries(state: AppState, today: ISODate): IncomeSourceSummary[] {
+  return (state.incomeSources ?? []).map((src) => incomeSourceData(state, src.id, today).summary);
+}
+
+export function getIncomeSourceDetail(state: AppState, id: string, today: ISODate): IncomeSourceDetailPayload {
+  const { income, source, flows, linkedExpenses, schedules, summary } = incomeSourceData(state, id, today);
+  const scheduleIds = new Set(schedules.map((s) => s.id));
+  return {
+    source,
+    schedules,
+    overrides: income.overrides.filter((o) => scheduleIds.has(o.scheduleId)),
+    entries: income.entries.filter((e) => e.sourceId === id).sort((a, b) => a.date.localeCompare(b.date)),
+    valuations: income.valuations.filter((v) => v.sourceId === id).sort((a, b) => a.date.localeCompare(b.date)),
+    linkedExpenses,
+    flows,
+    summary,
   };
 }
 
@@ -493,7 +547,7 @@ export function buildProjectionCsv(state: AppState, projectionId: string, today:
         decimal(r.plannedAmount),
         decimal(r.effectiveAmount),
         r.skipped ? 'skipped' : r.excluded ? 'excluded' : r.paid ? 'paid' : r.edited ? 'edited' : 'planned',
-        r.isLinkedFromExpense ? 'Expenses' : r.source,
+        r.isLinkedFromExpense ? 'Expenses' : r.source === 'linked_income' ? 'Income' : r.source,
         decimal(r.runningTotal),
         r.note ?? '',
       ])
