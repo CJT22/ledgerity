@@ -429,7 +429,7 @@ export const ProjectionDetailPage: React.FC = () => {
                 <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px]">
                   {projection.startSources.map((s, i) => (
                     <span key={i}>
-                      {s.label}: {formatCompact(s.amount)}
+                      {s.label}: {formatAmount(s.amount)}
                     </span>
                   ))}
                 </div>

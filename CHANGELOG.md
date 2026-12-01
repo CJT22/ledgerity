@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.3.2] - 2026-12-01
+
+### Fixed
+- **Projection page:** the per-source amounts under Start Balance were rounded to whole pesos. They now show the exact amount with centavos, so they add up to the total.
+
 ## [2.3.1] - 2026-11-30
 
 ### Fixed
