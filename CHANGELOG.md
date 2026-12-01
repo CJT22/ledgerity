@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-01
+
+### Changed
+- **Amount fields:** commas are now added automatically as you type (e.g. `1500` becomes `1,500`, `1234567.89` becomes `1,234,567.89`), so large amounts are easier to read and check. This applies to every money field in the app. The cursor stays where you're typing, and pressing Backspace right after a comma deletes the digit before it. Pasting amounts that already have commas still works.
+
 ## [2.3.2] - 2026-12-01
 
 ### Fixed

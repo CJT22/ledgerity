@@ -1,7 +1,19 @@
-import React, { useEffect, useState, useId } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useId } from 'react';
 import { useApp } from '../context/AppContext';
 import { getCurrencySymbol, parseMoneyInput } from '@shared/domain';
 import { Money } from '@shared/types';
+
+/** Inserts thousands separators into a plain numeric string ("-1234.5" → "-1,234.5"). */
+function groupThousands(plain: string): string {
+  const match = /^(-?)(\d*)(\.?\d*)$/.exec(plain);
+  if (!match) return plain;
+  const [, sign, int, frac] = match;
+  return sign + int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + frac;
+}
+
+function centsToText(cents: Money): string {
+  return cents === 0 ? '' : groupThousands((cents / 100).toFixed(2));
+}
 
 interface MoneyInputProps {
   value: Money;
@@ -33,23 +45,55 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
   const inputId = id ?? autoId;
   const { settings } = useApp();
   const symbol = getCurrencySymbol(settings.currencyCode, settings.locale);
-  const [text, setText] = useState<string>(() =>
-    value === 0 ? '' : (value / 100).toFixed(2)
-  );
+  const [text, setText] = useState<string>(() => centsToText(value));
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Caret position to restore after commas are re-inserted, counted in non-comma characters
+  const pendingCaret = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    const target = pendingCaret.current;
+    if (!el || target === null) return;
+    pendingCaret.current = null;
+    let pos = 0;
+    let seen = 0;
+    while (pos < text.length && seen < target) {
+      if (text[pos] !== ',') seen++;
+      pos++;
+    }
+    el.setSelectionRange(pos, pos);
+  }, [text]);
+
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     if (!focused) {
-      setText(value === 0 ? '' : (value / 100).toFixed(2));
+      setText(centsToText(value));
     }
   }, [value, focused]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
-    // Allow digits, decimal point, and optional minus if needed
-    if (/^-?\d*\.?\d{0,2}$/.test(raw) || raw === '') {
-      setText(raw);
-      onChange(parseMoneyInput(raw));
+    const caret = e.target.selectionStart ?? raw.length;
+    let plain = raw.replace(/,/g, '');
+    let caretInPlain = raw.slice(0, caret).replace(/,/g, '').length;
+
+    // Backspace/Delete on a comma alone would be undone by re-grouping, so remove the adjacent digit instead
+    const inputType = (e.nativeEvent as InputEvent).inputType;
+    if (plain === text.replace(/,/g, '') && raw.length < text.length) {
+      if (inputType === 'deleteContentBackward' && caretInPlain > 0) {
+        plain = plain.slice(0, caretInPlain - 1) + plain.slice(caretInPlain);
+        caretInPlain--;
+      } else if (inputType === 'deleteContentForward') {
+        plain = plain.slice(0, caretInPlain) + plain.slice(caretInPlain + 1);
+      }
+    }
+
+    // Allow digits, one decimal point with up to 2 places, and an optional leading minus
+    if (/^-?\d*\.?\d{0,2}$/.test(plain)) {
+      pendingCaret.current = caretInPlain;
+      setText(groupThousands(plain));
+      onChange(parseMoneyInput(plain));
     }
   };
 
@@ -57,7 +101,7 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
     setFocused(false);
     const cents = parseMoneyInput(text);
     onChange(cents);
-    setText(cents === 0 ? '' : (cents / 100).toFixed(2));
+    setText(centsToText(cents));
   };
 
   return (
@@ -76,6 +120,7 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
           {symbol}
         </span>
         <input
+          ref={inputRef}
           id={inputId}
           type="text"
           inputMode="decimal"
