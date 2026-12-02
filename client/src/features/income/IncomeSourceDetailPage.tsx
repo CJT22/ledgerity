@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, EmptyState, StatCard } from '../../components';
+import { Card, EmptyState, IconTile, StatCard } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -278,9 +278,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
             / <span>{source.name}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-3xl" aria-hidden="true">
-              {source.icon}
-            </span>
+            <IconTile icon={source.icon} color={source.color} size="lg" />
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{source.name}</h1>
@@ -673,7 +671,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {linkedExpenses.map((e) => (
                   <li key={e.id} className="px-4 py-2.5 flex items-center gap-3 text-xs">
-                    <span aria-hidden="true">{e.icon}</span>
+                    <IconTile icon={e.icon} color={e.color} size="sm" />
                     <div className="min-w-0 flex-1">
                       <Link to={`/expenses/${e.id}`} className="font-medium text-slate-900 dark:text-slate-100 hover:underline truncate block">
                         {e.name}

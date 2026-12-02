@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
-import { Modal } from '../../components';
+import { accentHex, accentName, accentTint, Modal } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { Expense, IncomeSource } from '@shared/types';
 
@@ -118,10 +118,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 key={em}
                 type="button"
                 onClick={() => setIcon(em)}
+                aria-pressed={icon === em}
+                style={icon === em ? { borderColor: accentHex(color), backgroundColor: accentTint(color) } : undefined}
                 className={`w-9 h-9 rounded-lg border text-lg flex items-center justify-center transition-colors ${
-                  icon === em
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  icon === em ? '' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 {em}
@@ -140,7 +140,9 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 key={c}
                 type="button"
                 onClick={() => setColor(c)}
-                aria-label={`Color ${c}`}
+                aria-label={accentName(c)}
+                aria-pressed={color === c}
+                title={accentName(c)}
                 style={{ backgroundColor: c }}
                 className={`w-6 h-6 rounded-full transition-transform ${
                   color === c ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110' : ''

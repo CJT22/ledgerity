@@ -350,7 +350,7 @@ export interface IncomeSourceDetailPayload {
   overrides: IncomeScheduleOverride[];
   entries: IncomeEntry[];
   valuations: IncomeValuation[];
-  linkedExpenses: { id: string; name: string; icon: string; paidSoFar: Money; remaining: Money }[];
+  linkedExpenses: { id: string; name: string; icon: string; color: string; paidSoFar: Money; remaining: Money }[];
   /** Past and upcoming flows, oldest first. */
   flows: IncomeFlow[];
   summary: IncomeSourceSummary;
@@ -542,6 +542,7 @@ export interface UpcomingDueItem {
   expenseId: string;
   expenseName: string;
   expenseIcon: string;
+  expenseColor: string;
   targetType: PaymentTargetType;
   targetId: string;
   occurrenceDate?: ISODate;

@@ -2,7 +2,7 @@ import { HandCoins, Plus, Search } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
-import { Card, EmptyState, StatCard } from '../../components';
+import { accentStripe, Card, EmptyState, IconTile, StatCard } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { IncomeSourceKind, IncomeSourceSummary } from '@shared/types';
 import { IncomeSourceFormModal } from './IncomeSourceFormModal';
@@ -192,17 +192,14 @@ const SourceCard: React.FC<{
   const totalFlow = Math.max(1, s.earnedSoFar + s.costsSoFar);
   return (
     <Link to={`/income/${s.source.id}`} className="block">
-      <Card className="h-full hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between gap-4">
+      <Card
+        className="h-full hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between gap-4"
+        style={accentStripe(s.source.color)}
+      >
         <div>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0"
-                style={{ backgroundColor: `${s.source.color}22` }}
-                aria-hidden="true"
-              >
-                {s.source.icon}
-              </span>
+              <IconTile icon={s.source.icon} color={s.source.color} />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{s.source.name}</h2>

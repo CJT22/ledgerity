@@ -30,6 +30,7 @@ import {
   DataTable,
   DateInput,
   EmptyState,
+  IconTile,
   Modal,
   MoneyInput,
   PaymentDraftTarget,
@@ -333,9 +334,7 @@ export const ExpenseDetailPage: React.FC = () => {
             / <span>{expense.name}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-3xl" aria-hidden="true">
-              {expense.icon}
-            </span>
+            <IconTile icon={expense.icon} color={expense.color} size="lg" />
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">

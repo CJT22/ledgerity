@@ -14,8 +14,10 @@ import {
 } from 'recharts';
 import { api } from '../../api';
 import {
+  accentStripe,
   Card,
   EmptyState,
+  IconTile,
   PaymentDraftTarget,
   ProgressBar,
   QuickPaymentModal,
@@ -384,12 +386,11 @@ export const DashboardPage: React.FC = () => {
                 key={es.expense.id}
                 to={`/expenses/${es.expense.id}`}
                 className="block rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+                style={accentStripe(es.expense.color)}
               >
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3 mb-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-lg shrink-0" aria-hidden="true">
-                      {es.expense.icon}
-                    </span>
+                    <IconTile icon={es.expense.icon} color={es.expense.color} size="sm" />
                     <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {es.expense.name}
                     </span>
@@ -505,12 +506,10 @@ const DueRow: React.FC<{
     <div className="min-w-0">
       <Link
         to={`/expenses/${due.expenseId}`}
-        className="flex items-center gap-1.5 text-sm font-medium text-slate-900 dark:text-slate-100 hover:underline min-w-0"
+        className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100 hover:underline min-w-0"
         title={due.title}
       >
-        <span aria-hidden="true" className="shrink-0">
-          {due.expenseIcon}
-        </span>
+        <IconTile icon={due.expenseIcon} color={due.expenseColor} size="sm" />
         <span className="truncate">{due.title}</span>
       </Link>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1">

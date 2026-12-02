@@ -4,6 +4,7 @@ interface CardProps {
   children: React.ReactNode;
   className?: string;
   onClick?: () => void;
+  style?: React.CSSProperties;
   padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
@@ -11,6 +12,7 @@ export const Card: React.FC<CardProps> = ({
   children,
   className = '',
   onClick,
+  style,
   padding = 'md',
 }) => {
   const padClass =
@@ -28,6 +30,7 @@ export const Card: React.FC<CardProps> = ({
     <InteractiveTag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
+      style={style}
       className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-left transition-colors ${padClass} ${
         onClick
           ? 'cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500'

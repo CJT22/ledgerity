@@ -3,8 +3,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import {
+  accentStripe,
   Card,
   EmptyState,
+  IconTile,
   ProgressBar,
   StatCard,
   StatusBadge,
@@ -186,16 +188,14 @@ export const ExpensesListPage: React.FC = () => {
             const isOverdueNext = !!es.nextDueDate && es.nextDueDate < todayISODate();
             return (
               <Link key={es.expense.id} to={`/expenses/${es.expense.id}`} className="block">
-                <Card className="h-full hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between gap-4">
+                <Card
+                  className="h-full hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between gap-4"
+                  style={accentStripe(es.expense.color)}
+                >
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shrink-0"
-                          aria-hidden="true"
-                        >
-                          {es.expense.icon}
-                        </span>
+                        <IconTile icon={es.expense.icon} color={es.expense.color} />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">

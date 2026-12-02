@@ -4,6 +4,7 @@ export * from './DataTable';
 export * from './DateInput';
 export * from './Drawer';
 export * from './EmptyState';
+export * from './IconTile';
 export * from './Layout';
 export * from './Modal';
 export * from './MoneyInput';

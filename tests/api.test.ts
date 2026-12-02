@@ -82,6 +82,10 @@ describe('REST API', () => {
     expect(dash.status).toBe(200);
     expect(dash.data.today).toBe(TODAY);
     expect(dash.data.activeProjection.projection.id).toBe('proj_main');
+    // Dues carry their expense's accent colour so the dashboard can tint each row
+    const dues = [...dash.data.overdueDues, ...dash.data.upcomingDues30Days];
+    expect(dues.length).toBeGreaterThan(0);
+    for (const d of dues) expect(d.expenseColor).toMatch(/^#[0-9a-f]{6}$/i);
     const list = await t.call('GET', '/expenses');
     expect(list.data.map((e: any) => e.expense.id)).toContain('exp_pc');
   });
@@ -599,6 +603,7 @@ describe('Income API', () => {
     expect((await t.call('PATCH', '/expenses/exp_pc', { incomeSourceId: src.id })).status).toBe(200);
     const detail = (await t.call('GET', `/income/sources/${src.id}`)).data;
     expect(detail.linkedExpenses.map((e: any) => e.id)).toEqual(['exp_pc']);
+    expect(detail.linkedExpenses[0].color).toBe('#0ea5e9');
     expect(detail.summary.costsSoFar).toBeGreaterThan(0);
 
     // New projections include the Income page unless told otherwise

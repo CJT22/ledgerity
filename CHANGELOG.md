@@ -3,6 +3,15 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-02
+
+### Changed
+- **Accent colors now show up.** The color you pick for an expense was saved but never shown anywhere, and an income source's color only appeared as a faint tint on the Income page. Now:
+  - The expense's or income source's icon sits on a tile tinted with its color everywhere it appears: the Expenses and Income pages, the top of each expense and income page, the dashboard's Expense Progress and Overdue/Upcoming Dues lists, and an income source's Linked Expenses.
+  - Expense cards, income cards and the dashboard's Expense Progress rows have a thin stripe in that color down the left edge, so you can tell them apart at a glance.
+  - In the **New/Edit Expense** and **Income Source** forms, the selected icon previews the color as you choose it.
+- Screen readers now announce the color choices by name (e.g. "Sky", "Emerald") instead of a color code, and say which one is selected.
+
 ## [2.4.0] - 2026-12-01
 
 ### Changed

@@ -79,7 +79,7 @@ function incomeSourceData(state: AppState, sourceId: string, today: ISODate) {
     .filter((e) => e.incomeSourceId === source.id)
     .map((e) => {
       const sum = summarizeExpense(e, state.parts, state.plans, state.payments, state.settings, today);
-      return { id: e.id, name: e.name, icon: e.icon, paidSoFar: sum.paidSoFar, remaining: sum.remainingCommitted };
+      return { id: e.id, name: e.name, icon: e.icon, color: e.color, paidSoFar: sum.paidSoFar, remaining: sum.remainingCommitted };
     });
   const schedules = income.schedules.filter((s) => s.sourceId === source.id);
   const summary = summarizeIncomeSource(source, flows, income.valuations, today, {
@@ -308,6 +308,7 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
           expenseId: exp.id,
           expenseName: exp.name,
           expenseIcon: exp.icon,
+          expenseColor: exp.color,
           targetType: 'plan_due',
           targetId: computePlanDueKey(plan.id, due.seq),
           occurrenceDate: due.dueDate,
@@ -334,6 +335,7 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
           expenseId: exp.id,
           expenseName: exp.name,
           expenseIcon: exp.icon,
+          expenseColor: exp.color,
           targetType: 'plan_charge',
           targetId: ch.id,
         };
@@ -369,6 +371,7 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
           expenseId: exp.id,
           expenseName: exp.name,
           expenseIcon: exp.icon,
+          expenseColor: exp.color,
           targetType: 'recurring_occurrence',
           targetId: part.id,
           occurrenceDate: occ.originalDate,
