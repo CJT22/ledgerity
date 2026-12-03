@@ -21,6 +21,9 @@ import {
   Payment,
   Projection,
   ProjectionItem,
+  SavingsEntry,
+  SavingsGoal,
+  SavingsSchedule,
   Settings,
 } from './types';
 
@@ -480,6 +483,7 @@ export function createSeedState(today = todayISODate()): AppState {
       parentProjectionId: null,
       includeExpenseDues: true,
       includeIncome: true,
+      includeSavings: true,
       startSources: [
         { label: 'Payroll bank', amount: 4500000 },
         { label: 'Cash on hand', amount: 500000 },
@@ -496,6 +500,7 @@ export function createSeedState(today = todayISODate()): AppState {
       parentProjectionId: 'proj_main',
       includeExpenseDues: true,
       includeIncome: true,
+      includeSavings: true,
       startSources: [
         { label: 'Payroll bank', amount: 4500000 },
         { label: 'Cash on hand', amount: 500000 },
@@ -644,12 +649,79 @@ export function createSeedState(today = todayISODate()): AppState {
     { id: 'ival_2', sourceId: 'inc_fund', date: addDaysISO(today, -10), value: 7900000, note: 'From the broker app' },
   ];
 
+  // Savings: an ongoing emergency fund, a goal for the planned monitor, and a finished trip
+  const savingsGoals: SavingsGoal[] = [
+    {
+      id: 'sav_emergency',
+      name: 'Emergency fund',
+      kind: 'open',
+      icon: '🛟',
+      color: '#0ea5e9',
+      targetSource: 'custom',
+      targetAmount: 0,
+      partIds: [],
+      notes: 'For surprises: repairs, medical, job gaps',
+    },
+    {
+      id: 'sav_monitor',
+      name: 'New monitor',
+      kind: 'target',
+      icon: '🖥️',
+      color: '#8b5cf6',
+      targetSource: 'parts',
+      targetAmount: 0,
+      targetDate: addMonthsISO(today, 3),
+      expenseId: 'exp_pc',
+      partIds: ['part_monitor'],
+    },
+    {
+      id: 'sav_trip',
+      name: 'Baguio trip',
+      kind: 'target',
+      icon: '✈️',
+      color: '#f59e0b',
+      targetSource: 'custom',
+      targetAmount: 2500000,
+      partIds: [],
+      completedAt: sixMonthsAgo,
+      outcome: 'reached',
+    },
+  ];
+  const savingsSchedules: SavingsSchedule[] = [
+    {
+      id: 'ssch_emergency',
+      goalId: 'sav_emergency',
+      name: 'Every payday',
+      amount: 150000,
+      recurrence: { freq: 'semi_monthly', interval: 1, startDate: sixMonthsAgo, byMonthDays: settings.cutoffDays, weekendRule: 'none' },
+    },
+    {
+      id: 'ssch_monitor',
+      goalId: 'sav_monitor',
+      name: 'Monthly',
+      amount: 250000,
+      recurrence: { freq: 'monthly', interval: 1, startDate: fourMonthsAgo, byMonthDays: [10], weekendRule: 'none' },
+    },
+    {
+      id: 'ssch_trip',
+      goalId: 'sav_trip',
+      name: 'Monthly',
+      amount: 500000,
+      recurrence: { freq: 'monthly', interval: 1, startDate: elevenMonthsAgo, weekendRule: 'none' },
+    },
+  ];
+  const savingsEntries: SavingsEntry[] = [
+    { id: 'sent_emergency_start', goalId: 'sav_emergency', type: 'deposit', date: sixMonthsAgo, amount: 2000000, name: 'Starting balance' },
+    { id: 'sent_emergency_dental', goalId: 'sav_emergency', type: 'spend', date: addMonthsISO(today, -2), amount: 450000, name: 'Dental emergency' },
+    { id: 'sent_trip_spend', goalId: 'sav_trip', type: 'spend', date: sixMonthsAgo, amount: 2400000, name: 'Trip: bus, hotel and food' },
+  ];
+
   // Also ensure at least one past occurrence on projStart is present if today == projStart
   // (already handled cleanly if projStart < today)
   void elevenMonthsAgo;
 
   return {
-    version: 5,
+    version: 6,
     settings,
     expenses,
     parts,
@@ -666,5 +738,9 @@ export function createSeedState(today = todayISODate()): AppState {
     incomeOverrides: [],
     incomeEntries,
     incomeValuations,
+    savingsGoals,
+    savingsSchedules,
+    savingsOverrides: [],
+    savingsEntries,
   };
 }

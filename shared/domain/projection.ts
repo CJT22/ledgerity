@@ -1,4 +1,6 @@
 import {
+  AffordabilityPurchase,
+  AffordabilityPurchaseResult,
   AffordabilityResult,
   BalanceCheckpoint,
   CutoffPeriodGroup,
@@ -25,6 +27,7 @@ import { getExpenseRelatedPayments } from './expense';
 import { expandIncomeSchedule, IncomeContext, incomeFlowSign } from './income';
 import { buildSchedule, computePlanDueKey } from './installment';
 import { expand } from './recurrence';
+import { activeGoalForPart, buildSavingsFlows, savingsBalanceOn, SavingsContext } from './savings';
 
 export interface ExpensesContext {
   expenses: Expense[];
@@ -33,6 +36,8 @@ export interface ExpensesContext {
   payments: Payment[];
   /** The Income page; used when a projection has includeIncome on. */
   income?: IncomeContext;
+  /** The Savings page; used when a projection has includeSavings on. */
+  savings?: SavingsContext;
 }
 
 /** How far back to look for unpaid recurring occurrences to carry into a projection. */
@@ -80,6 +85,7 @@ export function runProjection(
   }
 
   const startTotal = startTotalOf(projection);
+  const countSavings = Boolean(projection.includeSavings && expensesContext.savings);
 
   const rawRows: Omit<ProjectionRow, 'runningTotal'>[] = [];
 
@@ -194,11 +200,17 @@ export function runProjection(
 
         const keyDate = args.keyDate ?? args.dueDate;
         const excluded = exclusionSet.has(`${args.sourceType}::${args.sourceId}::${keyDate}`);
+        // Paid from a savings goal: that money already left the balance when it was saved
+        const fromSavings = countSavings
+          ? args.payments.filter((p) => p.savingsGoalId).reduce((s, p) => s + p.amount, 0)
+          : 0;
         const effectiveAmount =
-          excluded || alreadyInStartBalance ? 0 : isPaid ? args.paid : remaining;
+          excluded || alreadyInStartBalance ? 0 : isPaid ? Math.max(0, args.paid - fromSavings) : remaining;
 
         let note: string | undefined;
-        if (alreadyInStartBalance && lastPayDate) {
+        if (fromSavings > 0 && !alreadyInStartBalance) {
+          note = `${(fromSavings / 100).toFixed(2)} paid from savings`;
+        } else if (alreadyInStartBalance && lastPayDate) {
           note = `Paid ${formatDisplayDate(lastPayDate)}, before this projection started (already in start balance)`;
         } else if (carriedOver) {
           note = `Overdue since ${formatDisplayDate(args.dueDate)}, carried over`;
@@ -426,6 +438,49 @@ export function runProjection(
     }
   }
 
+  // 2d. Savings page: money moved into savings leaves the balance; money taken back out to cash
+  //     comes back. Money spent straight from savings never touches the balance.
+  const savings = expensesContext.savings;
+  if (countSavings && savings) {
+    for (const goal of savings.goals) {
+      const flows = buildSavingsFlows(goal, savings, expensesContext, today, projection.endDate);
+      for (const f of flows) {
+        if (f.type === 'spend' || f.origin === 'payment') continue;
+        if (f.date < projection.startDate || f.date > projection.endDate) continue;
+        const sourceType = f.origin === 'schedule' ? 'savings_schedule' : 'savings_entry';
+        const sourceId = (f.origin === 'schedule' ? f.scheduleId : f.entryId) ?? '';
+        const keyDate = f.originalDate ?? f.date;
+        const excluded = exclusionSet.has(`${sourceType}::${sourceId}::${keyDate}`);
+        rawRows.push({
+          rowKey: `${sourceType}::${sourceId}::${keyDate}`,
+          source: 'linked_savings',
+          originalDate: keyDate,
+          effectiveDate: f.date,
+          type: f.type === 'deposit' ? 'minus' : 'add',
+          name:
+            f.type === 'deposit'
+              ? `Savings: ${goal.name}${f.origin === 'entry' ? ` — ${f.name}` : ''}`
+              : `From savings: ${goal.name} — ${f.name}`,
+          plannedAmount: f.amount,
+          effectiveAmount: f.skipped || excluded ? 0 : f.amount,
+          skipped: Boolean(f.skipped),
+          excluded,
+          edited: f.edited,
+          isLinkedFromExpense: false,
+          linkedSavingsGoalId: goal.id,
+          linkedSavingsGoalName: goal.name,
+          linkedSourceType: sourceType,
+          linkedSourceId: sourceId,
+          note: f.skipped
+            ? 'Skipped on the Savings page'
+            : f.capped
+              ? 'Cut short: the goal reaches its target'
+              : f.note,
+        });
+      }
+    }
+  }
+
   // 3. Add Checkpoints inside range
   for (const cp of projCheckpoints) {
     if (cp.date < projection.startDate || cp.date > projection.endDate) continue;
@@ -639,6 +694,13 @@ export function runProjection(
   };
 }
 
+/**
+ * "Can I afford it?": runs the projection as it is and with the purchases added.
+ * When `useSavings` is on and the projection counts savings, a purchase of a part that a
+ * running savings goal saves for is paid from what that goal holds on the purchase date
+ * (earlier purchases first); only the rest comes out of the balance. Once every planned part
+ * of a goal is bought, that goal stops saving after the last purchase.
+ */
 export function checkAffordability(
   projection: Projection,
   items: ProjectionItem[],
@@ -647,78 +709,90 @@ export function checkAffordability(
   checkpoints: BalanceCheckpoint[],
   expensesContext: ExpensesContext,
   settings: Pick<Settings, 'cutoffDays' | 'defaultWeekendRule'>,
-  date: ISODate,
-  amount: Money,
-  label = 'Hypothetical purchase',
+  purchases: AffordabilityPurchase[],
+  useSavings = true,
   today: ISODate = todayISODate(),
   advances: InstallmentAdvance[] = []
 ): AffordabilityResult {
-  const baseline = runProjection(
-    projection,
-    items,
-    overrides,
-    exclusions,
-    checkpoints,
-    expensesContext,
-    settings,
-    today,
-    advances
-  );
+  const run = (extraItems: ProjectionItem[], ctx: ExpensesContext) =>
+    runProjection(projection, [...items, ...extraItems], overrides, exclusions, checkpoints, ctx, settings, today, advances);
+  const baseline = run([], expensesContext);
 
-  // Find baseline balance on `date`
-  const basePointOnDate =
-    baseline.timeline.find((pt) => pt.date === date) ??
-    baseline.timeline.filter((pt) => pt.date <= date).slice(-1)[0];
-  const balanceBeforeOnDate = basePointOnDate
-    ? basePointOnDate.total
-    : baseline.summary.startTotal;
+  const savings = expensesContext.savings;
+  const savingsCounted = Boolean(useSavings && projection.includeSavings && savings);
 
-  const syntheticItem: ProjectionItem = {
-    id: '__affordability_probe__',
-    projectionId: projection.id,
-    type: 'minus',
-    name: label,
-    amount,
-    recurrence: {
-      freq: 'once',
-      interval: 1,
-      startDate: date,
-      weekendRule: 'none',
-    },
-  };
+  // Pay from savings, in date order
+  const order = purchases.map((p, i) => ({ p, i })).sort((a, b) => a.p.date.localeCompare(b.p.date) || a.i - b.i);
+  const results: AffordabilityPurchaseResult[] = purchases.map((p) => ({ ...p, fromSavings: 0, fromCash: p.amount }));
+  const usedByGoal = new Map<string, Money>();
+  const flowsByGoal = new Map<string, ReturnType<typeof buildSavingsFlows>>();
+  const lastBuyByGoal = new Map<string, ISODate>();
+  const boughtParts = new Set<string>();
+  for (const { p, i } of order) {
+    if (p.partId) boughtParts.add(p.partId);
+    if (!savingsCounted || !savings || !p.partId) continue;
+    const goal = activeGoalForPart(p.partId, savings.goals);
+    if (!goal) continue;
+    let flows = flowsByGoal.get(goal.id);
+    if (!flows) {
+      flows = buildSavingsFlows(goal, savings, expensesContext, today, projection.endDate);
+      flowsByGoal.set(goal.id, flows);
+    }
+    const used = usedByGoal.get(goal.id) ?? 0;
+    const available = Math.max(0, savingsBalanceOn(flows, p.date) - used);
+    const fromSavings = Math.min(p.amount, available);
+    usedByGoal.set(goal.id, used + fromSavings);
+    lastBuyByGoal.set(goal.id, p.date); // in date order, so the last one wins
+    results[i] = { ...results[i], fromSavings, fromCash: p.amount - fromSavings, goalId: goal.id, goalName: goal.name };
+  }
 
-  const withPurchase = runProjection(
-    projection,
-    [...items, syntheticItem],
-    overrides,
-    exclusions,
-    checkpoints,
-    expensesContext,
-    settings,
-    today,
-    advances
-  );
+  const synthetic: ProjectionItem[] = results
+    .filter((r) => r.fromCash > 0)
+    .map((r, idx) => ({
+      id: `__affordability_probe_${idx}__`,
+      projectionId: projection.id,
+      type: 'minus',
+      name: r.label,
+      amount: r.fromCash,
+      recurrence: { freq: 'once', interval: 1, startDate: r.date, weekendRule: 'none' },
+    }));
 
-  const afterPointOnDate =
-    withPurchase.timeline.find((pt) => pt.date === date) ??
-    withPurchase.timeline.filter((pt) => pt.date <= date).slice(-1)[0];
-  const balanceAfterOnDate = afterPointOnDate
-    ? afterPointOnDate.total
-    : balanceBeforeOnDate - amount;
+  // A goal whose planned parts are all bought stops saving after the last purchase
+  let ctx = expensesContext;
+  if (savingsCounted && savings && lastBuyByGoal.size > 0) {
+    ctx = {
+      ...expensesContext,
+      savings: {
+        ...savings,
+        goals: savings.goals.map((g) => {
+          const last = lastBuyByGoal.get(g.id);
+          if (!last) return g;
+          const planned = expensesContext.parts.filter((pt) => g.partIds.includes(pt.id) && pt.isPlanned);
+          return planned.every((pt) => boughtParts.has(pt.id)) ? { ...g, completedAt: last } : g;
+        }),
+      },
+    };
+  }
+  const withPurchases = run(synthetic, ctx);
 
-  const pointsAfter = withPurchase.timeline.filter((pt) => pt.date >= date);
+  const firstDate = order[0]?.p.date ?? projection.startDate;
+  const balanceOn = (timeline: ProjectionTimelinePoint[], date: ISODate, fallback: Money) =>
+    (timeline.find((pt) => pt.date === date) ?? timeline.filter((pt) => pt.date <= date).slice(-1)[0])?.total ??
+    fallback;
+  const balanceBeforeOnDate = balanceOn(baseline.timeline, firstDate, baseline.summary.startTotal);
+  const totalFromCash = results.reduce((s, r) => s + r.fromCash, 0);
+  const balanceAfterOnDate = balanceOn(withPurchases.timeline, firstDate, balanceBeforeOnDate - totalFromCash);
+
   let lowestBalanceAfter = balanceAfterOnDate;
-  let lowestBalanceAfterDate = date;
+  let lowestBalanceAfterDate = firstDate;
   let firstNegativeDate: ISODate | null = null;
-
-  for (const pt of pointsAfter) {
+  for (const pt of withPurchases.timeline) {
+    if (pt.date < firstDate) continue;
     if (pt.total < lowestBalanceAfter) {
       lowestBalanceAfter = pt.total;
       lowestBalanceAfterDate = pt.date;
     }
-    if (pt.total < 0 && !firstNegativeDate) {
-      firstNegativeDate = pt.date;
-    }
+    if (pt.total < 0 && !firstNegativeDate) firstNegativeDate = pt.date;
   }
 
   const goesNegative = lowestBalanceAfter < 0;
@@ -730,16 +804,28 @@ export function checkAffordability(
       ? 'tight'
       : 'comfortable';
 
+  const withByDate = new Map(withPurchases.timeline.map((pt) => [pt.date, pt.total]));
   return {
-    date,
-    amount,
+    date: firstDate,
+    amount: results.reduce((s, r) => s + r.amount, 0),
+    purchases: results,
+    savingsCounted,
+    totalFromSavings: results.reduce((s, r) => s + r.fromSavings, 0),
+    totalFromCash,
     balanceBeforeOnDate,
     balanceAfterOnDate,
     lowestBalanceAfter,
     lowestBalanceAfterDate,
-    endBalance: withPurchase.summary.endBalance,
+    endBalance: withPurchases.summary.endBalance,
+    baselineEndBalance: baseline.summary.endBalance,
+    baselineLowestBalance: baseline.summary.lowestBalance,
     goesNegative,
     firstNegativeDate,
     verdict,
+    timeline: baseline.timeline.map((pt) => ({
+      date: pt.date,
+      baseline: pt.total,
+      withPurchases: withByDate.get(pt.date) ?? pt.total,
+    })),
   };
 }

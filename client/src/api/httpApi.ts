@@ -1,4 +1,5 @@
 import {
+  AffordabilityParams,
   AffordabilityResult,
   AppState,
   BackupInfo,
@@ -27,10 +28,17 @@ import {
   ProjectionComparison,
   ProjectionItem,
   ProjectionResult,
+  SavingsEntry,
+  SavingsGoal,
+  SavingsGoalDetailPayload,
+  SavingsGoalSummary,
+  SavingsPurchaseInput,
+  SavingsSchedule,
+  SavingsScheduleOverride,
   Settings,
   SystemInfo,
 } from '@shared/types';
-import { ApiClient } from './client';
+import { ApiClient, SavingsGoalCreate } from './client';
 import { ApiError, SERVER_STATUS_EVENT, ServerStatusDetail } from './errors';
 
 const BASE = '/api/v1';
@@ -170,6 +178,32 @@ class HttpApiClient implements ApiClient {
   };
   deleteIncomeValuation = (id: string) => del(`/income/valuations/${enc(id)}`);
 
+  getSavingsGoals = () => get<SavingsGoalSummary[]>('/savings');
+  getSavingsGoal = (id: string) => get<SavingsGoalDetailPayload>(`/savings/goals/${enc(id)}`);
+  createSavingsGoal = (data: SavingsGoalCreate) => post<SavingsGoal>('/savings/goals', data);
+  updateSavingsGoal = (id: string, p: Partial<SavingsGoal>) =>
+    patch<SavingsGoal>(`/savings/goals/${enc(id)}`, stripReadOnly(p));
+  deleteSavingsGoal = (id: string) => del(`/savings/goals/${enc(id)}`);
+  closeSavingsGoal = (id: string, date: ISODate) => post<SavingsGoal>(`/savings/goals/${enc(id)}/close`, { date });
+  reopenSavingsGoal = (id: string) => post<SavingsGoal>(`/savings/goals/${enc(id)}/reopen`);
+  purchaseWithSavings = (id: string, input: SavingsPurchaseInput) =>
+    post<SavingsGoal>(`/savings/goals/${enc(id)}/purchase`, input);
+  createSavingsSchedule = (data: Omit<SavingsSchedule, 'id'>) => post<SavingsSchedule>('/savings/schedules', data);
+  updateSavingsSchedule = (id: string, p: Partial<SavingsSchedule>) => {
+    const { goalId: _goalId, ...rest } = stripReadOnly(p);
+    return patch<SavingsSchedule>(`/savings/schedules/${enc(id)}`, rest);
+  };
+  deleteSavingsSchedule = (id: string) => del(`/savings/schedules/${enc(id)}`);
+  upsertSavingsOverride = (o: SavingsScheduleOverride) => put<SavingsScheduleOverride>('/savings/overrides', o);
+  deleteSavingsOverride = (scheduleId: string, originalDate: ISODate) =>
+    del(`/savings/overrides/${enc(scheduleId)}/${enc(originalDate)}`);
+  createSavingsEntry = (data: Omit<SavingsEntry, 'id'>) => post<SavingsEntry>('/savings/entries', data);
+  updateSavingsEntry = (id: string, p: Partial<SavingsEntry>) => {
+    const { goalId: _goalId, ...rest } = stripReadOnly(p);
+    return patch<SavingsEntry>(`/savings/entries/${enc(id)}`, rest);
+  };
+  deleteSavingsEntry = (id: string) => del(`/savings/entries/${enc(id)}`);
+
   getProjections = () => get<ProjectionResult[]>('/projections');
   getProjection = (id: string) => get<Projection>(`/projections/${enc(id)}`);
   runProjection = (id: string) => get<ProjectionResult>(`/projections/${enc(id)}/run`);
@@ -182,12 +216,7 @@ class HttpApiClient implements ApiClient {
   compareProjections = (ids: string[]) =>
     get<ProjectionComparison>(`/projections/compare?ids=${ids.map(enc).join(',')}`);
 
-  checkAffordability = (params: {
-    projectionId: string;
-    date: ISODate;
-    amount: Money;
-    label?: string;
-  }) => post<AffordabilityResult>('/affordability', params);
+  checkAffordability = (params: AffordabilityParams) => post<AffordabilityResult>('/affordability', params);
 
   createProjectionItem = (data: Omit<ProjectionItem, 'id'>) =>
     post<ProjectionItem>('/projection-items', data);

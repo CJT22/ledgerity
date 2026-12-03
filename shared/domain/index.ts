@@ -7,3 +7,4 @@ export * from './installment';
 export * from './money';
 export * from './projection';
 export * from './recurrence';
+export * from './savings';

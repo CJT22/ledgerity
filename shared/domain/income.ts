@@ -60,12 +60,13 @@ export interface IncomeScheduleOccurrence {
 
 /** Dates of a schedule that land in [from, to], with per-date changes applied. */
 export function expandIncomeSchedule(
-  schedule: IncomeSchedule,
-  overrides: IncomeScheduleOverride[],
+  // Also used for savings schedules, which have the same shape
+  schedule: Pick<IncomeSchedule, 'id' | 'amount' | 'recurrence'>,
+  overrides: Pick<IncomeScheduleOverride, 'scheduleId' | 'originalDate' | 'skipped' | 'movedToDate' | 'amount' | 'note'>[],
   from: ISODate,
   to: ISODate
 ): IncomeScheduleOccurrence[] {
-  const byDate = new Map<ISODate, IncomeScheduleOverride>();
+  const byDate = new Map<ISODate, (typeof overrides)[number]>();
   for (const ov of overrides) if (ov.scheduleId === schedule.id) byDate.set(ov.originalDate, ov);
 
   const out: IncomeScheduleOccurrence[] = [];

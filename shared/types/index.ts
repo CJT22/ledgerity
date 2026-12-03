@@ -113,6 +113,8 @@ export interface Payment {
   targetType: PaymentTargetType;
   targetId: string;
   occurrenceDate?: ISODate;
+  /** Paid with money from this savings goal (not from your spendable cash). */
+  savingsGoalId?: string | null;
 }
 
 export interface Projection {
@@ -124,6 +126,8 @@ export interface Projection {
   includeExpenseDues: boolean;
   /** Include scheduled income, costs and logged entries from the Income page. */
   includeIncome: boolean;
+  /** Include money moved into and out of savings goals from the Savings page. */
+  includeSavings: boolean;
   /** Where the starting money comes from. Their amounts add up to the starting balance. */
   startSources: StartSource[];
   startNote?: string;
@@ -180,7 +184,9 @@ export type LinkedSourceType =
   | 'plan_charge'
   | 'recurring_part'
   | 'income_schedule'
-  | 'income_entry';
+  | 'income_entry'
+  | 'savings_schedule'
+  | 'savings_entry';
 
 export interface LinkedExclusion {
   projectionId: string;
@@ -356,6 +362,176 @@ export interface IncomeSourceDetailPayload {
   summary: IncomeSourceSummary;
 }
 
+// ---- Savings --------------------------------------------------------------
+
+/**
+ * A savings goal:
+ *  - target: saving up to an amount (a custom amount, or the price of planned parts of an expense)
+ *  - open: ongoing savings with no end amount (e.g. an emergency fund)
+ */
+export type SavingsGoalKind = 'target' | 'open';
+/** Where a target goal's amount comes from. */
+export type SavingsTargetSource = 'custom' | 'parts';
+/**
+ * How a goal ended:
+ *  - reached: the full target was saved
+ *  - bought_early: bought before the target was saved
+ *  - financed: bought on an installment plan before the target was saved
+ *  - closed: stopped without reaching it (or an ongoing goal that was closed)
+ */
+export type SavingsGoalOutcome = 'reached' | 'bought_early' | 'financed' | 'closed';
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  kind: SavingsGoalKind;
+  icon: string; // emoji
+  color: string;
+  targetSource: SavingsTargetSource;
+  /** Custom target; for a finished goal, the target it had when it finished. */
+  targetAmount: Money;
+  targetDate?: ISODate | null;
+  /** Optional: the expense this goal saves for, and which of its planned parts. */
+  expenseId?: string | null;
+  partIds: string[];
+  completedAt?: ISODate | null;
+  outcome?: SavingsGoalOutcome | null;
+  notes?: string;
+}
+
+/** Money moved into a goal automatically on set dates. Past dates count automatically. */
+export interface SavingsSchedule {
+  id: string;
+  goalId: string;
+  name: string;
+  amount: Money;
+  recurrence: RecurrenceRule;
+  note?: string;
+}
+
+/** A change to one date of a savings schedule. */
+export interface SavingsScheduleOverride {
+  scheduleId: string;
+  originalDate: ISODate;
+  skipped?: boolean;
+  movedToDate?: ISODate;
+  amount?: Money;
+  note?: string;
+}
+
+/**
+ *  - deposit: money put into savings (leaves your spendable balance)
+ *  - withdrawal: money taken back to your spendable balance
+ *  - spend: paid for something straight from savings (spendable balance unchanged)
+ */
+export type SavingsEntryType = 'deposit' | 'withdrawal' | 'spend';
+
+export interface SavingsEntry {
+  id: string;
+  goalId: string;
+  type: SavingsEntryType;
+  date: ISODate;
+  amount: Money;
+  name: string;
+  note?: string;
+}
+
+/** One dated amount of a goal, from a schedule, a logged entry or an expense payment. */
+export interface SavingsFlow {
+  key: string;
+  origin: 'schedule' | 'entry' | 'payment';
+  type: SavingsEntryType;
+  date: ISODate;
+  amount: Money;
+  name: string;
+  note?: string;
+  upcoming: boolean;
+  skipped?: boolean;
+  edited?: boolean;
+  /** Scheduled amount was cut short because the target was reached. */
+  capped?: boolean;
+  scheduleId?: string;
+  originalDate?: ISODate;
+  plannedAmount?: Money;
+  entryId?: string;
+  paymentId?: string;
+  expenseId?: string;
+  /** Saved balance right after this flow. */
+  balanceAfter: Money;
+}
+
+export type SavingsGoalStatus = 'active' | 'reached' | 'completed';
+
+export interface SavingsMilestone {
+  percent: 25 | 50 | 75 | 100;
+  amount: Money;
+  /** When it was (or is expected to be) reached. */
+  date: ISODate | null;
+  projected: boolean;
+}
+
+export interface SavingsSeriesPoint {
+  date: ISODate;
+  saved: Money;
+  projected: boolean;
+}
+
+export interface SavingsGoalSummary {
+  goal: SavingsGoal;
+  status: SavingsGoalStatus;
+  /** null for ongoing goals. */
+  target: Money | null;
+  /** Saved as of today; for a finished goal, what it held when it finished (before paying). */
+  saved: Money;
+  /** What the goal holds today (for a finished goal: what's left over). */
+  balance: Money;
+  /** saved / target (null for ongoing goals). */
+  progress: number | null;
+  remaining: Money | null;
+  depositedSoFar: Money;
+  withdrawnSoFar: Money;
+  spentSoFar: Money;
+  /** Net change this calendar month. */
+  thisMonth: Money;
+  /** Average net saved per month over the last 12 months (or since the first deposit). */
+  averagePerMonth: Money;
+  /** Scheduled deposits per month over the next 12 months. */
+  scheduledPerMonth: Money;
+  /** First date the target was reached (on or before today). */
+  reachedDate: ISODate | null;
+  /** Not reached yet: when the schedules get there (within 10 years). */
+  projectedReachDate: ISODate | null;
+  targetDateStatus: 'on_track' | 'behind' | 'missed' | null;
+  /** To reach the target by the target date from today: per month. */
+  neededPerMonth: Money | null;
+  nextDepositDate: ISODate | null;
+  nextDepositAmount: Money;
+  milestones: SavingsMilestone[];
+  expense: { id: string; name: string; icon: string; color: string } | null;
+  linkedParts: { id: string; name: string; price: Money; isPlanned: boolean }[];
+  scheduleCount: number;
+  series: SavingsSeriesPoint[];
+}
+
+export interface SavingsGoalDetailPayload {
+  goal: SavingsGoal;
+  schedules: SavingsSchedule[];
+  overrides: SavingsScheduleOverride[];
+  entries: SavingsEntry[];
+  /** Past and upcoming flows, oldest first. */
+  flows: SavingsFlow[];
+  summary: SavingsGoalSummary;
+}
+
+/** "Mark as bought": pay for a goal's parts with its savings. */
+export interface SavingsPurchaseInput {
+  /** Buys all of the goal's parts that are still planned. */
+  date: ISODate;
+  mode: 'full' | 'plan';
+  /** mode 'plan': the installment plan to create; its down payment is paid from savings. */
+  plan?: Omit<InstallmentPlan, 'id' | 'charges' | 'expenseId'>;
+}
+
 // Computed domain result types
 
 export interface RecurrenceOccurrence {
@@ -427,6 +603,8 @@ export interface ExpenseDetailPayload {
   plans: InstallmentPlan[];
   payments: Payment[];
   summary: ExpenseSummary;
+  /** Savings goals saving for this expense. */
+  savingsGoals: SavingsGoalSummary[];
 }
 
 export type ProjectionRowSource =
@@ -436,6 +614,7 @@ export type ProjectionRowSource =
   | 'linked_recurring_part'
   | 'linked_plan_advance'
   | 'linked_income'
+  | 'linked_savings'
   | 'checkpoint';
 
 export interface ProjectionRow {
@@ -461,6 +640,9 @@ export interface ProjectionRow {
   /** Rows from the Income page: which income source they belong to. */
   linkedIncomeSourceId?: string;
   linkedIncomeSourceName?: string;
+  /** Rows from the Savings page: which goal they belong to. */
+  linkedSavingsGoalId?: string;
+  linkedSavingsGoalName?: string;
   linkedSourceId?: string;
   checkpointId?: string;
   /** Advance payment rows only: which advance and which of its dates this row is. */
@@ -517,17 +699,54 @@ export interface ProjectionResult {
   summary: ProjectionSummary;
 }
 
-export interface AffordabilityResult {
+/** One planned purchase to test in "Can I afford it?". */
+export interface AffordabilityPurchase {
+  label: string;
   date: ISODate;
   amount: Money;
+  /** The planned part being bought, so a savings goal linked to it can pay for it. */
+  partId?: string | null;
+}
+
+export interface AffordabilityParams {
+  projectionId: string;
+  purchases: AffordabilityPurchase[];
+  /** Let savings goals linked to the parts pay what they can (default true). */
+  useSavings?: boolean;
+}
+
+export interface AffordabilityPurchaseResult extends AffordabilityPurchase {
+  /** Paid from a savings goal (what it will hold on that date). */
+  fromSavings: Money;
+  /** The rest, paid from your spendable balance. */
+  fromCash: Money;
+  goalId?: string;
+  goalName?: string;
+}
+
+export interface AffordabilityResult {
+  /** First purchase date. */
+  date: ISODate;
+  /** Total of all purchases. */
+  amount: Money;
+  purchases: AffordabilityPurchaseResult[];
+  /** Savings paid for linked parts (needs "use savings" and a projection that counts savings). */
+  savingsCounted: boolean;
+  totalFromSavings: Money;
+  totalFromCash: Money;
+  /** Balance at the end of the first purchase date, without and with the purchases. */
   balanceBeforeOnDate: Money;
   balanceAfterOnDate: Money;
   lowestBalanceAfter: Money;
   lowestBalanceAfterDate: ISODate;
   endBalance: Money;
+  baselineEndBalance: Money;
+  baselineLowestBalance: Money;
   goesNegative: boolean;
   firstNegativeDate: ISODate | null;
   verdict: 'comfortable' | 'tight' | 'negative';
+  /** Daily balance of the projection as it is and with the purchases. */
+  timeline: { date: ISODate; baseline: Money; withPurchases: Money }[];
 }
 
 export interface UpcomingDueItem {
@@ -609,6 +828,11 @@ export interface AppState {
   incomeOverrides: IncomeScheduleOverride[];
   incomeEntries: IncomeEntry[];
   incomeValuations: IncomeValuation[];
+  /** Added in export version 6 (Savings page); older backups import with none. */
+  savingsGoals: SavingsGoal[];
+  savingsSchedules: SavingsSchedule[];
+  savingsOverrides: SavingsScheduleOverride[];
+  savingsEntries: SavingsEntry[];
 }
 
 // Server / system types

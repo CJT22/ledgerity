@@ -196,6 +196,16 @@ const rowMenu = (row: ProjectionRow, h: RowHandlers, includeSeries = true): Menu
       { label: 'Remove this date', icon: icon(Trash2), onSelect: () => h.onRemoveAdvanceDate(row), destructive: true },
     ];
   }
+  if (row.source === 'linked_savings') {
+    return [
+      row.excluded
+        ? { label: 'Include again', icon: icon(RotateCcw), onSelect: () => h.onToggleExclusion(row) }
+        : { label: 'Exclude from projection', icon: icon(EyeOff), onSelect: () => h.onToggleExclusion(row) },
+      ...(row.linkedSavingsGoalId
+        ? [{ label: 'Open savings goal', icon: icon(ExternalLink), onSelect: () => {}, to: `/savings/${row.linkedSavingsGoalId}` }]
+        : []),
+    ];
+  }
   if (row.source === 'linked_income') {
     return [
       row.excluded
@@ -245,7 +255,7 @@ const amountClass = (row: ProjectionRow) =>
       ? 'text-emerald-600 dark:text-emerald-400'
       : 'text-rose-600 dark:text-rose-400';
 
-const Tag: React.FC<{ tone: 'amber' | 'emerald' | 'slate' | 'sky'; children: React.ReactNode; title?: string }> = ({
+const Tag: React.FC<{ tone: 'amber' | 'emerald' | 'slate' | 'sky' | 'violet'; children: React.ReactNode; title?: string }> = ({
   tone,
   children,
   title,
@@ -259,7 +269,9 @@ const Tag: React.FC<{ tone: 'amber' | 'emerald' | 'slate' | 'sky'; children: Rea
           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
           : tone === 'sky'
             ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+            : tone === 'violet'
+              ? 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300'
+              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
     }`}
   >
     {children}
@@ -271,6 +283,9 @@ const RowTags: React.FC<{ row: ProjectionRow }> = ({ row }) => (
     {row.isLinkedFromExpense && <Tag tone="amber" title={row.linkedExpenseName}>Expenses</Tag>}
     {row.source === 'linked_income' && (
       <Tag tone="sky" title={`From the Income page: ${row.linkedIncomeSourceName ?? ''}`}>Income</Tag>
+    )}
+    {row.source === 'linked_savings' && (
+      <Tag tone="violet" title={`From the Savings page: ${row.linkedSavingsGoalName ?? ''}`}>Savings</Tag>
     )}
     {row.source === 'linked_plan_advance' && (
       <Tag tone="emerald" title="Planned to pay ahead of the due date">In advance</Tag>
@@ -352,7 +367,9 @@ const groupRepeats = (rows: ProjectionRow[]): Entry[] => {
         ? `part:${r.linkedSourceId}`
         : r.source === 'linked_income' && r.linkedSourceType === 'income_schedule' && r.linkedSourceId
           ? `income:${r.linkedSourceId}`
-          : null;
+          : r.source === 'linked_savings' && r.linkedSourceType === 'savings_schedule' && r.linkedSourceId
+            ? `savings:${r.linkedSourceId}`
+            : null;
   const buckets = new Map<string, ProjectionRow[]>();
   for (const r of rows) {
     const k = keyOf(r);
@@ -400,7 +417,9 @@ const RepeatGroup: React.FC<SharedProps & { rows: ProjectionRow[]; expanded: boo
         ? [{ label: 'Open expense', icon: icon(ExternalLink), onSelect: () => {}, to: `/expenses/${first.linkedExpenseId}` }]
         : first.linkedIncomeSourceId
           ? [{ label: 'Open income source', icon: icon(ExternalLink), onSelect: () => {}, to: `/income/${first.linkedIncomeSourceId}` }]
-          : [];
+          : first.linkedSavingsGoalId
+            ? [{ label: 'Open savings goal', icon: icon(ExternalLink), onSelect: () => {}, to: `/savings/${first.linkedSavingsGoalId}` }]
+            : [];
 
   return (
     <div>
@@ -433,6 +452,7 @@ const RepeatGroup: React.FC<SharedProps & { rows: ProjectionRow[]; expanded: boo
             <Tag tone="slate">{rows.length} times</Tag>
             {first.isLinkedFromExpense && <Tag tone="amber">Expenses</Tag>}
             {first.source === 'linked_income' && <Tag tone="sky">Income</Tag>}
+            {first.source === 'linked_savings' && <Tag tone="violet">Savings</Tag>}
             {edits > 0 && <Tag tone="slate" title="Dates changed individually">{edits} edited</Tag>}
           </div>
           <div className="md:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">

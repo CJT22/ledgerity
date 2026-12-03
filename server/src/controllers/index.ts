@@ -35,6 +35,15 @@ import {
   planPatchSchema,
   projectionCreateSchema,
   projectionPatchSchema,
+  savingsCloseSchema,
+  savingsEntryCreateSchema,
+  savingsEntryPatchSchema,
+  savingsGoalCreateSchema,
+  savingsGoalPatchSchema,
+  savingsOverrideSchema,
+  savingsPurchaseSchema,
+  savingsScheduleCreateSchema,
+  savingsSchedulePatchSchema,
   settingsPatchSchema,
 } from '../validation/schemas';
 
@@ -208,6 +217,48 @@ export function createControllers(s: Services) {
     }) as Handler,
   };
 
+  const savings = {
+    list: ((_req, res) => res.json(s.savings.list())) as Handler,
+    get: ((req, res) => res.json(s.savings.get(param(req, 'id')))) as Handler,
+    createGoal: ((req, res) =>
+      res.status(201).json(s.savings.createGoal(parse(savingsGoalCreateSchema, req.body)))) as Handler,
+    updateGoal: ((req, res) =>
+      res.json(s.savings.updateGoal(param(req, 'id'), parse(savingsGoalPatchSchema, req.body)))) as Handler,
+    deleteGoal: ((req, res) => {
+      s.savings.deleteGoal(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
+    closeGoal: ((req, res) =>
+      res.json(s.savings.closeGoal(param(req, 'id'), parse(savingsCloseSchema, req.body)))) as Handler,
+    reopenGoal: ((req, res) => res.json(s.savings.reopenGoal(param(req, 'id')))) as Handler,
+    purchase: ((req, res) =>
+      res.json(s.savings.purchase(param(req, 'id'), parse(savingsPurchaseSchema, req.body)))) as Handler,
+
+    createSchedule: ((req, res) =>
+      res.status(201).json(s.savings.createSchedule(parse(savingsScheduleCreateSchema, req.body)))) as Handler,
+    updateSchedule: ((req, res) =>
+      res.json(s.savings.updateSchedule(param(req, 'id'), parse(savingsSchedulePatchSchema, req.body)))) as Handler,
+    deleteSchedule: ((req, res) => {
+      s.savings.deleteSchedule(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
+    upsertOverride: ((req, res) =>
+      res.json(s.savings.upsertOverride(parse(savingsOverrideSchema, req.body)))) as Handler,
+    deleteOverride: ((req, res) => {
+      s.savings.deleteOverride(param(req, 'scheduleId'), param(req, 'originalDate'));
+      noContent(res);
+    }) as Handler,
+
+    createEntry: ((req, res) =>
+      res.status(201).json(s.savings.createEntry(parse(savingsEntryCreateSchema, req.body)))) as Handler,
+    updateEntry: ((req, res) =>
+      res.json(s.savings.updateEntry(param(req, 'id'), parse(savingsEntryPatchSchema, req.body)))) as Handler,
+    deleteEntry: ((req, res) => {
+      s.savings.deleteEntry(param(req, 'id'));
+      noContent(res);
+    }) as Handler,
+  };
+
   const data = {
     dashboard: ((_req, res) => res.json(s.data.dashboard())) as Handler,
     exportJson: ((_req, res) => res.type('application/json').send(s.data.exportJson())) as Handler,
@@ -237,5 +288,5 @@ export function createControllers(s: Services) {
     download: ((req, res) => res.download(s.backups.resolve(param(req, 'fileName')))) as Handler,
   };
 
-  return { settings, expenses, projections, income, data, backups };
+  return { settings, expenses, projections, income, savings, data, backups };
 }

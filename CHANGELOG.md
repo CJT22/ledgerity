@@ -3,6 +3,41 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] - 2026-12-03
+
+### Added
+- **New Savings page** (between Income and Projections) for setting money aside.
+  - **Goals with a target:** save up to a custom amount, or to the price of planned parts on an expense. A goal that follows parts updates its target when you change their prices. You can add a target date.
+  - **Ongoing savings** with no end amount, like an emergency fund.
+  - **Automatic deposits:** set aside a fixed amount every payday, every month, or on any other schedule. Dates that have passed count automatically. **Edit this date** changes the amount or day of a single deposit, or skips it. On a goal with a target, automatic deposits stop once the target is reached; if you take money out later, they start again until it's back to the target.
+  - **Add money** for one-off deposits. **Use savings** either moves money back to cash or records something you paid for straight from savings (a car repair from your emergency fund, for example).
+  - **Goals with a target** show a progress ring, milestones at 25%, 50%, 75% and 100%, and when you'll reach the target at your current pace. If you set a target date, they also show whether you're on track and how much to save each month to make it. A chart shows what you've saved, a dashed forecast and the target line.
+  - **Ongoing savings** show the balance, this month's change, your average per month, and how the balance has grown over time.
+  - **Mark as bought** on a goal that saves for an expense's planned parts. Pay **in full**: savings pays what it can and the rest is logged as paid in cash. Or buy **on installment**: the New installment plan form opens with your savings as the down payment, which is logged as already paid.
+  - **Finished goals** move to their own section. A goal saved in full gets a gold trophy and a celebration. One that was **bought early**, **bought on installment** or **closed** is filed more quietly, with how far it got. Leftover money can be moved back to cash, and any finished goal can be reopened.
+  - Totals across goals: saved now, this month's change, how much is set aside automatically per month, and how many goals you've reached.
+- **Expense page:**
+  - A **Saving for This** card shows each goal saving for the expense.
+  - For planned parts, the Status column now shows how much has been saved (instead of repeating "Planned"), or a **Save for it** shortcut.
+  - **Start savings goal** creates a goal for the expense's planned parts that aren't being saved for yet.
+- **Projections can include savings.** A new **Include savings from Savings page** switch takes money you set aside out of the balance and adds money moved back to cash. Spending straight from savings doesn't change the balance. These rows are tagged **Savings** and can be excluded one date at a time. New projections include savings by default.
+- Payments made from savings (through **Mark as bought**) aren't subtracted from a projection again, because the money already left when it was saved.
+- The demo data includes an emergency fund, a goal for the planned monitor, and a finished trip.
+
+### Changed
+- **"Can I afford it?"** no longer appears on its own with the total of every planned part filled in. Open it with the new **Can I afford it?** button above the parts table, or the scale icon on a planned part.
+  - Tick the parts you're thinking of buying. Each has its own date and amount, and **Use this date for all** puts several on the same day.
+  - A **chart** compares the projection as it is with the projection after these purchases, marks the purchase dates and the zero line, and highlights where the balance first goes negative.
+  - Parts that a savings goal is saving for are paid from what that goal will hold on the purchase date, and only the rest comes out of your balance. You can switch this off. The verdict shows how much comes from savings and how much from your balance, plus how the end balance changes.
+  - **Add to projection** and **Create scenario** add one row per purchase, for the part paid from your balance.
+- The app's subtitle (in the sidebar and the browser tab) is now "Your money, today and ahead".
+- On phones, the bottom navigation now fits six pages, with slightly smaller labels.
+
+### Upgrading
+- Your database is updated automatically (schema version 7). This adds tables for savings, marks which payments were made from savings, and adds the savings switch to projections. Existing data doesn't change.
+- **Existing projections keep their balances.** Savings are off for them until you switch on **Include savings from Savings page**. If you have a projection item for money you set aside (e.g. "Savings"), remove it when you switch this on, or it's counted twice.
+- JSON backups now use export version 6 and include your savings goals. Older backups still import: they have no savings, and their projections start with savings off.
+
 ## [2.5.0] - 2026-12-02
 
 ### Changed

@@ -1,4 +1,13 @@
-import { computePlanDueKey, todayISODate } from '@shared/domain';
+import {
+  buildSavingsFlows,
+  closeGoalOutcome,
+  computePlanDueKey,
+  detachedGoalTarget,
+  goalTarget,
+  planSavingsPurchase,
+  savingsBalanceOn,
+  todayISODate,
+} from '@shared/domain';
 import { createEmptyState } from '@shared/defaults';
 import {
   buildDashboard,
@@ -8,11 +17,14 @@ import {
   compareProjections,
   getExpenseDetail,
   getIncomeSourceDetail,
+  getSavingsGoalDetail,
   listIncomeSummaries,
+  listSavingsSummaries,
   listExpenseSummaries,
   runProjectionById,
 } from '@shared/queries';
 import {
+  AffordabilityParams,
   AffordabilityResult,
   AppState,
   BackupInfo,
@@ -41,10 +53,17 @@ import {
   ProjectionComparison,
   ProjectionItem,
   ProjectionResult,
+  SavingsEntry,
+  SavingsGoal,
+  SavingsGoalDetailPayload,
+  SavingsGoalSummary,
+  SavingsPurchaseInput,
+  SavingsSchedule,
+  SavingsScheduleOverride,
   Settings,
   SystemInfo,
 } from '@shared/types';
-import { ApiClient } from './client';
+import { ApiClient, SavingsGoalCreate } from './client';
 import { createSeedState } from '@shared/seed';
 
 /**
@@ -102,7 +121,7 @@ class MockApiClient implements ApiClient {
         const parsed = JSON.parse(raw) as AppState;
         // Version 1 (with accounts) is not compatible: re-seed instead.
         // Version 2 still had "done" tracking: fold actual amounts/dates into the occurrence.
-        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 5) {
+        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 6) {
           return {
             ...withIncomeDefaults(parsed),
             settings: {
@@ -218,6 +237,12 @@ class MockApiClient implements ApiClient {
       plans: this.state.plans.filter((pl) => pl.expenseId !== id),
       advances: this.state.advances.filter((a) => !planIds.has(a.planId)),
       payments,
+      // Goals saving for it keep their savings, with the target they had
+      savingsGoals: this.state.savingsGoals.map((g) =>
+        g.expenseId === id
+          ? { ...g, ...detachedGoalTarget(g, this.state.parts), expenseId: null, partIds: [] }
+          : g
+      ),
     });
   }
 
@@ -255,11 +280,17 @@ class MockApiClient implements ApiClient {
     const payments = this.state.payments.filter(
       (p) => !((p.targetType === 'part' || p.targetType === 'recurring_occurrence') && p.targetId === id)
     );
+    const savingsGoals = this.state.savingsGoals.map((g) => {
+      if (!g.partIds.includes(id)) return g;
+      const partIds = g.partIds.filter((pid) => pid !== id);
+      return { ...g, ...(partIds.length === 0 ? detachedGoalTarget(g, this.state.parts) : {}), partIds };
+    });
     this.saveState({
       ...this.state,
       parts: this.state.parts.filter((p) => p.id !== id),
       plans,
       payments,
+      savingsGoals,
     });
   }
 
@@ -545,6 +576,209 @@ class MockApiClient implements ApiClient {
     this.saveState({ ...this.state, incomeValuations: this.state.incomeValuations.filter((v) => v.id !== id) });
   }
 
+  // ---- Savings --------------------------------------------------------------
+
+  private requireGoal(id: string): SavingsGoal {
+    const g = this.state.savingsGoals.find((x) => x.id === id);
+    if (!g) throw new Error('Savings goal not found');
+    return g;
+  }
+
+  private savingsCtx() {
+    const s = this.state;
+    return { goals: s.savingsGoals, schedules: s.savingsSchedules, overrides: s.savingsOverrides, entries: s.savingsEntries };
+  }
+
+  private replaceGoal(goal: SavingsGoal): SavingsGoal {
+    this.saveState({ ...this.state, savingsGoals: this.state.savingsGoals.map((g) => (g.id === goal.id ? goal : g)) });
+    return deepClone(goal);
+  }
+
+  /** Same rules as the server: a parts target needs parts, otherwise it is a custom amount. */
+  private normalizeGoal(goal: SavingsGoal): SavingsGoal {
+    const partIds = goal.expenseId ? [...new Set(goal.partIds)] : [];
+    const targetSource = goal.kind === 'target' && goal.targetSource === 'parts' && partIds.length > 0 ? 'parts' : 'custom';
+    if (goal.kind === 'target' && targetSource === 'custom' && goal.targetAmount <= 0 && !goal.completedAt) {
+      throw new Error('Enter a target amount, or pick parts to save for');
+    }
+    return { ...goal, expenseId: goal.expenseId ?? null, partIds, targetSource, targetDate: goal.kind === 'open' ? null : goal.targetDate ?? null };
+  }
+
+  async getSavingsGoals(): Promise<SavingsGoalSummary[]> {
+    await this.delay();
+    return deepClone(listSavingsSummaries(this.state, todayISODate()));
+  }
+
+  async getSavingsGoal(id: string): Promise<SavingsGoalDetailPayload> {
+    await this.delay();
+    return deepClone(getSavingsGoalDetail(this.state, id, todayISODate()));
+  }
+
+  async createSavingsGoal(data: SavingsGoalCreate): Promise<SavingsGoal> {
+    await this.delay();
+    const { startingAmount, ...fields } = data;
+    const created = this.normalizeGoal({ ...fields, id: uid('sav') });
+    const entries: SavingsEntry[] =
+      startingAmount && startingAmount > 0
+        ? [{ id: uid('sent'), goalId: created.id, type: 'deposit', date: todayISODate(), amount: startingAmount, name: 'Starting balance' }]
+        : [];
+    this.saveState({
+      ...this.state,
+      savingsGoals: [...this.state.savingsGoals, created],
+      savingsEntries: [...this.state.savingsEntries, ...entries],
+    });
+    return deepClone(created);
+  }
+
+  async updateSavingsGoal(id: string, patch: Partial<SavingsGoal>): Promise<SavingsGoal> {
+    await this.delay();
+    return this.replaceGoal(this.normalizeGoal({ ...this.requireGoal(id), ...patch, id }));
+  }
+
+  async deleteSavingsGoal(id: string): Promise<void> {
+    await this.delay();
+    const scheduleIds = new Set(this.state.savingsSchedules.filter((s) => s.goalId === id).map((s) => s.id));
+    const entryIds = new Set(this.state.savingsEntries.filter((e) => e.goalId === id).map((e) => e.id));
+    this.saveState({
+      ...this.state,
+      savingsGoals: this.state.savingsGoals.filter((g) => g.id !== id),
+      savingsSchedules: this.state.savingsSchedules.filter((s) => s.goalId !== id),
+      savingsOverrides: this.state.savingsOverrides.filter((o) => !scheduleIds.has(o.scheduleId)),
+      savingsEntries: this.state.savingsEntries.filter((e) => e.goalId !== id),
+      payments: this.state.payments.map((p) => (p.savingsGoalId === id ? { ...p, savingsGoalId: null } : p)),
+      exclusions: this.state.exclusions.filter(
+        (x) =>
+          !(x.sourceType === 'savings_schedule' && scheduleIds.has(x.sourceId)) &&
+          !(x.sourceType === 'savings_entry' && entryIds.has(x.sourceId))
+      ),
+    });
+  }
+
+  async closeSavingsGoal(id: string, date: ISODate): Promise<SavingsGoal> {
+    await this.delay();
+    const goal = this.requireGoal(id);
+    if (goal.completedAt) throw new Error('This goal is already finished');
+    const flows = buildSavingsFlows(goal, this.savingsCtx(), this.state, todayISODate(), date);
+    return this.replaceGoal({
+      ...goal,
+      completedAt: date,
+      outcome: closeGoalOutcome(goal, this.state.parts, savingsBalanceOn(flows, date)),
+      targetAmount: goalTarget(goal, this.state.parts) ?? 0,
+    });
+  }
+
+  async reopenSavingsGoal(id: string): Promise<SavingsGoal> {
+    await this.delay();
+    return this.replaceGoal({ ...this.requireGoal(id), completedAt: null, outcome: null });
+  }
+
+  async purchaseWithSavings(id: string, input: SavingsPurchaseInput): Promise<SavingsGoal> {
+    await this.delay();
+    const goal = this.requireGoal(id);
+    const result = planSavingsPurchase(goal, input, this.savingsCtx(), this.state, todayISODate());
+    const updatedParts = new Map(result.partUpdates.map((p) => [p.id, p]));
+    let parts = this.state.parts.map((p) => updatedParts.get(p.id) ?? p);
+    const payments: Payment[] = [...this.state.payments, ...result.payments.map((p) => ({ ...p, id: uid('pay') }))];
+    let plans = this.state.plans;
+    if (input.mode === 'plan' && input.plan) {
+      const plan: InstallmentPlan = { ...input.plan, expenseId: goal.expenseId!, id: uid('plan'), charges: [] };
+      plans = [...plans, plan];
+      const covered = new Set(plan.partAllocations.map((a) => a.partId));
+      parts = parts.map((p) => (covered.has(p.id) ? { ...p, paymentMode: 'installment' as const, isPlanned: false } : p));
+      if (result.downPaymentFromSavings > 0) {
+        payments.push({
+          id: uid('pay'),
+          date: plan.downPaymentDate ?? input.date,
+          amount: result.downPaymentFromSavings,
+          targetType: 'plan_due',
+          targetId: computePlanDueKey(plan.id, 0),
+          savingsGoalId: goal.id,
+          note: `From savings: ${goal.name}`,
+        });
+      }
+    }
+    this.saveState({
+      ...this.state,
+      parts,
+      plans,
+      payments,
+      savingsGoals: this.state.savingsGoals.map((g) => (g.id === id ? result.goalUpdate : g)),
+    });
+    return deepClone(result.goalUpdate);
+  }
+
+  async createSavingsSchedule(data: Omit<SavingsSchedule, 'id'>): Promise<SavingsSchedule> {
+    await this.delay();
+    this.requireGoal(data.goalId);
+    const created: SavingsSchedule = { ...data, id: uid('ssch') };
+    this.saveState({ ...this.state, savingsSchedules: [...this.state.savingsSchedules, created] });
+    return deepClone(created);
+  }
+
+  async updateSavingsSchedule(id: string, patch: Partial<SavingsSchedule>): Promise<SavingsSchedule> {
+    await this.delay();
+    const found = this.state.savingsSchedules.find((s) => s.id === id);
+    if (!found) throw new Error('Schedule not found');
+    const updated: SavingsSchedule = { ...found, ...patch, id, goalId: found.goalId };
+    this.saveState({ ...this.state, savingsSchedules: this.state.savingsSchedules.map((s) => (s.id === id ? updated : s)) });
+    return deepClone(updated);
+  }
+
+  async deleteSavingsSchedule(id: string): Promise<void> {
+    await this.delay();
+    this.saveState({
+      ...this.state,
+      savingsSchedules: this.state.savingsSchedules.filter((s) => s.id !== id),
+      savingsOverrides: this.state.savingsOverrides.filter((o) => o.scheduleId !== id),
+      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'savings_schedule' && x.sourceId === id)),
+    });
+  }
+
+  async upsertSavingsOverride(override: SavingsScheduleOverride): Promise<SavingsScheduleOverride> {
+    await this.delay();
+    const others = this.state.savingsOverrides.filter(
+      (o) => !(o.scheduleId === override.scheduleId && o.originalDate === override.originalDate)
+    );
+    this.saveState({ ...this.state, savingsOverrides: [...others, override] });
+    return deepClone(override);
+  }
+
+  async deleteSavingsOverride(scheduleId: string, originalDate: ISODate): Promise<void> {
+    await this.delay();
+    this.saveState({
+      ...this.state,
+      savingsOverrides: this.state.savingsOverrides.filter(
+        (o) => !(o.scheduleId === scheduleId && o.originalDate === originalDate)
+      ),
+    });
+  }
+
+  async createSavingsEntry(data: Omit<SavingsEntry, 'id'>): Promise<SavingsEntry> {
+    await this.delay();
+    this.requireGoal(data.goalId);
+    const created: SavingsEntry = { ...data, id: uid('sent') };
+    this.saveState({ ...this.state, savingsEntries: [...this.state.savingsEntries, created] });
+    return deepClone(created);
+  }
+
+  async updateSavingsEntry(id: string, patch: Partial<SavingsEntry>): Promise<SavingsEntry> {
+    await this.delay();
+    const found = this.state.savingsEntries.find((e) => e.id === id);
+    if (!found) throw new Error('Entry not found');
+    const updated: SavingsEntry = { ...found, ...patch, id, goalId: found.goalId };
+    this.saveState({ ...this.state, savingsEntries: this.state.savingsEntries.map((e) => (e.id === id ? updated : e)) });
+    return deepClone(updated);
+  }
+
+  async deleteSavingsEntry(id: string): Promise<void> {
+    await this.delay();
+    this.saveState({
+      ...this.state,
+      savingsEntries: this.state.savingsEntries.filter((e) => e.id !== id),
+      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'savings_entry' && x.sourceId === id)),
+    });
+  }
+
   async getProjections(): Promise<ProjectionResult[]> {
     await this.delay();
     return this.state.projections.map((p) => deepClone(this.runProjectionSync(p.id)));
@@ -675,12 +909,7 @@ class MockApiClient implements ApiClient {
     return deepClone(compareProjections(this.state, ids, todayISODate()));
   }
 
-  async checkAffordability(params: {
-    projectionId: string;
-    date: ISODate;
-    amount: Money;
-    label?: string;
-  }): Promise<AffordabilityResult> {
+  async checkAffordability(params: AffordabilityParams): Promise<AffordabilityResult> {
     await this.delay();
     return checkAffordabilityForState(this.state, params, todayISODate());
   }
@@ -910,24 +1139,30 @@ function withCategory<T extends { type: string; category?: IncomeSchedule['categ
   return row.type === 'cost' ? { ...row, category: row.category ?? 'other' } : { ...row, category: undefined };
 }
 
-/** Fills in what older saved data or backups lack (advances, the Income page). */
+/** Fills in what older saved data or backups lack (advances, the Income and Savings pages). */
 function withIncomeDefaults(parsed: AppState): AppState {
   const hadIncome = parsed.version >= 5;
+  const hadSavings = parsed.version >= 6;
   return {
     ...parsed,
-    version: 5,
+    version: 6,
     advances: parsed.advances ?? [],
     overrides: migrateLegacyOverrides(parsed.overrides),
     // Projections saved before the Income page keep their balances
     projections: parsed.projections.map((p) => ({
       ...p,
       includeIncome: hadIncome ? (p.includeIncome ?? false) : false,
+      includeSavings: hadSavings ? (p.includeSavings ?? false) : false,
     })),
     incomeSources: parsed.incomeSources ?? [],
     incomeSchedules: parsed.incomeSchedules ?? [],
     incomeOverrides: parsed.incomeOverrides ?? [],
     incomeEntries: parsed.incomeEntries ?? [],
     incomeValuations: parsed.incomeValuations ?? [],
+    savingsGoals: parsed.savingsGoals ?? [],
+    savingsSchedules: parsed.savingsSchedules ?? [],
+    savingsOverrides: parsed.savingsOverrides ?? [],
+    savingsEntries: parsed.savingsEntries ?? [],
   };
 }
 

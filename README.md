@@ -1,12 +1,13 @@
 # Ledgerity
 
-**Track what big purchases really cost, what your income sources really earn, and project your balance from payday to payday. Runs on your own computer.**
+**Track what big purchases really cost, what your income sources really earn, what you're saving up for, and project your balance from payday to payday. Runs on your own computer.**
 
-Ledgerity answers three questions:
+Ledgerity answers four questions:
 
 1. **What has this big expense really cost me, and am I keeping up with it?** Break a car, a PC or a console into parts and follow each one: installments (with interest, fees and late charges), recurring costs and one-off payments. See the true total, what you've paid so far, what's left, and which dues are coming up or overdue.
 2. **What has each source of income earned me, and was it worth it?** Follow a job, a side business or an investment: what it has paid you, what it cost (setup, running costs, tax), whether a venture has paid for itself yet, and how an investment's value has grown.
 3. **How much money will I have, and when?** Start from an amount you enter (one lump sum, or several sources such as bank + cash on hand that add up) and project it forward with recurring income and bills, cutoff by cutoff. Dues from your expenses and pay from your income sources are included automatically, and you can test "what if" scenarios before you buy.
+4. **Am I saving enough, and when will I get there?** Save up for something on your wishlist or keep an ongoing fund such as an emergency fund. Set money aside by hand or automatically every payday, and see your progress and when you'll reach your target.
 
 Ledgerity is not a bank-account or budgeting tracker. It doesn't hold your account balances; you tell it what you're starting with, and it works forward from there.
 
@@ -41,7 +42,14 @@ Everything is stored in a single SQLite file on your machine. There is no sign-u
 - **Totals that include everything:** paid so far, remaining, true total and cost of financing, plus each part's share of the interest.
 - A **due schedule** with overdue alerts, and a **payment log** where each payment is tied to a specific installment, charge or recurring occurrence, so you can check that every due was paid.
 - Charts for cost per part, paid vs. remaining, and cumulative payments over time.
-- **"Can I afford it?"** for planned parts: test the purchase against a projection, then add it to that projection or to a new scenario.
+- **"Can I afford it?"** for planned parts: pick the parts and a date for each, and a chart compares your projected balance with and without them. Savings set aside for those parts pay what they can. Then add the purchases to that projection or to a new scenario.
+
+**Savings**
+- **Goals with a target** (a custom amount, or the price of planned parts of an expense, kept in sync) show a progress ring, milestones at 25/50/75/100%, when you'll reach the target at your current pace, and how much to save each month to make a target date.
+- **Ongoing funds** (like an emergency fund) have no end amount: see the balance, this month's change, your average per month and how it has grown.
+- **Automatic deposits** on a schedule (every payday, monthly…) count automatically as dates pass, and you can change or skip any single date. On target goals they stop once the target is reached.
+- **Using savings:** take money back to cash, or record something paid straight from savings.
+- **Mark as bought** for goals saving for an expense: pay in full (savings first, cash for the rest) or start an installment plan with your savings as the down payment. Goals saved in full are celebrated; ones bought early or closed are filed separately.
 
 **Income**
 - One page per **income source**: a **job**, a **business or venture**, an **investment**, or anything else that pays you.
@@ -60,6 +68,7 @@ Everything is stored in a single SQLite file on your machine. There is no sign-u
 - **Dues from Expenses show up automatically.** Overdue ones are carried to the start of the projection, and you can exclude any of them.
 - **Pay installments in advance:** plan to pay one or more installments of a plan early, on one date or spread over several. An advance covers the plan's last installments, so your regular monthly dues carry on as usual and the plan simply ends sooner. When you've actually paid, **Record as paid** logs it on the Expenses page in one step, without counting it twice.
 - **Income from the Income page shows up too:** scheduled pay, venture costs, investment top-ups and logged entries, so you don't have to enter your salary twice. Each projection has its own on/off switch, and you can exclude any single date.
+- **Savings from the Savings page:** money set aside leaves your balance and money taken back to cash returns to it, with its own on/off switch per projection.
 - **Scenarios:** duplicate a projection, change it, and compare up to three side by side.
 
 **Dashboard**

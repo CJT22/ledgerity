@@ -214,6 +214,7 @@ describe('income in projections', () => {
     endDate: '2027-01-31',
     includeExpenseDues: true,
     includeIncome: true,
+    includeSavings: false,
     startSources: [{ label: 'Start', amount: 0 }],
   };
   const projSettings = { cutoffDays: [10, 25], defaultWeekendRule: 'none' as const };

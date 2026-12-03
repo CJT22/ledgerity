@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { computePlanDueKey, getExpenseRelatedPayments } from '../../../shared/domain';
+import { computePlanDueKey, detachedGoalTarget, getExpenseRelatedPayments } from '../../../shared/domain';
 import { getExpenseDetail, listExpenseSummaries } from '../../../shared/queries';
 import {
   Expense,
@@ -79,6 +79,10 @@ export class ExpensesService {
       const plans = this.m.plans.list().filter((pl) => pl.expenseId === id);
       const payments = getExpenseRelatedPayments(parts, plans, this.m.payments.list());
       for (const p of payments) this.m.payments.delete(p.id);
+      // Goals saving for it keep their savings, with the target they had
+      for (const g of this.m.savingsGoals.list('expense_id = ?', id)) {
+        this.m.savingsGoals.update({ ...g, ...detachedGoalTarget(g, parts), expenseId: null, partIds: [] });
+      }
       this.m.expenses.delete(id); // parts, plans, allocations, charges cascade
     });
   }
@@ -115,6 +119,11 @@ export class ExpensesService {
         `target_type IN ('part', 'recurring_occurrence') AND target_id = ?`,
         id
       );
+      for (const g of this.m.savingsGoals.list().filter((x) => x.partIds.includes(id))) {
+        const partIds = g.partIds.filter((pid) => pid !== id);
+        const target = partIds.length === 0 ? detachedGoalTarget(g, this.m.parts.list('expense_id = ?', g.expenseId ?? '')) : {};
+        this.m.savingsGoals.update({ ...g, ...target, partIds });
+      }
       this.m.parts.delete(id); // plan_parts rows cascade
     });
   }

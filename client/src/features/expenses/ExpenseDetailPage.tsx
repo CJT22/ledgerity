@@ -4,7 +4,9 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  PiggyBank,
   Plus,
+  Scale,
   Trash2,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -55,6 +57,10 @@ import { AffordabilityPanel } from './AffordabilityPanel';
 import { ExpenseFormModal } from './ExpenseFormModal';
 import { PartDrawer } from './PartDrawer';
 import { PlanDrawer } from './PlanDrawer';
+import { GoalBadge, GoalRing } from '../savings/GoalVisuals';
+import { SavingsGoalFormModal, SavingsGoalPreset } from '../savings/SavingsGoalFormModal';
+import { MilestoneBar } from '../savings/SavingsListPage';
+import { pct } from '../savings/savingsLabels';
 
 const PIE_COLORS = ['#0ea5e9', '#10b981', '#8b5cf6', '#ec4899', '#14b8a6', '#6366f1'];
 
@@ -92,6 +98,10 @@ export const ExpenseDetailPage: React.FC = () => {
   const [editPayAmount, setEditPayAmount] = useState<Money>(0);
   const [editPayDate, setEditPayDate] = useState<ISODate>(todayISODate());
   const [editPayNote, setEditPayNote] = useState('');
+
+  // "Can I afford it?" opens on request; `key` remounts it with new starting parts
+  const [afford, setAfford] = useState<{ partIds: string[]; key: number } | null>(null);
+  const [goalPreset, setGoalPreset] = useState<SavingsGoalPreset | null>(null);
 
   // Inline editing for parts
   const [inlinePartEdit, setInlinePartEdit] = useState<{
@@ -301,6 +311,28 @@ export const ExpenseDetailPage: React.FC = () => {
     (ps) => !ps.part.isPlanned && ps.part.paymentMode === 'flexible'
   );
   const plannedParts = summary.partSummaries.filter((ps) => ps.part.isPlanned);
+  const goalOfPart = new Map(
+    detail.savingsGoals
+      .filter((g) => g.status !== 'completed')
+      .flatMap((g) => g.goal.partIds.map((pid) => [pid, g] as const))
+  );
+  const unsavedPlanned = plannedParts.filter((ps) => ps.part.kind === 'one_time' && !goalOfPart.has(ps.part.id));
+
+  /** Opens the check with these parts ticked (none from the header button: you pick). */
+  const openAfford = (partIds: string[]) => {
+    setAfford({ partIds, key: Date.now() });
+    // Bring it into view (it renders under the parts table)
+    window.setTimeout(() => document.getElementById('affordability')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+
+  const openGoalFor = (partIds: string[]) =>
+    setGoalPreset({
+      name: partIds.length === 1 ? plannedParts.find((ps) => ps.part.id === partIds[0])?.part.name : expense.name,
+      icon: expense.icon,
+      color: expense.color,
+      expenseId: expense.id,
+      partIds,
+    });
 
   const getPaymentTargetLabel = (p: Payment): string => {
     if (p.targetType === 'part' || p.targetType === 'recurring_occurrence') {
@@ -581,9 +613,46 @@ export const ExpenseDetailPage: React.FC = () => {
         </div>
       )}
 
+      {/* Savings goals for this expense */}
+      {detail.savingsGoals.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Saving for This</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {detail.savingsGoals.map((g) => (
+              <Link key={g.goal.id} to={`/savings/${g.goal.id}`} className="block">
+                <Card
+                  className={`h-full hover:border-slate-300 dark:hover:border-slate-700 ${
+                    g.status === 'reached' ? 'border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/20' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
+                    <GoalRing summary={g} size={56} stroke={6} />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {g.goal.icon} {g.goal.name}
+                        </span>
+                        <GoalBadge summary={g} />
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-300">
+                        <span className="font-mono-num tabular-nums font-semibold">{formatAmount(g.status === 'completed' ? g.saved : g.balance)}</span>
+                        {g.target !== null && <> of {formatAmount(g.target)}</>}
+                        {g.status === 'active' && g.projectedReachDate && ` · around ${formatDate(g.projectedReachDate)}`}
+                        {g.status === 'reached' && ' · ready to buy'}
+                      </div>
+                      {g.target !== null && <MilestoneBar s={g} />}
+                    </div>
+                  </div>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Parts Table */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Parts &amp; Line Items
@@ -592,6 +661,30 @@ export const ExpenseDetailPage: React.FC = () => {
               Click a part’s edit icon to adjust name or price inline
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          {plannedParts.length > 0 && (
+            <>
+              {unsavedPlanned.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openGoalFor(unsavedPlanned.map((ps) => ps.part.id))}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <PiggyBank className="w-3.5 h-3.5" />
+                  <span>Start savings goal</span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-expanded={afford !== null}
+                onClick={() => (afford ? setAfford(null) : openAfford([]))}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-violet-300 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/40"
+              >
+                <Scale className="w-3.5 h-3.5" />
+                <span>Can I afford it?</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -603,6 +696,7 @@ export const ExpenseDetailPage: React.FC = () => {
             <Plus className="w-3.5 h-3.5" />
             <span>Add part</span>
           </button>
+          </div>
         </div>
 
         <DataTable<PartSummary>
@@ -746,7 +840,36 @@ export const ExpenseDetailPage: React.FC = () => {
               key: 'status',
               header: 'Status',
               render: (ps) => {
-                if (ps.part.isPlanned) return <StatusBadge status="planned" />;
+                if (ps.part.isPlanned) {
+                  // Type already says Planned: show how saving for it is going instead
+                  const g = goalOfPart.get(ps.part.id);
+                  if (g) {
+                    return (
+                      <Link
+                        to={`/savings/${g.goal.id}`}
+                        title={`${g.goal.name}: ${formatAmount(g.balance)} saved`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium hover:underline ${
+                          g.status === 'reached'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300'
+                        }`}
+                      >
+                        <PiggyBank className="w-3 h-3" />
+                        {g.status === 'reached' ? 'Saved' : `${pct(g.progress)} saved`}
+                      </Link>
+                    );
+                  }
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => openGoalFor([ps.part.id])}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-violet-700 dark:hover:text-violet-300"
+                    >
+                      <PiggyBank className="w-3 h-3" />
+                      Save for it
+                    </button>
+                  );
+                }
                 if (ps.overdueCount > 0)
                   return <StatusBadge status="overdue" label={`${ps.overdueCount} overdue`} />;
                 if (ps.remaining === 0 && ps.paid > 0) return <StatusBadge status="paid" />;
@@ -780,6 +903,17 @@ export const ExpenseDetailPage: React.FC = () => {
                 }
                 return (
                   <div className="inline-flex items-center gap-1">
+                    {ps.part.isPlanned && (
+                      <button
+                        type="button"
+                        title="Can I afford it?"
+                        aria-label={`Can I afford ${ps.part.name}?`}
+                        onClick={() => openAfford([ps.part.id])}
+                        className="p-1.5 text-violet-600 dark:text-violet-400 rounded hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                      >
+                        <Scale className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     {!ps.part.isPlanned &&
                       ps.part.kind === 'one_time' &&
                       ps.part.paymentMode !== 'installment' &&
@@ -839,6 +973,17 @@ export const ExpenseDetailPage: React.FC = () => {
             },
           ]}
         />
+
+        {afford && plannedParts.length > 0 && (
+          <AffordabilityPanel
+            key={afford.key}
+            expenseName={expense.name}
+            plannedParts={plannedParts.map((ps) => ps.part)}
+            goals={detail.savingsGoals}
+            initialPartIds={afford.partIds}
+            onClose={() => setAfford(null)}
+          />
+        )}
       </section>
 
       {/* Installment Plans Section */}
@@ -1240,18 +1385,6 @@ export const ExpenseDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* Can I Afford It? Panel on planned parts/expenses */}
-      {plannedParts.length > 0 && (
-        <AffordabilityPanel
-          defaultLabel={
-            plannedParts.length === 1
-              ? `${expense.name}: ${plannedParts[0].part.name}`
-              : `${expense.name} (Planned items)`
-          }
-          defaultAmount={summary.plannedEstimated}
-        />
-      )}
-
       {/* Payments Log */}
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -1340,6 +1473,13 @@ export const ExpenseDetailPage: React.FC = () => {
       </section>
 
       {/* Modals & Drawers */}
+      <SavingsGoalFormModal
+        open={goalPreset !== null}
+        preset={goalPreset}
+        onClose={() => setGoalPreset(null)}
+        onSaved={() => void load()}
+      />
+
       <ExpenseFormModal
         open={editExpenseOpen}
         expense={expense}

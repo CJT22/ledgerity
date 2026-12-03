@@ -16,10 +16,13 @@ import {
   getExpenseRelatedPayments,
   getNextPaydayInfo,
   runProjection,
+  savingsGoalData,
   summarizeExpense,
   summarizeIncomeSource,
 } from './domain';
 import {
+  AffordabilityParams,
+  AffordabilityPurchase,
   AffordabilityResult,
   AppState,
   DashboardData,
@@ -32,6 +35,8 @@ import {
   Money,
   ProjectionComparison,
   ProjectionResult,
+  SavingsGoalDetailPayload,
+  SavingsGoalSummary,
   UpcomingDueItem,
 } from './types';
 
@@ -57,6 +62,41 @@ function expensesContext(state: AppState) {
     plans: state.plans,
     payments: state.payments,
     income: incomeContext(state),
+    savings: savingsContext(state),
+  };
+}
+
+function savingsContext(state: AppState) {
+  return {
+    goals: state.savingsGoals ?? [],
+    schedules: state.savingsSchedules ?? [],
+    overrides: state.savingsOverrides ?? [],
+    entries: state.savingsEntries ?? [],
+  };
+}
+
+function savingsSummaryFor(state: AppState, goalId: string, today: ISODate) {
+  const savings = savingsContext(state);
+  const goal = savings.goals.find((g) => g.id === goalId);
+  if (!goal) throw new NotFoundError('Savings goal');
+  return { savings, goal, ...savingsGoalData(goal, savings, state, today, state.settings.upcomingHorizonMonths) };
+}
+
+export function listSavingsSummaries(state: AppState, today: ISODate): SavingsGoalSummary[] {
+  return (state.savingsGoals ?? []).map((g) => savingsSummaryFor(state, g.id, today).summary);
+}
+
+export function getSavingsGoalDetail(state: AppState, id: string, today: ISODate): SavingsGoalDetailPayload {
+  const { savings, goal, flows, summary } = savingsSummaryFor(state, id, today);
+  const schedules = savings.schedules.filter((s) => s.goalId === id);
+  const scheduleIds = new Set(schedules.map((s) => s.id));
+  return {
+    goal,
+    schedules,
+    overrides: savings.overrides.filter((o) => scheduleIds.has(o.scheduleId)),
+    entries: savings.entries.filter((e) => e.goalId === id).sort((a, b) => a.date.localeCompare(b.date)),
+    flows,
+    summary,
   };
 }
 
@@ -131,7 +171,10 @@ export function getExpenseDetail(state: AppState, id: string, today: ISODate): E
     state.settings,
     today
   );
-  return { expense, parts, plans, payments, summary };
+  const savingsGoals = (state.savingsGoals ?? [])
+    .filter((g) => g.expenseId === id)
+    .map((g) => savingsSummaryFor(state, g.id, today).summary);
+  return { expense, parts, plans, payments, summary, savingsGoals };
 }
 
 export function runProjectionById(state: AppState, id: string, today: ISODate): ProjectionResult {
@@ -152,16 +195,20 @@ export function runProjectionById(state: AppState, id: string, today: ISODate): 
 
 export function checkAffordabilityForState(
   state: AppState,
-  params: { projectionId: string; date: ISODate; amount: Money; label?: string },
+  params: AffordabilityParams,
   today: ISODate
 ): AffordabilityResult {
   const proj = state.projections.find((p) => p.id === params.projectionId);
   if (!proj) throw new NotFoundError('Projection');
-  // Outside the range the purchase would silently not count, and the check would look fine
-  if (params.date < proj.startDate || params.date > proj.endDate) {
-    throw new BadRequestError(
-      `Pick a date within ${proj.name} (${formatDisplayDate(proj.startDate)} to ${formatDisplayDate(proj.endDate)})`
-    );
+  const purchases: AffordabilityPurchase[] = params.purchases.filter((p) => p.amount > 0);
+  if (purchases.length === 0) throw new BadRequestError('Pick at least one purchase with an amount');
+  // Outside the range a purchase would silently not count, and the check would look fine
+  for (const p of purchases) {
+    if (p.date < proj.startDate || p.date > proj.endDate) {
+      throw new BadRequestError(
+        `Pick a date within ${proj.name} (${formatDisplayDate(proj.startDate)} to ${formatDisplayDate(proj.endDate)})`
+      );
+    }
   }
   return checkAffordability(
     proj,
@@ -171,9 +218,8 @@ export function checkAffordabilityForState(
     state.checkpoints,
     expensesContext(state),
     state.settings,
-    params.date,
-    params.amount,
-    params.label,
+    purchases,
+    params.useSavings ?? true,
     today,
     state.advances ?? []
   );
@@ -565,7 +611,13 @@ export function buildProjectionCsv(state: AppState, projectionId: string, today:
         decimal(r.plannedAmount),
         decimal(r.effectiveAmount),
         r.skipped ? 'skipped' : r.excluded ? 'excluded' : r.paid ? 'paid' : r.edited ? 'edited' : 'planned',
-        r.isLinkedFromExpense ? 'Expenses' : r.source === 'linked_income' ? 'Income' : r.source,
+        r.isLinkedFromExpense
+          ? 'Expenses'
+          : r.source === 'linked_income'
+            ? 'Income'
+            : r.source === 'linked_savings'
+              ? 'Savings'
+              : r.source,
         decimal(r.runningTotal),
         r.note ?? '',
       ])

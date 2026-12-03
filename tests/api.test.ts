@@ -402,7 +402,7 @@ describe('REST API', () => {
     expect(dupRun.advances[0].id).not.toBe(created.data.id);
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(5);
+    expect(backup.version).toBe(6);
     expect(backup.advances).toHaveLength(2);
     const restored = await t.call('POST', '/import/backup.json', backup);
     expect(restored.data.advances).toHaveLength(2);
@@ -648,7 +648,7 @@ describe('Income API', () => {
 
   it('backs up and restores income, and keeps old backups balanced', async () => {
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(5);
+    expect(backup.version).toBe(6);
     expect(backup.incomeSources.length).toBeGreaterThan(0);
     expect(backup.incomeValuations.length).toBeGreaterThan(0);
     const restored = await t.call('POST', '/import/backup.json', backup);
@@ -729,6 +729,177 @@ describe('migration 6 (Income page)', () => {
       models.exclusions.upsert({ projectionId: 'p', sourceType: 'income_entry', sourceId: 'x', occurrenceDate: '2026-12-20' });
       expect(models.loadState().exclusions).toHaveLength(2);
       // Deleting a projection still cascades to its exclusions after the rebuild
+      models.projections.delete('p');
+      expect(models.loadState().exclusions).toHaveLength(0);
+      db.close();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Savings API', () => {
+  let t: Awaited<ReturnType<typeof startServer>>;
+  beforeAll(async () => {
+    t = await startServer(':memory:');
+  });
+  afterAll(() => t.close());
+
+  it('creates goals with a starting balance, automatic deposits and entries, and validates them', async () => {
+    const list = (await t.call('GET', '/savings')).data;
+    expect(list.map((s: any) => s.goal.id)).toEqual(['sav_emergency', 'sav_monitor', 'sav_trip']);
+    expect(list.find((s: any) => s.goal.id === 'sav_trip').status).toBe('completed');
+
+    expect((await t.call('POST', '/savings/goals', { name: 'X', kind: 'target', icon: '🐷', color: '#000' })).status).toBe(400);
+    const created = await t.call('POST', '/savings/goals', {
+      name: 'Trip',
+      kind: 'target',
+      icon: '✈️',
+      color: '#000',
+      targetAmount: 1_000_000,
+      startingAmount: 200_000,
+    });
+    expect(created.status).toBe(201);
+    const id = created.data.id;
+
+    const sch = await t.call('POST', '/savings/schedules', {
+      goalId: id,
+      name: 'Monthly',
+      amount: 300_000,
+      recurrence: { freq: 'monthly', interval: 1, startDate: '2026-12-01', byMonthDays: [1], weekendRule: 'none' },
+    });
+    expect(sch.status).toBe(201);
+    expect((await t.call('POST', '/savings/entries', { goalId: id, type: 'spend', date: TODAY, amount: 0, name: 'x' })).status).toBe(400);
+    expect((await t.call('POST', '/savings/entries', { goalId: id, type: 'deposit', date: TODAY, amount: 100_000, name: 'Gift' })).status).toBe(201);
+
+    const detail = (await t.call('GET', `/savings/goals/${id}`)).data;
+    expect(detail.summary.balance).toBe(300_000);
+    // 3,000 now; deposits of 3,000 on Dec 1, Jan 1 and a 1,000 top-up on Feb 1 reach 10,000
+    expect(detail.summary.projectedReachDate).toBe('2027-02-01');
+    expect(detail.flows.filter((f: any) => f.upcoming).map((f: any) => f.amount)).toEqual([300_000, 300_000, 100_000]);
+
+    const closed = await t.call('POST', `/savings/goals/${id}/close`, { date: TODAY });
+    expect(closed.data).toMatchObject({ completedAt: TODAY, outcome: 'closed', targetAmount: 1_000_000 });
+    expect((await t.call('POST', `/savings/goals/${id}/close`, { date: TODAY })).status).toBe(400);
+    expect((await t.call('POST', `/savings/goals/${id}/reopen`)).data.completedAt).toBeUndefined();
+  });
+
+  it('marks parts as bought with savings, paying the rest in cash', async () => {
+    // The demo monitor goal: 4 monthly deposits of 2,500 so far toward a 15,000 monitor
+    const before = (await t.call('GET', '/savings/goals/sav_monitor')).data;
+    expect(before.summary.target).toBe(1_500_000);
+    const saved = before.summary.balance;
+    expect(saved).toBeGreaterThan(0);
+
+    const res = await t.call('POST', '/savings/goals/sav_monitor/purchase', { date: TODAY, mode: 'full' });
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({ completedAt: TODAY, outcome: 'bought_early', targetAmount: 1_500_000 });
+
+    const exp = (await t.call('GET', '/expenses/exp_pc')).data;
+    const part = exp.parts.find((p: any) => p.id === 'part_monitor');
+    expect(part).toMatchObject({ isPlanned: false, paymentMode: 'full' });
+    const pays = exp.payments.filter((p: any) => p.targetId === 'part_monitor');
+    expect(pays.find((p: any) => p.savingsGoalId === 'sav_monitor').amount).toBe(saved);
+    expect(pays.find((p: any) => !p.savingsGoalId).amount).toBe(1_500_000 - saved);
+    expect(exp.savingsGoals[0].status).toBe('completed');
+
+    const after = (await t.call('GET', '/savings/goals/sav_monitor')).data;
+    expect(after.summary.balance).toBe(0);
+    expect(after.summary.saved).toBe(saved);
+    expect((await t.call('POST', '/savings/goals/sav_monitor/purchase', { date: TODAY, mode: 'full' })).status).toBe(400);
+  });
+
+  it('checks several purchases at once and still accepts the older single-purchase request', async () => {
+    const multi = await t.call('POST', '/affordability', {
+      projectionId: 'proj_main',
+      purchases: [
+        { label: 'Console', date: '2027-01-15', amount: 3_200_000, partId: 'part_console_unit' },
+        { label: 'Controller', date: '2027-01-15', amount: 400_000, partId: 'part_console_ctrl' },
+      ],
+    });
+    expect(multi.status).toBe(200);
+    expect(multi.data.amount).toBe(3_600_000);
+    expect(multi.data.purchases).toHaveLength(2);
+    expect(multi.data.timeline.length).toBeGreaterThan(30);
+
+    const single = await t.call('POST', '/affordability', { projectionId: 'proj_main', date: '2027-01-15', amount: 3_600_000 });
+    expect(single.status).toBe(200);
+    expect(single.data.endBalance).toBe(multi.data.endBalance);
+    expect((await t.call('POST', '/affordability', { projectionId: 'proj_main', purchases: [] })).status).toBe(400);
+  });
+
+  it('keeps savings in backups, and older backups import with savings off', async () => {
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    expect(backup.savingsGoals.length).toBeGreaterThan(0);
+    expect(backup.payments.some((p: any) => p.savingsGoalId)).toBe(true);
+    const restored = await t.call('POST', '/import/backup.json', backup);
+    expect(restored.status).toBe(200);
+    expect(restored.data.savingsGoals).toEqual(backup.savingsGoals);
+    expect(restored.data.payments).toEqual(backup.payments);
+
+    const old: any = { ...backup, version: 5 };
+    for (const k of ['savingsGoals', 'savingsSchedules', 'savingsOverrides', 'savingsEntries']) delete old[k];
+    old.projections = backup.projections.map(({ includeSavings: _s, ...p }: any) => p);
+    old.payments = backup.payments.map(({ savingsGoalId: _g, ...p }: any) => p);
+    const oldImport = await t.call('POST', '/import/backup.json', old);
+    expect(oldImport.status).toBe(200);
+    expect(oldImport.data.savingsGoals).toEqual([]);
+    expect(oldImport.data.projections.every((p: any) => p.includeSavings === false)).toBe(true);
+    await t.call('POST', '/import/backup.json', backup);
+  });
+
+  it('keeps a goal when its parts or expense are deleted, with the target it had', async () => {
+    const goalRes = await t.call('POST', '/savings/goals', {
+      name: 'Console',
+      kind: 'target',
+      icon: '🎮',
+      color: '#000',
+      targetSource: 'parts',
+      expenseId: 'exp_console',
+      partIds: ['part_console_unit', 'part_console_ctrl'],
+    });
+    expect(goalRes.status).toBe(201);
+    await t.call('DELETE', '/parts/part_console_ctrl');
+    let g = (await t.call('GET', `/savings/goals/${goalRes.data.id}`)).data;
+    expect(g.goal.partIds).toEqual(['part_console_unit']);
+    expect(g.summary.target).toBe(3_200_000);
+
+    await t.call('DELETE', '/expenses/exp_console');
+    g = (await t.call('GET', `/savings/goals/${goalRes.data.id}`)).data;
+    expect(g.goal).toMatchObject({ targetSource: 'custom', targetAmount: 3_200_000, partIds: [] });
+    expect(g.goal.expenseId).toBeUndefined();
+  });
+});
+
+describe('migration 7 (Savings page)', () => {
+  it('keeps exclusions, leaves old projections without savings and allows savings exclusions', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledgerity-mig7-'));
+    const file = path.join(dir, 'old.sqlite');
+    try {
+      const old = new DatabaseSync(file);
+      old.exec('PRAGMA foreign_keys = ON;');
+      old.exec(`CREATE TABLE schema_migrations (
+        version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+        applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));`);
+      for (const m of migrations.filter((x) => x.version <= 6)) {
+        old.exec(m.sql);
+        old.prepare('INSERT INTO schema_migrations (version, name) VALUES (?, ?)').run(m.version, m.name);
+      }
+      old.exec(`
+        INSERT INTO projections (id, name, start_date, end_date, include_income) VALUES ('p', 'Old', '2026-12-01', '2027-01-31', 1);
+        INSERT INTO projection_exclusions (projection_id, source_type, source_id, occurrence_date)
+          VALUES ('p', 'income_entry', 'x', '2026-12-15');
+      `);
+      old.close();
+
+      const db = new Db(file);
+      const models = new Models(db);
+      const state = models.loadState();
+      expect(state.projections[0]).toMatchObject({ includeIncome: true, includeSavings: false });
+      expect(state.exclusions).toHaveLength(1);
+      expect(state.savingsGoals).toEqual([]);
+      models.exclusions.upsert({ projectionId: 'p', sourceType: 'savings_schedule', sourceId: 's', occurrenceDate: '2026-12-20' });
+      expect(models.loadState().exclusions).toHaveLength(2);
       models.projections.delete('p');
       expect(models.loadState().exclusions).toHaveLength(0);
       db.close();

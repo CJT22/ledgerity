@@ -21,6 +21,10 @@ import {
   PlanCharge,
   Projection,
   ProjectionItem,
+  SavingsEntry,
+  SavingsGoal,
+  SavingsSchedule,
+  SavingsScheduleOverride,
   Settings,
 } from '../../../shared/types';
 import { Db } from '../db/connection';
@@ -209,6 +213,7 @@ export class PaymentsRepo extends TableRepo<Payment> {
       col('targetType', 'target_type'),
       col('targetId', 'target_id'),
       col('occurrenceDate', 'occurrence_date'),
+      col('savingsGoalId', 'savings_goal_id'),
     ]);
   }
 }
@@ -228,6 +233,7 @@ export class ProjectionsRepo {
       col('parentProjectionId', 'parent_projection_id', 'text', 'null'),
       col('includeExpenseDues', 'include_expense_dues', 'bool'),
       col('includeIncome', 'include_income', 'bool'),
+      col('includeSavings', 'include_savings', 'bool'),
       col('startNote', 'start_note'),
       col('endNote', 'end_note'),
     ]);
@@ -439,6 +445,71 @@ export class IncomeValuationsRepo extends TableRepo<IncomeValuation> {
   }
 }
 
+export class SavingsGoalsRepo extends TableRepo<SavingsGoal> {
+  constructor(db: Db) {
+    super(db, 'savings_goals', [
+      col('id', 'id'),
+      col('name', 'name'),
+      col('kind', 'kind'),
+      col('icon', 'icon'),
+      col('color', 'color'),
+      col('targetSource', 'target_source'),
+      col('targetAmount', 'target_minor', 'int'),
+      col('targetDate', 'target_date'),
+      col('expenseId', 'expense_id'),
+      col('partIds', 'part_ids_json', 'json'),
+      col('completedAt', 'completed_at'),
+      col('outcome', 'outcome'),
+      col('notes', 'notes'),
+    ]);
+  }
+}
+
+export class SavingsSchedulesRepo extends TableRepo<SavingsSchedule> {
+  constructor(db: Db) {
+    super(db, 'savings_schedules', [
+      col('id', 'id'),
+      col('goalId', 'goal_id'),
+      col('name', 'name'),
+      col('amount', 'amount_minor', 'int'),
+      col('recurrence', 'recurrence_json', 'json'),
+      col('note', 'note'),
+    ]);
+  }
+}
+
+export class SavingsOverridesRepo extends TableRepo<SavingsScheduleOverride> {
+  constructor(db: Db) {
+    super(
+      db,
+      'savings_schedule_overrides',
+      [
+        col('scheduleId', 'schedule_id'),
+        col('originalDate', 'original_date'),
+        col('skipped', 'skipped', 'bool'),
+        col('movedToDate', 'moved_to_date'),
+        col('amount', 'amount_minor', 'int'),
+        col('note', 'note'),
+      ],
+      ['scheduleId', 'originalDate']
+    );
+  }
+}
+
+export class SavingsEntriesRepo extends TableRepo<SavingsEntry> {
+  constructor(db: Db) {
+    super(db, 'savings_entries', [
+      col('id', 'id'),
+      col('goalId', 'goal_id'),
+      col('type', 'type'),
+      col('date', 'date'),
+      col('amount', 'amount_minor', 'int'),
+      col('name', 'name'),
+      col('note', 'note'),
+    ]);
+  }
+}
+
 /** All repositories bound to one database. */
 export class Models {
   readonly settings: SettingsRepo;
@@ -457,6 +528,10 @@ export class Models {
   readonly incomeOverrides: IncomeOverridesRepo;
   readonly incomeEntries: IncomeEntriesRepo;
   readonly incomeValuations: IncomeValuationsRepo;
+  readonly savingsGoals: SavingsGoalsRepo;
+  readonly savingsSchedules: SavingsSchedulesRepo;
+  readonly savingsOverrides: SavingsOverridesRepo;
+  readonly savingsEntries: SavingsEntriesRepo;
 
   constructor(readonly db: Db) {
     this.settings = new SettingsRepo(db);
@@ -475,12 +550,16 @@ export class Models {
     this.incomeOverrides = new IncomeOverridesRepo(db);
     this.incomeEntries = new IncomeEntriesRepo(db);
     this.incomeValuations = new IncomeValuationsRepo(db);
+    this.savingsGoals = new SavingsGoalsRepo(db);
+    this.savingsSchedules = new SavingsSchedulesRepo(db);
+    this.savingsOverrides = new SavingsOverridesRepo(db);
+    this.savingsEntries = new SavingsEntriesRepo(db);
   }
 
   /** Full snapshot, the shape the shared query layer works on. */
   loadState(): AppState {
     return {
-      version: 5,
+      version: 6,
       settings: this.settings.get(),
       expenses: this.expenses.list(),
       parts: this.parts.list(),
@@ -497,6 +576,10 @@ export class Models {
       incomeOverrides: this.incomeOverrides.list(),
       incomeEntries: this.incomeEntries.list(),
       incomeValuations: this.incomeValuations.list(),
+      savingsGoals: this.savingsGoals.list(),
+      savingsSchedules: this.savingsSchedules.list(),
+      savingsOverrides: this.savingsOverrides.list(),
+      savingsEntries: this.savingsEntries.list(),
     };
   }
 
@@ -508,6 +591,7 @@ export class Models {
       this.projections.deleteAll();
       this.expenses.deleteAll();
       this.incomeSources.deleteAll(); // schedules, overrides, entries, values cascade
+      this.savingsGoals.deleteAll(); // schedules, overrides, entries cascade
       this.settings.deleteAll();
 
       this.settings.set(state.settings);
@@ -544,7 +628,32 @@ export class Models {
           partAllocations: pl.partAllocations.filter((a) => partIds.has(a.partId)),
         });
       }
-      for (const pay of state.payments) this.payments.insert(pay);
+      // Savings goals after expenses (they may save for one), before payments (made from them)
+      const goalIds = new Set<string>();
+      for (const g of state.savingsGoals ?? []) {
+        const expenseOk = g.expenseId && expenseIds.has(g.expenseId);
+        this.savingsGoals.insert({
+          ...g,
+          expenseId: expenseOk ? g.expenseId : null,
+          partIds: expenseOk ? g.partIds.filter((id) => partIds.has(id)) : [],
+        });
+        goalIds.add(g.id);
+      }
+      const savingsScheduleIds = new Set<string>();
+      for (const sch of state.savingsSchedules ?? []) {
+        if (!goalIds.has(sch.goalId)) continue;
+        this.savingsSchedules.insert(sch);
+        savingsScheduleIds.add(sch.id);
+      }
+      for (const ov of state.savingsOverrides ?? []) {
+        if (savingsScheduleIds.has(ov.scheduleId)) this.savingsOverrides.upsert(ov);
+      }
+      for (const en of state.savingsEntries ?? []) if (goalIds.has(en.goalId)) this.savingsEntries.insert(en);
+
+      for (const pay of state.payments) {
+        const goalOk = pay.savingsGoalId && goalIds.has(pay.savingsGoalId);
+        this.payments.insert({ ...pay, savingsGoalId: goalOk ? pay.savingsGoalId : null });
+      }
 
       // Insert parents before their scenarios so the self-reference FK is satisfied
       const projIds = new Set(state.projections.map((p) => p.id));

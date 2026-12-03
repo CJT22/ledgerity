@@ -147,6 +147,7 @@ const paymentBase = z.object({
   targetType: z.enum(['part', 'plan_due', 'plan_charge', 'recurring_occurrence']),
   targetId: id,
   occurrenceDate: isoDate.nullish(),
+  savingsGoalId: id.nullish(),
 });
 export const paymentCreateSchema = paymentBase;
 export const paymentPatchSchema = paymentBase.partial();
@@ -159,6 +160,7 @@ const projectionBase = z.object({
   parentProjectionId: id.nullish(),
   includeExpenseDues: z.boolean(),
   includeIncome: z.boolean(),
+  includeSavings: z.boolean(),
   startSources: z.array(startSourceSchema).max(100),
   startNote: optText(),
   endNote: optText(),
@@ -168,7 +170,7 @@ const dateOrder = (p: { startDate?: string; endDate?: string }) =>
 const dateOrderMsg = { message: 'End date must be on or after the start date', path: ['endDate'] };
 // New projections include the Income page unless told otherwise
 export const projectionCreateSchema = projectionBase
-  .extend({ includeIncome: z.boolean().default(true) })
+  .extend({ includeIncome: z.boolean().default(true), includeSavings: z.boolean().default(true) })
   .refine(dateOrder, dateOrderMsg);
 export const projectionPatchSchema = projectionBase.partial().refine(dateOrder, dateOrderMsg);
 export const duplicateSchema = z.object({ name: optText(150) });
@@ -207,7 +209,15 @@ export const overrideSchema = z.object({
 
 export const exclusionSchema = z.object({
   projectionId: id,
-  sourceType: z.enum(['plan_due', 'plan_charge', 'recurring_part', 'income_schedule', 'income_entry']),
+  sourceType: z.enum([
+    'plan_due',
+    'plan_charge',
+    'recurring_part',
+    'income_schedule',
+    'income_entry',
+    'savings_schedule',
+    'savings_entry',
+  ]),
   sourceId: id,
   occurrenceDate: isoDate,
 });
@@ -290,12 +300,97 @@ export const checkpointCreateSchema = z.object({
   note: optText(),
 });
 
-export const affordabilitySchema = z.object({
-  projectionId: id,
+// ---- Savings ------------------------------------------------------------
+
+const savingsGoalBase = z.object({
+  name: text(150).min(1),
+  kind: z.enum(['target', 'open']),
+  icon: text(16).min(1),
+  color: text(32),
+  targetSource: z.enum(['custom', 'parts']),
+  targetAmount: nonNegMoney,
+  targetDate: isoDate.nullish(),
+  expenseId: id.nullish(),
+  partIds: z.array(id).max(200),
+  completedAt: isoDate.nullish(),
+  outcome: z.enum(['reached', 'bought_early', 'financed', 'closed']).nullish(),
+  notes: optText(5000),
+});
+export const savingsGoalCreateSchema = savingsGoalBase.extend({
+  targetSource: z.enum(['custom', 'parts']).default('custom'),
+  targetAmount: nonNegMoney.default(0),
+  partIds: z.array(id).max(200).default([]),
+  /** Optional starting balance, logged as a deposit today. */
+  startingAmount: nonNegMoney.nullish(),
+});
+export const savingsGoalPatchSchema = savingsGoalBase.partial();
+
+const savingsScheduleBase = z.object({
+  goalId: id,
+  name: text(150).min(1),
+  amount: nonNegMoney,
+  recurrence: recurrenceRuleSchema,
+  note: optText(),
+});
+export const savingsScheduleCreateSchema = savingsScheduleBase;
+export const savingsSchedulePatchSchema = savingsScheduleBase.omit({ goalId: true }).partial();
+
+export const savingsOverrideSchema = z.object({
+  scheduleId: id,
+  originalDate: isoDate,
+  skipped: z.boolean().nullish(),
+  movedToDate: isoDate.nullish(),
+  amount: nonNegMoney.nullish(),
+  note: optText(),
+});
+
+const savingsEntryBase = z.object({
+  goalId: id,
+  type: z.enum(['deposit', 'withdrawal', 'spend']),
+  date: isoDate,
+  amount: money.positive('Amount must be greater than zero'),
+  name: text(150).min(1),
+  note: optText(),
+});
+export const savingsEntryCreateSchema = savingsEntryBase;
+export const savingsEntryPatchSchema = savingsEntryBase.omit({ goalId: true }).partial();
+
+export const savingsCloseSchema = z.object({ date: isoDate });
+
+export const savingsPurchaseSchema = z
+  .object({
+    date: isoDate,
+    mode: z.enum(['full', 'plan']),
+    plan: planBase.omit({ expenseId: true }).nullish(),
+  })
+  .refine((p) => p.mode !== 'plan' || !!p.plan, { message: 'Fill in the installment plan', path: ['plan'] });
+
+const purchaseSchema = z.object({
+  label: text(200).min(1),
   date: isoDate,
   amount: nonNegMoney,
-  label: optText(200),
+  partId: id.nullish(),
 });
+/** Accepts a list of purchases, or (older clients) a single date + amount. */
+export const affordabilitySchema = z
+  .object({
+    projectionId: id,
+    purchases: z.array(purchaseSchema).min(1).max(100).optional(),
+    useSavings: z.boolean().optional(),
+    date: isoDate.optional(),
+    amount: nonNegMoney.optional(),
+    label: optText(200),
+  })
+  .refine((p) => p.purchases || (p.date && p.amount !== undefined), {
+    message: 'Add at least one purchase',
+    path: ['purchases'],
+  })
+  .transform((p) => ({
+    projectionId: p.projectionId,
+    useSavings: p.useSavings,
+    purchases:
+      p.purchases ?? [{ label: p.label || 'Planned purchase', date: p.date!, amount: p.amount!, partId: null }],
+  }));
 
 /** Full backup file (JSON export). */
 export const appStateSchema = z.object({
@@ -306,7 +401,10 @@ export const appStateSchema = z.object({
   plans: z.array(planBase.extend({ id, charges: z.array(chargeSchema).default([]) })),
   payments: z.array(paymentBase.extend({ id })),
   // includeIncome added in export version 5: older projections keep their balances
-  projections: z.array(projectionBase.extend({ id, includeIncome: z.boolean().default(false) })),
+  // includeSavings added in export version 6: older projections keep their balances
+  projections: z.array(
+    projectionBase.extend({ id, includeIncome: z.boolean().default(false), includeSavings: z.boolean().default(false) })
+  ),
   projectionItems: z.array(itemBase.extend({ id })),
   overrides: z.array(overrideSchema).default([]),
   exclusions: z.array(exclusionSchema).default([]),
@@ -319,4 +417,9 @@ export const appStateSchema = z.object({
   incomeOverrides: z.array(incomeOverrideSchema).default([]),
   incomeEntries: z.array(incomeEntryBase.extend({ id })).default([]),
   incomeValuations: z.array(incomeValuationBase.extend({ id })).default([]),
+  // Added in export version 6 (Savings page)
+  savingsGoals: z.array(savingsGoalBase.extend({ id })).default([]),
+  savingsSchedules: z.array(savingsScheduleBase.extend({ id })).default([]),
+  savingsOverrides: z.array(savingsOverrideSchema).default([]),
+  savingsEntries: z.array(savingsEntryBase.extend({ id })).default([]),
 });

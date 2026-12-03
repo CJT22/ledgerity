@@ -18,6 +18,9 @@
  *    entries and investment value updates; expenses can be linked to a source; projections can
  *    include income. Additive, except that projection_exclusions is rebuilt to widen its
  *    source_type CHECK (rows are copied as-is).
+ *  - Version 7 added the Savings page: savings goals with schedules, per-date changes and logged
+ *    entries; payments can be marked as paid from a goal; projections can include savings.
+ *    Additive, except that projection_exclusions is rebuilt again to widen its CHECK.
  */
 export interface Migration {
   version: number;
@@ -377,6 +380,84 @@ export const migrations: Migration[] = [
       SELECT projection_id, source_type, source_id, occurrence_date, created_at FROM projection_exclusions;
       DROP TABLE projection_exclusions;
       ALTER TABLE projection_exclusions_v6 RENAME TO projection_exclusions;
+    `,
+  },
+  {
+    version: 7,
+    name: 'savings page',
+    sql: `
+      CREATE TABLE savings_goals (
+        id            TEXT PRIMARY KEY,
+        name          TEXT NOT NULL,
+        kind          TEXT NOT NULL CHECK (kind IN ('target','open')),
+        icon          TEXT NOT NULL,
+        color         TEXT NOT NULL,
+        target_source TEXT NOT NULL DEFAULT 'custom' CHECK (target_source IN ('custom','parts')),
+        target_minor  INTEGER NOT NULL DEFAULT 0,
+        target_date   TEXT,
+        expense_id    TEXT REFERENCES expenses(id) ON DELETE SET NULL,
+        part_ids_json TEXT NOT NULL DEFAULT '[]',
+        completed_at  TEXT,
+        outcome       TEXT CHECK (outcome IN ('reached','bought_early','financed','closed')),
+        notes         TEXT,
+        created_at    ${ts},
+        updated_at    ${ts}
+      );
+
+      CREATE TABLE savings_schedules (
+        id              TEXT PRIMARY KEY,
+        goal_id         TEXT NOT NULL REFERENCES savings_goals(id) ON DELETE CASCADE,
+        name            TEXT NOT NULL,
+        amount_minor    INTEGER NOT NULL,
+        recurrence_json TEXT NOT NULL,
+        note            TEXT,
+        created_at      ${ts},
+        updated_at      ${ts}
+      );
+      CREATE INDEX idx_savings_schedules_goal ON savings_schedules(goal_id);
+
+      CREATE TABLE savings_schedule_overrides (
+        schedule_id   TEXT NOT NULL REFERENCES savings_schedules(id) ON DELETE CASCADE,
+        original_date TEXT NOT NULL,
+        skipped       INTEGER NOT NULL DEFAULT 0,
+        moved_to_date TEXT,
+        amount_minor  INTEGER,
+        note          TEXT,
+        created_at    ${ts},
+        updated_at    ${ts},
+        PRIMARY KEY (schedule_id, original_date)
+      );
+
+      CREATE TABLE savings_entries (
+        id           TEXT PRIMARY KEY,
+        goal_id      TEXT NOT NULL REFERENCES savings_goals(id) ON DELETE CASCADE,
+        type         TEXT NOT NULL CHECK (type IN ('deposit','withdrawal','spend')),
+        date         TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        name         TEXT NOT NULL,
+        note         TEXT,
+        created_at   ${ts},
+        updated_at   ${ts}
+      );
+      CREATE INDEX idx_savings_entries_goal ON savings_entries(goal_id);
+
+      ALTER TABLE payments ADD COLUMN savings_goal_id TEXT REFERENCES savings_goals(id) ON DELETE SET NULL;
+      ALTER TABLE projections ADD COLUMN include_savings INTEGER NOT NULL DEFAULT 0;
+
+      CREATE TABLE projection_exclusions_v7 (
+        projection_id   TEXT NOT NULL REFERENCES projections(id) ON DELETE CASCADE,
+        source_type     TEXT NOT NULL CHECK (source_type IN
+                          ('plan_due','plan_charge','recurring_part','income_schedule','income_entry',
+                           'savings_schedule','savings_entry')),
+        source_id       TEXT NOT NULL,
+        occurrence_date TEXT NOT NULL,
+        created_at      ${ts},
+        PRIMARY KEY (projection_id, source_type, source_id, occurrence_date)
+      );
+      INSERT INTO projection_exclusions_v7 (projection_id, source_type, source_id, occurrence_date, created_at)
+      SELECT projection_id, source_type, source_id, occurrence_date, created_at FROM projection_exclusions;
+      DROP TABLE projection_exclusions;
+      ALTER TABLE projection_exclusions_v7 RENAME TO projection_exclusions;
     `,
   },
 ];

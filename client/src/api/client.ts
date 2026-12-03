@@ -1,4 +1,5 @@
 import {
+  AffordabilityParams,
   AffordabilityResult,
   AppState,
   BackupInfo,
@@ -27,9 +28,19 @@ import {
   ProjectionComparison,
   ProjectionItem,
   ProjectionResult,
+  SavingsEntry,
+  SavingsGoal,
+  SavingsGoalDetailPayload,
+  SavingsGoalSummary,
+  SavingsPurchaseInput,
+  SavingsSchedule,
+  SavingsScheduleOverride,
   Settings,
   SystemInfo,
 } from '@shared/types';
+
+/** A new goal, with an optional starting balance (logged as a deposit today). */
+export type SavingsGoalCreate = Omit<SavingsGoal, 'id'> & { startingAmount?: Money };
 
 export interface ApiClient {
   getDashboard(): Promise<DashboardData>;
@@ -75,6 +86,23 @@ export interface ApiClient {
   updateIncomeValuation(id: string, patch: Partial<IncomeValuation>): Promise<IncomeValuation>;
   deleteIncomeValuation(id: string): Promise<void>;
 
+  getSavingsGoals(): Promise<SavingsGoalSummary[]>;
+  getSavingsGoal(id: string): Promise<SavingsGoalDetailPayload>;
+  createSavingsGoal(data: SavingsGoalCreate): Promise<SavingsGoal>;
+  updateSavingsGoal(id: string, patch: Partial<SavingsGoal>): Promise<SavingsGoal>;
+  deleteSavingsGoal(id: string): Promise<void>;
+  closeSavingsGoal(id: string, date: ISODate): Promise<SavingsGoal>;
+  reopenSavingsGoal(id: string): Promise<SavingsGoal>;
+  purchaseWithSavings(id: string, input: SavingsPurchaseInput): Promise<SavingsGoal>;
+  createSavingsSchedule(data: Omit<SavingsSchedule, 'id'>): Promise<SavingsSchedule>;
+  updateSavingsSchedule(id: string, patch: Partial<SavingsSchedule>): Promise<SavingsSchedule>;
+  deleteSavingsSchedule(id: string): Promise<void>;
+  upsertSavingsOverride(override: SavingsScheduleOverride): Promise<SavingsScheduleOverride>;
+  deleteSavingsOverride(scheduleId: string, originalDate: ISODate): Promise<void>;
+  createSavingsEntry(data: Omit<SavingsEntry, 'id'>): Promise<SavingsEntry>;
+  updateSavingsEntry(id: string, patch: Partial<SavingsEntry>): Promise<SavingsEntry>;
+  deleteSavingsEntry(id: string): Promise<void>;
+
   getProjections(): Promise<ProjectionResult[]>;
   getProjection(id: string): Promise<Projection>;
   runProjection(id: string): Promise<ProjectionResult>;
@@ -84,12 +112,7 @@ export interface ApiClient {
   duplicateProjection(id: string, newName?: string): Promise<Projection>;
   compareProjections(ids: string[]): Promise<ProjectionComparison>;
 
-  checkAffordability(params: {
-    projectionId: string;
-    date: ISODate;
-    amount: Money;
-    label?: string;
-  }): Promise<AffordabilityResult>;
+  checkAffordability(params: AffordabilityParams): Promise<AffordabilityResult>;
 
   createProjectionItem(data: Omit<ProjectionItem, 'id'>): Promise<ProjectionItem>;
   updateProjectionItem(id: string, patch: Partial<ProjectionItem>): Promise<ProjectionItem>;

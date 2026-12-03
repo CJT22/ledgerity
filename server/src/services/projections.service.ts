@@ -81,7 +81,7 @@ export class ProjectionsService {
   affordability(params: Input<typeof affordabilitySchema>): AffordabilityResult {
     return checkAffordabilityForState(
       this.m.loadState(),
-      { ...params, label: params.label ?? undefined },
+      params,
       this.ctx.today()
     );
   }

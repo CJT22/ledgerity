@@ -1,6 +1,7 @@
 import {
   HandCoins,
   LayoutDashboard,
+  PiggyBank,
   Receipt,
   Settings as SettingsIcon,
   TrendingUp,
@@ -14,6 +15,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/expenses', label: 'Expenses', icon: Receipt, end: false },
   { to: '/income', label: 'Income', icon: HandCoins, end: false },
+  { to: '/savings', label: 'Savings', icon: PiggyBank, end: false },
   { to: '/projections', label: 'Projections', icon: TrendingUp, end: false },
   { to: '/settings', label: 'Settings', icon: SettingsIcon, end: false },
 ];
@@ -36,7 +38,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <VersionTag />
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Expenses, Income &amp; Projections
+            Your money, today and ahead
           </p>
         </div>
 
@@ -115,14 +117,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               key={item.to}
               to={item.to}
               end={item.end}
-              className={`h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              className={`h-14 flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight font-medium transition-colors ${
                 isActive
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span className="truncate max-w-full px-1">{item.label}</span>
+              <span className="truncate max-w-full px-0.5">{item.label}</span>
             </NavLink>
           );
         })}

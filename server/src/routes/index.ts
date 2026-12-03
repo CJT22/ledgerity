@@ -50,6 +50,23 @@ export function createApiRouter(services: Services): Router {
   r.patch('/income/valuations/:id', c.income.updateValuation);
   r.delete('/income/valuations/:id', c.income.deleteValuation);
 
+  r.get('/savings', c.savings.list);
+  r.post('/savings/goals', c.savings.createGoal);
+  r.get('/savings/goals/:id', c.savings.get);
+  r.patch('/savings/goals/:id', c.savings.updateGoal);
+  r.delete('/savings/goals/:id', c.savings.deleteGoal);
+  r.post('/savings/goals/:id/close', c.savings.closeGoal);
+  r.post('/savings/goals/:id/reopen', c.savings.reopenGoal);
+  r.post('/savings/goals/:id/purchase', c.savings.purchase);
+  r.post('/savings/schedules', c.savings.createSchedule);
+  r.patch('/savings/schedules/:id', c.savings.updateSchedule);
+  r.delete('/savings/schedules/:id', c.savings.deleteSchedule);
+  r.put('/savings/overrides', c.savings.upsertOverride);
+  r.delete('/savings/overrides/:scheduleId/:originalDate', c.savings.deleteOverride);
+  r.post('/savings/entries', c.savings.createEntry);
+  r.patch('/savings/entries/:id', c.savings.updateEntry);
+  r.delete('/savings/entries/:id', c.savings.deleteEntry);
+
   r.get('/projections', c.projections.list);
   r.post('/projections', c.projections.create);
   r.get('/projections/compare', c.projections.compare); // before /:id

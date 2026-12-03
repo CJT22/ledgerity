@@ -20,6 +20,12 @@ interface PlanDrawerProps {
   plan?: InstallmentPlan | null;
   onClose: () => void;
   onSaved: () => void;
+  /** New plans only: start with these parts and this down payment. */
+  initial?: { name?: string; partIds: string[]; downPayment: Money; downPaymentDate: ISODate };
+  /** Buying with savings: the down payment is paid from this goal (up to `available`). */
+  savingsNote?: { goalName: string; available: Money };
+  /** Replaces creating the plan (e.g. buying with savings creates it on the server). */
+  onSubmitOverride?: (payload: Omit<InstallmentPlan, 'id' | 'charges'>) => Promise<void>;
 }
 
 export const PlanDrawer: React.FC<PlanDrawerProps> = ({
@@ -29,6 +35,9 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
   plan,
   onClose,
   onSaved,
+  initial,
+  savingsNote,
+  onSubmitOverride,
 }) => {
   const { settings, formatAmount, formatDate, toast } = useApp();
 
@@ -74,13 +83,17 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
       setWeekendRule(plan.weekendRule);
       setNotes(plan.notes ?? '');
     } else {
-      setName('');
+      setName(initial?.name ?? '');
       const defaultSelected: Record<string, Money> = {};
-      const candidate = oneTimeParts.find((p) => p.paymentMode === 'installment') ?? oneTimeParts[0];
-      if (candidate) defaultSelected[candidate.id] = candidate.price;
+      if (initial) {
+        for (const p of oneTimeParts) if (initial.partIds.includes(p.id)) defaultSelected[p.id] = p.price;
+      } else {
+        const candidate = oneTimeParts.find((p) => p.paymentMode === 'installment') ?? oneTimeParts[0];
+        if (candidate) defaultSelected[candidate.id] = candidate.price;
+      }
       setSelectedMap(defaultSelected);
-      setDownPayment(0);
-      setDownPaymentDate(todayISODate());
+      setDownPayment(initial?.downPayment ?? 0);
+      setDownPaymentDate(initial?.downPaymentDate ?? todayISODate());
       setInterestMode('add_on_rate');
       setInterestValue(0.5);
       setInstallmentAmount(0);
@@ -93,6 +106,7 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
       setNotes('');
     }
     setError('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, plan, oneTimeParts, settings]);
 
   const partAllocations = useMemo(
@@ -206,7 +220,9 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
         weekendRule,
         notes: notes.trim() || undefined,
       };
-      if (plan) {
+      if (onSubmitOverride && !plan) {
+        await onSubmitOverride(payload);
+      } else if (plan) {
         await api.updateInstallmentPlan(plan.id, payload);
         toast('Installment plan updated');
       } else {
@@ -314,6 +330,14 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
               value={downPaymentDate}
               onChange={setDownPaymentDate}
             />
+          )}
+          {savingsNote && (
+            <p className="sm:col-span-2 text-[11px] text-violet-700 dark:text-violet-300">
+              {formatAmount(Math.min(savingsNote.available, downPayment))} of the down payment is paid from{' '}
+              <strong>{savingsNote.goalName}</strong> ({formatAmount(savingsNote.available)} saved) and logged as paid.
+              {downPayment > savingsNote.available &&
+                ` The other ${formatAmount(downPayment - savingsNote.available)} is due on the down payment date.`}
+            </p>
           )}
         </div>
 

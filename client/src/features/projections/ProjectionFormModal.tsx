@@ -24,6 +24,7 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
   const [endDate, setEndDate] = useState<ISODate>(addMonthsISO(todayISODate(), 4));
   const [includeExpenseDues, setIncludeExpenseDues] = useState(true);
   const [includeIncome, setIncludeIncome] = useState(true);
+  const [includeSavings, setIncludeSavings] = useState(true);
   const [sources, setSources] = useState<DraftSource[]>(() => toDraftSources([]));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -36,6 +37,7 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
     setEndDate(addMonthsISO(t, 4));
     setIncludeExpenseDues(true);
     setIncludeIncome(true);
+    setIncludeSavings(true);
     setSources(toDraftSources([]));
     setError('');
   }, [open]);
@@ -64,6 +66,7 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
         parentProjectionId: null,
         includeExpenseDues,
         includeIncome,
+        includeSavings,
         startSources,
       });
       toast('Projection created');
@@ -141,6 +144,21 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
             <span className="block font-normal text-slate-500 dark:text-slate-400">
               Paydays, venture costs and investment top-ups you've scheduled there. No need to add your salary here
               too.
+            </span>
+          </span>
+        </label>
+
+        <label className="flex items-start gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={includeSavings}
+            onChange={(e) => setIncludeSavings(e.target.checked)}
+            className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+          />
+          <span>
+            Automatically include savings from the Savings page
+            <span className="block font-normal text-slate-500 dark:text-slate-400">
+              Money you set aside leaves your balance; money you take back to cash returns to it.
             </span>
           </span>
         </label>
