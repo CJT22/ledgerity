@@ -172,6 +172,13 @@ describe('savings goals', () => {
     expect(summary.status).toBe('completed');
     expect(summary.saved).toBe(900_000); // what it held when it finished
     expect(summary.balance).toBe(300_000); // left over
+    // The chart ends where it finished, at what it held then: the purchase isn't drawn as a drop
+    expect(summary.series.map((p) => [p.date, p.saved])).toEqual([
+      ['2026-09-10', 300_000],
+      ['2026-10-10', 600_000],
+      ['2026-11-10', 900_000],
+      ['2026-11-15', 900_000],
+    ]);
   });
 });
 

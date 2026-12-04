@@ -304,10 +304,12 @@ export function summarizeSavingsGoal(
     .map((p) => ({ id: p.id, name: p.name, price: p.price, isPlanned: p.isPlanned }));
 
   // Chart: balance after each date with activity, plus today. Forecast runs to the reach date
-  // (target goals) or the upcoming horizon.
+  // (target goals) or the upcoming horizon. A finished goal's chart is the story of the saving: it
+  // ends on the day it finished at what it held then (`saved`), so paying for the thing it was
+  // saved for doesn't show as a drop. That payment and anything after are in the history.
   const horizon = addMonthsISO(today, Math.max(1, horizonMonths || 12));
   const seriesEnd = goal.completedAt
-    ? today
+    ? goal.completedAt
     : projectedReachDate
       ? projectedReachDate
       : maxISO(goal.targetDate ?? horizon, horizon);
@@ -316,7 +318,11 @@ export function summarizeSavingsGoal(
     if (f.date > seriesEnd) break;
     byDate.set(f.date, f.balanceAfter);
   }
-  if (byDate.size > 0 || goal.targetDate) byDate.set(today, balance);
+  if (goal.completedAt) {
+    if (byDate.size > 0) byDate.set(goal.completedAt, saved);
+  } else if (byDate.size > 0 || goal.targetDate) {
+    byDate.set(today, balance);
+  }
   let series: SavingsSeriesPoint[] = [...byDate.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([date, value]) => ({ date, saved: value, projected: date > today }));

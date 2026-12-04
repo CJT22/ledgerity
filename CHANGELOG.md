@@ -3,6 +3,12 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.8.0] - 2026-12-04
+
+### Changed
+- **A finished goal's chart no longer drops when you pay for what you saved for.** The chart now ends on the day the goal finished, at what it held then (the same amount as the banner), with a marker showing how it ended (**Goal reached**, **Bought early**, **Bought on installment** or **Closed**). The payment made that day, leftover money and anything moved later are still listed in History and shown in the totals.
+- Finished goals no longer show the "Today" line or the "Expected" legend on their chart, since there's nothing left to forecast.
+
 ## [2.7.0] - 2026-12-04
 
 ### Changed

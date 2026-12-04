@@ -421,9 +421,11 @@ export const SavingsGoalDetailPage: React.FC = () => {
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
             {isTarget
               ? finished
-                ? 'What it held over time.'
+                ? `What it held up to ${goal.outcome === 'reached' || isBoughtOutcome(goal.outcome) ? 'the finish' : 'closing'} on ${formatDate(goal.completedAt)}. Payments made that day and anything after are in History.`
                 : 'Solid = saved so far. Dashed = expected from automatic deposits, up to when the target is reached.'
-              : 'Solid = balance so far. Dashed = expected from automatic deposits.'}
+              : finished
+                ? `What it held up to closing on ${formatDate(goal.completedAt)}. Anything moved or spent that day or after is in History.`
+                : 'Solid = balance so far. Dashed = expected from automatic deposits.'}
           </p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -457,7 +459,7 @@ export const SavingsGoalDetailPage: React.FC = () => {
                   labelFormatter={(l) => formatDate(String(l))}
                   formatter={(v) => (v !== null ? formatAmount(Math.round(Number(v) * 100)) : '—')}
                 />
-                <Legend wrapperStyle={{ fontSize: '11px' }} />
+                {!finished && <Legend wrapperStyle={{ fontSize: '11px' }} />}
                 {isTarget && summary.target ? (
                   <ReferenceLine
                     y={summary.target / 100}
@@ -474,9 +476,26 @@ export const SavingsGoalDetailPage: React.FC = () => {
                     label={{ value: 'Target date', fontSize: 10, fill: axisTickColor, position: 'top' }}
                   />
                 )}
-                <ReferenceLine x={today} stroke={axisTickColor} strokeDasharray="2 4" label={{ value: 'Today', fontSize: 10, fill: axisTickColor, position: 'top' }} />
+                {finished && goal.completedAt ? (
+                  // The chart ends where the goal finished: mark it with how it ended
+                  <ReferenceLine
+                    x={goal.completedAt}
+                    stroke={goal.outcome === 'reached' ? '#f59e0b' : axisTickColor}
+                    strokeDasharray="2 4"
+                    label={{
+                      value: goal.kind === 'open' ? 'Closed' : OUTCOME_LABELS[goal.outcome ?? 'closed'],
+                      fontSize: 10,
+                      fill: goal.outcome === 'reached' ? '#f59e0b' : axisTickColor,
+                      position: 'top',
+                    }}
+                  />
+                ) : (
+                  <ReferenceLine x={today} stroke={axisTickColor} strokeDasharray="2 4" label={{ value: 'Today', fontSize: 10, fill: axisTickColor, position: 'top' }} />
+                )}
                 <Area type="stepAfter" dataKey="Saved" stroke={color} strokeWidth={2.5} fill="url(#savedFill)" connectNulls isAnimationActive={false} />
-                <Line type="stepAfter" dataKey="Expected" stroke={color} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
+                {!finished && (
+                  <Line type="stepAfter" dataKey="Expected" stroke={color} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
+                )}
               </ComposedChart>
             </ResponsiveContainer>
           </div>
