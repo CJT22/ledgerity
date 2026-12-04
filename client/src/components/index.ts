@@ -19,3 +19,4 @@ export * from './ToastContainer';
 export { OfflineBanner, StartupGate } from './ServerStatus';
 export * from './CustomDatesCalendar';
 export * from './chartStyle';
+export * from './LogoMark';

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { LogoMark } from './LogoMark';
 import { OfflineBanner } from './ServerStatus';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -27,19 +28,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {/* Desktop Left Sidebar */}
       <aside className="hidden md:flex md:flex-col md:w-64 md:shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 h-screen">
-        <div className="px-5 py-5 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-baseline gap-2">
-            <NavLink
-              to="/"
-              className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap"
-            >
-              Ledgerity
-            </NavLink>
-            <VersionTag />
+        <div className="px-5 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+          <LogoMark size={32} />
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-2">
+              <NavLink
+                to="/"
+                className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap"
+              >
+                Ledgerity
+              </NavLink>
+              <VersionTag />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
+              Your money, today and ahead
+            </p>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Your money, today and ahead
-          </p>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Primary Navigation">
@@ -83,7 +87,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <OfflineBanner />
         {/* Mobile compact header */}
         <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm">
-          <div className="flex items-baseline gap-2">
+          <div className="flex items-center gap-2">
+            <LogoMark size={22} />
             <NavLink
               to="/"
               className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap"

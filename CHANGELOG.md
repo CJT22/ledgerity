@@ -3,6 +3,12 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.9.0] - 2026-12-04
+
+### Added
+- **Ledgerity has a logo.** It's an L made of emerald blocks, with smaller blocks stepping up and ahead, for "your money, today and ahead". It shows next to the name in the sidebar, in the mobile header and on the welcome screen.
+- **Browser tab icon.** The logo now appears on Ledgerity's browser tab and in bookmarks, instead of the browser's blank page icon.
+
 ## [2.8.1] - 2026-12-04
 
 ### Changed

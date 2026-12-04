@@ -2,6 +2,7 @@ import { ArrowRight, LineChart, Receipt, Sparkles } from 'lucide-react';
 import React, { useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../context/AppContext';
+import { LogoMark } from './LogoMark';
 
 /** First-run screen (settings.setupComplete = false): start empty or explore the demo. */
 export const WelcomeScreen: React.FC = () => {
@@ -34,6 +35,7 @@ export const WelcomeScreen: React.FC = () => {
     <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-slate-950">
       <div className="max-w-2xl w-full space-y-6">
         <div className="text-center space-y-2">
+          <LogoMark size={56} className="mx-auto mb-3" />
           <div className="inline-flex items-baseline gap-2">
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Welcome to Ledgerity
