@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.9.1] - 2026-12-04
+
+### Fixed
+- **The browser tab icon no longer looks pushed to the left.** It's now centred by how it looks, not just by its outline, and it's a little larger so it reads better at tab size.
+
 ## [2.9.0] - 2026-12-04
 
 ### Added

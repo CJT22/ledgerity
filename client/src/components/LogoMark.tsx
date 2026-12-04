@@ -2,8 +2,8 @@ import React from 'react';
 
 /**
  * Ledgerity's mark ("building blocks"): an L of two blocks, with smaller blocks stepping up and
- * ahead. Drawn without a tile so it sits on light and dark backgrounds alike. Keep in step with
- * client/public/favicon.svg.
+ * ahead. Drawn without a tile so it sits on light and dark backgrounds alike. Keep the shapes in
+ * step with client/public/favicon.svg (which crops and shifts its viewBox to centre it in a tab).
  */
 export const LogoMark: React.FC<{ size?: number; className?: string; title?: string }> = ({
   size = 32,
