@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, PiggyBank, Plus, Trophy } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, PiggyBank, Plus, Trophy } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
@@ -9,7 +9,7 @@ import { SavingsGoalSummary } from '@shared/types';
 import { primaryBtn } from '../income/incomeLabels';
 import { GoalBadge, GoalRing } from './GoalVisuals';
 import { SavingsGoalFormModal } from './SavingsGoalFormModal';
-import { OUTCOME_LABELS, pct } from './savingsLabels';
+import { isBoughtOutcome, OUTCOME_LABELS, pct } from './savingsLabels';
 
 type Fmt = ReturnType<typeof useApp>;
 
@@ -43,9 +43,13 @@ export const SavingsListPage: React.FC = () => {
         .filter((s) => s.goal.kind === 'target')
         .sort((a, b) => Number(b.status === 'reached') - Number(a.status === 'reached') || (b.progress ?? 0) - (a.progress ?? 0)),
       ongoing: running.filter((s) => s.goal.kind === 'open'),
+      // Reached first, then bought before the finish, then closed; newest first within each
       completed: summaries
         .filter((s) => s.status === 'completed')
-        .sort((a, b) => (b.goal.completedAt ?? '').localeCompare(a.goal.completedAt ?? '')),
+        .sort(
+          (a, b) =>
+            finishedRank(a) - finishedRank(b) || (b.goal.completedAt ?? '').localeCompare(a.goal.completedAt ?? ''),
+        ),
     };
   }, [summaries]);
 
@@ -56,6 +60,7 @@ export const SavingsListPage: React.FC = () => {
       thisMonth: running.reduce((s, g) => s + g.thisMonth, 0),
       perMonth: running.reduce((s, g) => s + g.scheduledPerMonth, 0),
       reached: summaries.filter((s) => s.status === 'reached' || s.goal.outcome === 'reached').length,
+      bought: summaries.filter((s) => s.status === 'completed' && isBoughtOutcome(s.goal.outcome)).length,
       leftover: summaries.filter((s) => s.status === 'completed').reduce((s, g) => s + Math.max(0, g.balance), 0),
     };
   }, [summaries]);
@@ -93,7 +98,13 @@ export const SavingsListPage: React.FC = () => {
           label="Goals Reached"
           value={String(totals.reached)}
           tone={totals.reached > 0 ? 'warning' : 'default'}
-          subtext={totals.reached > 0 ? 'Every one saved in full' : 'Your first one is coming'}
+          subtext={
+            totals.bought > 0
+              ? `${totals.reached > 0 ? 'Saved in full · plus' : 'None in full yet ·'} ${totals.bought} bought before the finish`
+              : totals.reached > 0
+                ? 'Every one saved in full'
+                : 'Your first one is coming'
+          }
           valueFont="sans"
         />
       </div>
@@ -178,12 +189,16 @@ const SectionTitle: React.FC<{ title: string; hint: string }> = ({ title, hint }
   </div>
 );
 
+/** Order of the Finished section: reached, bought before the finish, then closed. */
+const finishedRank = (s: SavingsGoalSummary): number =>
+  s.goal.outcome === 'reached' ? 0 : s.goal.kind === 'target' && isBoughtOutcome(s.goal.outcome) ? 1 : 2;
+
 /** Bar with ticks at 25/50/75%. */
-export const MilestoneBar: React.FC<{ s: SavingsGoalSummary }> = ({ s }) => {
+export const MilestoneBar: React.FC<{ s: SavingsGoalSummary; thin?: boolean }> = ({ s, thin = false }) => {
   const ratio = Math.max(0, Math.min(1, s.progress ?? 0));
   const reached = s.status === 'reached' || s.goal.outcome === 'reached';
   return (
-    <div className="relative h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="img" aria-label={`${pct(s.progress)} saved`}>
+    <div className={`relative ${thin ? 'h-1.5' : 'h-2.5'} rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden`} role="img" aria-label={`${pct(s.progress)} saved`}>
       <div
         className="h-full rounded-full transition-all duration-500"
         style={{
@@ -330,24 +345,45 @@ const OngoingCard: React.FC<{ s: SavingsGoalSummary; app: Fmt }> = ({ s, app }) 
 const CompletedCard: React.FC<{ s: SavingsGoalSummary; app: Fmt }> = ({ s, app }) => {
   const { formatAmount, formatDate } = app;
   const reached = s.goal.outcome === 'reached';
+  // Bought before the finish: full strength in the goal's own colour, with how far the saving got
+  const bought = !reached && s.goal.kind === 'target' && isBoughtOutcome(s.goal.outcome);
   const detail =
     s.goal.kind === 'open'
       ? `Closed ${formatDate(s.goal.completedAt)}`
       : reached
         ? `Saved ${formatAmount(s.saved)} · ${formatDate(s.goal.completedAt)}`
-        : `${OUTCOME_LABELS[s.goal.outcome ?? 'closed']} at ${pct(s.progress)} · ${formatDate(s.goal.completedAt)}`;
+        : bought
+          ? `Saved ${formatAmount(s.saved)} toward it · ${formatDate(s.goal.completedAt)}`
+          : `${OUTCOME_LABELS[s.goal.outcome ?? 'closed']} at ${pct(s.progress)} · ${formatDate(s.goal.completedAt)}`;
+  // Every finished card has a left stripe. Gold (and a bit thicker) for saved in full, the goal's colour for
+  // bought before the finish, slate for closed, so the three levels read at a glance.
+  const showBar = s.goal.kind === 'target' && (reached || bought);
   return (
     <Link to={`/savings/${s.goal.id}`} className="block">
       <Card
         padding="sm"
-        className={`h-full hover:border-slate-300 dark:hover:border-slate-700 ${
-          reached ? 'border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20' : 'opacity-80'
+        className={`h-full ${
+          reached
+            ? 'border-amber-300 dark:border-amber-700/70 bg-gradient-to-br from-amber-50/80 to-white dark:from-amber-950/40 dark:to-slate-900 hover:border-amber-400 dark:hover:border-amber-600'
+            : `hover:border-slate-300 dark:hover:border-slate-700 ${bought ? '' : 'opacity-80'}`
         }`}
+        style={reached ? { boxShadow: 'inset 4px 0 0 #f59e0b' } : accentStripe(bought ? s.goal.color : null)}
       >
         <div className="flex items-center gap-3">
           {reached ? (
             <span className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center shrink-0">
               <Trophy className="w-5 h-5 text-amber-500" />
+            </span>
+          ) : bought ? (
+            <span className="relative shrink-0">
+              <IconTile icon={s.goal.icon} color={s.goal.color} />
+              <span
+                className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900"
+                style={{ backgroundColor: accentHex(s.goal.color) }}
+                aria-hidden="true"
+              >
+                <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />
+              </span>
             </span>
           ) : (
             <IconTile icon={s.goal.icon} color={s.goal.color} />
@@ -361,6 +397,20 @@ const CompletedCard: React.FC<{ s: SavingsGoalSummary; app: Fmt }> = ({ s, app }
               <GoalBadge summary={s} />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{detail}</p>
+            {showBar && (
+              <div className="mt-1.5 flex items-center gap-2">
+                <div className="flex-1">
+                  <MilestoneBar s={s} thin />
+                </div>
+                <span
+                  className={`text-[11px] font-medium font-mono-num tabular-nums ${
+                    reached ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {pct(s.progress)}
+                </span>
+              </div>
+            )}
             {s.balance > 0 && (
               <p className="text-[11px] text-sky-600 dark:text-sky-400 mt-0.5">{formatAmount(s.balance)} left over</p>
             )}

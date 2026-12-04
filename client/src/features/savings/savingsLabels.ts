@@ -22,6 +22,10 @@ export const OUTCOME_LABELS: Record<SavingsGoalOutcome, string> = {
   closed: 'Closed',
 };
 
+/** Finished by buying the thing before the target was saved: recognised, but not with the gold of a reached goal. */
+export const isBoughtOutcome = (outcome: SavingsGoalOutcome | null | undefined): boolean =>
+  outcome === 'bought_early' || outcome === 'financed';
+
 /** Text colour for an amount: in = green, back to cash = blue, spent = amber. */
 export function entryToneClass(type: SavingsEntryType): string {
   if (type === 'deposit') return 'text-emerald-600 dark:text-emerald-400';

@@ -3,6 +3,19 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.7.0] - 2026-12-04
+
+### Changed
+- **Savings goals you bought before saving in full now get credit for what you saved.** Goals marked **Bought early** or **Bought on installment** no longer look the same as closed goals:
+  - In **Finished**, their cards are shown at full brightness with the goal's own colour, a check mark on the icon, how much you saved toward it, and a progress bar showing how far you got.
+  - Their badge uses the goal's colour instead of grey.
+  - The goal's page opens with a progress ring and "Saved (amount) toward it", then the share of the target and how the rest was paid.
+  - Gold and the trophy are still only for goals saved in full, and closed goals are still shown more quietly.
+- **Finished goals saved in full stand out more.** Their cards now have a gold edge, a warmer gold background and a full gold progress bar, so they rank clearly above goals bought before the finish.
+- **Closed goals** now have a grey edge, so every finished card has an edge showing how the goal ended: gold for saved in full, the goal's colour for bought, grey for closed.
+- **Finished** now lists goals saved in full first, then goals bought before the finish, then closed goals, newest first in each group.
+- The **Goals Reached** total still counts only goals saved in full, and its note now also mentions how many were bought before the finish.
+
 ## [2.6.0] - 2026-12-03
 
 ### Added

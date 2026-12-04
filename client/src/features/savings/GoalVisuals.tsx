@@ -1,8 +1,8 @@
 import { CheckCircle2, Flag, Infinity as InfinityIcon, ShoppingBag, Trophy } from 'lucide-react';
 import React from 'react';
-import { accentHex } from '../../components';
+import { accentHex, accentTint } from '../../components';
 import { SavingsGoalSummary } from '@shared/types';
-import { OUTCOME_LABELS, pct } from './savingsLabels';
+import { isBoughtOutcome, OUTCOME_LABELS, pct } from './savingsLabels';
 
 /** Progress ring for target goals; turns gold with a trophy once the target is reached. */
 export const GoalRing: React.FC<{ summary: SavingsGoalSummary; size?: number; stroke?: number }> = ({
@@ -61,10 +61,18 @@ export const GoalBadge: React.FC<{ summary: SavingsGoalSummary }> = ({ summary }
         </span>
       );
     }
-    const Icon = goal.outcome === 'closed' ? CheckCircle2 : ShoppingBag;
+    if (isBoughtOutcome(goal.outcome)) {
+      // Bought before the finish: the goal's own colour, a step below the gold of a reached goal
+      return (
+        <span className={`${base} text-slate-800 dark:text-slate-100`} style={{ backgroundColor: accentTint(goal.color) }}>
+          <ShoppingBag className="w-3 h-3" style={{ color: accentHex(goal.color) }} />
+          {OUTCOME_LABELS[goal.outcome]}
+        </span>
+      );
+    }
     return (
       <span className={`${base} bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300`}>
-        <Icon className="w-3 h-3" />
+        <CheckCircle2 className="w-3 h-3" />
         {OUTCOME_LABELS[goal.outcome]}
       </span>
     );

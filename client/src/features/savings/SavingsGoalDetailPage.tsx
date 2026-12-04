@@ -27,7 +27,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { accentHex, Card, EmptyState, IconTile, StatCard } from '../../components';
+import { accentHex, accentStripe, Card, EmptyState, IconTile, StatCard } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { diffDaysISO, formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -46,7 +46,7 @@ import { SavingsEntryModal } from './SavingsEntryModal';
 import { SavingsGoalFormModal } from './SavingsGoalFormModal';
 import { SavingsPurchaseModal } from './SavingsPurchaseModal';
 import { SavingsScheduleDrawer } from './SavingsScheduleDrawer';
-import { ENTRY_LABELS, entrySignChar, entryToneClass, OUTCOME_LABELS, pct } from './savingsLabels';
+import { ENTRY_LABELS, entrySignChar, entryToneClass, isBoughtOutcome, OUTCOME_LABELS, pct } from './savingsLabels';
 
 const UPCOMING_LIMIT = 60;
 const iconBtn =
@@ -835,14 +835,38 @@ const FinishedHero: React.FC<{ summary: SavingsGoalSummary; app: App; onMoveLeft
     );
   }
 
+  // Bought before the finish: recognised in the goal's own colour, a step below the gold of a reached goal
+  if (goal.kind === 'target' && isBoughtOutcome(goal.outcome)) {
+    const how =
+      goal.outcome === 'financed'
+        ? `Bought on installment on ${formatDate(goal.completedAt)}. Your savings went to the down payment.`
+        : `Bought on ${formatDate(goal.completedAt)}. The rest was paid in cash.`;
+    return (
+      <Card className="space-y-3" style={accentStripe(goal.color)}>
+        <div className="flex flex-wrap items-center gap-5">
+          <GoalRing summary={summary} size={80} stroke={8} />
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+              <ShoppingBag className="w-3.5 h-3.5" style={{ color: accentHex(goal.color) }} />
+              {OUTCOME_LABELS[goal.outcome ?? 'bought_early']}
+            </div>
+            <div className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
+              Saved <span className="font-mono-num tabular-nums">{formatAmount(summary.saved)}</span> toward it
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+              {pct(summary.progress)} of {formatAmount(summary.target ?? 0)}. {how}
+            </p>
+          </div>
+        </div>
+        {leftover}
+      </Card>
+    );
+  }
+
   const text =
     goal.kind === 'open'
       ? `Closed on ${formatDate(goal.completedAt)} with ${formatAmount(summary.saved)} saved.`
-      : goal.outcome === 'bought_early'
-        ? `Bought on ${formatDate(goal.completedAt)} with ${formatAmount(summary.saved)} saved (${pct(summary.progress)} of ${formatAmount(summary.target ?? 0)}); the rest was paid in cash.`
-        : goal.outcome === 'financed'
-          ? `Bought on installment on ${formatDate(goal.completedAt)}, with ${formatAmount(summary.saved)} saved (${pct(summary.progress)}) going to the down payment.`
-          : `Closed on ${formatDate(goal.completedAt)} at ${pct(summary.progress)} of ${formatAmount(summary.target ?? 0)}.`;
+      : `Closed on ${formatDate(goal.completedAt)} at ${pct(summary.progress)} of ${formatAmount(summary.target ?? 0)}.`;
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center gap-4">
