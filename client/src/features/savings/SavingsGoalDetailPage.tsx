@@ -27,7 +27,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { accentHex, accentStripe, Card, EmptyState, IconTile, StatCard } from '../../components';
+import { accentHex, accentStripe, Card, EmptyState, IconTile, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { diffDaysISO, formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -492,9 +492,9 @@ export const SavingsGoalDetailPage: React.FC = () => {
                 ) : (
                   <ReferenceLine x={today} stroke={axisTickColor} strokeDasharray="2 4" label={{ value: 'Today', fontSize: 10, fill: axisTickColor, position: 'top' }} />
                 )}
-                <Area type="stepAfter" dataKey="Saved" stroke={color} strokeWidth={2.5} fill="url(#savedFill)" connectNulls isAnimationActive={false} />
+                <Area type={CHART_CURVE} dataKey="Saved" stroke={color} strokeWidth={2.5} fill="url(#savedFill)" connectNulls isAnimationActive={false} />
                 {!finished && (
-                  <Line type="stepAfter" dataKey="Expected" stroke={color} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
+                  <Line type={CHART_CURVE} dataKey="Expected" stroke={color} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
                 )}
               </ComposedChart>
             </ResponsiveContainer>

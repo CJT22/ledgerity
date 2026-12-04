@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, DateInput, MoneyInput } from '../../components';
+import { Card, DateInput, MoneyInput, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { addMonthsISO, formatShortDate, todayISODate } from '@shared/domain';
 import { AffordabilityResult, ISODate, Money, Part, ProjectionResult, SavingsGoalSummary } from '@shared/types';
@@ -435,9 +435,9 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
                         label={{ value: 'Buy', fontSize: 10, fill: '#8b5cf6', position: 'top' }}
                       />
                     ))}
-                    <Line type="stepAfter" dataKey="As it is" stroke={isDark ? '#94a3b8' : '#64748b'} strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type={CHART_CURVE} dataKey="As it is" stroke={isDark ? '#94a3b8' : '#64748b'} strokeWidth={2} dot={false} isAnimationActive={false} />
                     <Line
-                      type="stepAfter"
+                      type={CHART_CURVE}
                       dataKey="With purchases"
                       stroke="#8b5cf6"
                       strokeWidth={2.5}

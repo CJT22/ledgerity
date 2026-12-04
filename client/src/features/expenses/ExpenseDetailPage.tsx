@@ -41,6 +41,7 @@ import {
   QuickPaymentModal,
   StatCard,
   StatusBadge,
+  CHART_CURVE,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { computePlanDueKey, formatShortDate, todayISODate } from '@shared/domain';
@@ -590,7 +591,7 @@ export const ExpenseDetailPage: React.FC = () => {
                   />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
                   <Line
-                    type="monotone"
+                    type={CHART_CURVE}
                     dataKey="Paid"
                     stroke="#10b981"
                     strokeWidth={2.5}
@@ -598,7 +599,7 @@ export const ExpenseDetailPage: React.FC = () => {
                     connectNulls
                   />
                   <Line
-                    type="monotone"
+                    type={CHART_CURVE}
                     dataKey="Projected"
                     stroke="#f59e0b"
                     strokeWidth={2}

@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
-import { Card, EmptyState, StatCard } from '../../components';
+import { Card, EmptyState, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { ProjectionResult } from '@shared/types';
 import { ProjectionFormModal } from './ProjectionFormModal';
@@ -242,7 +242,7 @@ export const ProjectionsListPage: React.FC = () => {
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={sparkData}>
                           <Area
-                            type="monotone"
+                            type={CHART_CURVE}
                             dataKey="total"
                             stroke={res.summary.lowestBalance < 0 ? '#ef4444' : '#10b981'}
                             strokeWidth={2}

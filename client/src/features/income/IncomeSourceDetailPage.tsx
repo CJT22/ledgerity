@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, EmptyState, IconTile, StatCard } from '../../components';
+import { Card, EmptyState, IconTile, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -440,10 +440,10 @@ export const IncomeSourceDetailPage: React.FC = () => {
                 {isInvestment ? (
                   <>
                     <ReferenceLine y={0} stroke={gridStroke} />
-                    <Line type="monotone" dataKey="Value" stroke="#0ea5e9" strokeWidth={2.5} dot={false} connectNulls />
-                    <Line type="stepAfter" dataKey="Put in" stroke="#64748b" strokeWidth={2} dot={false} connectNulls />
+                    <Line type={CHART_CURVE} dataKey="Value" stroke="#0ea5e9" strokeWidth={2.5} dot={false} connectNulls />
+                    <Line type={CHART_CURVE} dataKey="Put in" stroke="#64748b" strokeWidth={2} dot={false} connectNulls />
                     <Line
-                      type="stepAfter"
+                      type={CHART_CURVE}
                       dataKey="Put in (expected)"
                       stroke="#64748b"
                       strokeWidth={2}
@@ -455,11 +455,11 @@ export const IncomeSourceDetailPage: React.FC = () => {
                 ) : (
                   <>
                     <ReferenceLine y={0} stroke={axisTickColor} />
-                    <Line type="monotone" dataKey="Earned" stroke="#10b981" strokeWidth={2} dot={false} connectNulls />
-                    <Line type="monotone" dataKey="Costs" stroke="#f43f5e" strokeWidth={2} dot={false} connectNulls />
-                    <Line type="monotone" dataKey="Net" stroke="#6366f1" strokeWidth={2.5} dot={false} connectNulls />
+                    <Line type={CHART_CURVE} dataKey="Earned" stroke="#10b981" strokeWidth={2} dot={false} connectNulls />
+                    <Line type={CHART_CURVE} dataKey="Costs" stroke="#f43f5e" strokeWidth={2} dot={false} connectNulls />
+                    <Line type={CHART_CURVE} dataKey="Net" stroke="#6366f1" strokeWidth={2.5} dot={false} connectNulls />
                     <Line
-                      type="monotone"
+                      type={CHART_CURVE}
                       dataKey="Net (expected)"
                       stroke="#6366f1"
                       strokeWidth={2}

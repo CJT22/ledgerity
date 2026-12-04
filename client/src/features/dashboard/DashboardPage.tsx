@@ -23,6 +23,7 @@ import {
   QuickPaymentModal,
   StatCard,
   StatusBadge,
+  CHART_CURVE,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate } from '@shared/domain';
@@ -273,7 +274,7 @@ export const DashboardPage: React.FC = () => {
                     }}
                   />
                   <Area
-                    type="monotone"
+                    type={CHART_CURVE}
                     dataKey="balance"
                     name="Total Balance"
                     stroke="#10b981"

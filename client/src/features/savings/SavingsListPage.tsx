@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
-import { accentHex, accentStripe, Card, EmptyState, IconTile, StatCard } from '../../components';
+import { accentHex, accentStripe, Card, EmptyState, IconTile, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { SavingsGoalSummary } from '@shared/types';
 import { primaryBtn } from '../income/incomeLabels';
@@ -315,7 +315,7 @@ const OngoingCard: React.FC<{ s: SavingsGoalSummary; app: Fmt }> = ({ s, app }) 
             <div className="h-12 w-32" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={spark} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
-                  <Area type="stepAfter" dataKey="v" stroke={color} fill={color} fillOpacity={0.15} strokeWidth={1.5} isAnimationActive={false} />
+                  <Area type={CHART_CURVE} dataKey="v" stroke={color} fill={color} fillOpacity={0.15} strokeWidth={1.5} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>

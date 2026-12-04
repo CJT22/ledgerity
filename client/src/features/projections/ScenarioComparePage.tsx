@@ -13,7 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, DataTable, EmptyState } from '../../components';
+import { Card, DataTable, EmptyState, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate } from '@shared/domain';
 import { ProjectionComparison, ProjectionResult } from '@shared/types';
@@ -184,7 +184,7 @@ export const ScenarioComparePage: React.FC = () => {
                   {comparison.projections.map((p, idx) => (
                     <Line
                       key={p.projection.id}
-                      type="monotone"
+                      type={CHART_CURVE}
                       dataKey={p.projection.id}
                       name={p.projection.name}
                       stroke={COMPARE_COLORS[idx % COMPARE_COLORS.length]}

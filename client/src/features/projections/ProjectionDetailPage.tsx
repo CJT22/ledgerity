@@ -29,6 +29,7 @@ import {
   Modal,
   MoneyInput,
   StatCard,
+  CHART_CURVE,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
@@ -616,7 +617,7 @@ export const ProjectionDetailPage: React.FC = () => {
               )}
 
               <Area
-                type="monotone"
+                type={CHART_CURVE}
                 dataKey="Total"
                 name="Total Balance"
                 stroke={totalColor}

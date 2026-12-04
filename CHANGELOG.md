@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.8.1] - 2026-12-04
+
+### Changed
+- **All charts now draw smooth lines.** The Savings goal chart, the small chart on ongoing savings, the **Can I afford it?** chart and the "Put in" line on investment income used to draw sharp steps, while the rest of the app used smooth curves. They now all match. The lines never go above or below the real amounts, so peaks, low points and the amounts shown when you hover are unchanged.
+
 ## [2.8.0] - 2026-12-04
 
 ### Changed
