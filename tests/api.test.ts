@@ -402,7 +402,7 @@ describe('REST API', () => {
     expect(dupRun.advances[0].id).not.toBe(created.data.id);
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(6);
+    expect(backup.version).toBe(7);
     expect(backup.advances).toHaveLength(2);
     const restored = await t.call('POST', '/import/backup.json', backup);
     expect(restored.data.advances).toHaveLength(2);
@@ -648,7 +648,7 @@ describe('Income API', () => {
 
   it('backs up and restores income, and keeps old backups balanced', async () => {
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(6);
+    expect(backup.version).toBe(7);
     expect(backup.incomeSources.length).toBeGreaterThan(0);
     expect(backup.incomeValuations.length).toBeGreaterThan(0);
     const restored = await t.call('POST', '/import/backup.json', backup);
@@ -941,5 +941,131 @@ describe('file backups', () => {
   it('refuses path traversal and non-backup files', async () => {
     const r = await t.call('POST', `/backups/${encodeURIComponent('../ledgerity.sqlite')}/restore`);
     expect(r.status).toBe(400);
+  });
+});
+
+describe('Icons API', () => {
+  // A real 1×1 PNG
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const PNG2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  let t: Awaited<ReturnType<typeof startServer>>;
+  beforeAll(async () => {
+    t = await startServer(':memory:');
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+
+  const fetchRaw = (p: string) =>
+    fetch(`http://127.0.0.1:${(t.server.address() as AddressInfo).port}/api/v1${p}`);
+  const age = (id: string) =>
+    t.db.run(`UPDATE icon_images SET created_at = '2000-01-01T00:00:00.000Z' WHERE id = ?`, id);
+
+  it('accepts line icons, initials, pictures and emoji, and rejects broken ones', async () => {
+    // A family with skin tones is 23 characters long
+    for (const icon of ['i:car', 'i:gamepad-2', 't:AB', 't:Ñ', 'img:0123456789abcdef01234567', '🚗', 'x', '👨🏻‍👩🏻‍👧🏻‍👦🏻']) {
+      const r = await t.call('POST', '/expenses', { name: 'Icon test', icon, color: '#0ea5e9' });
+      expect(r.status, icon).toBe(201);
+      expect(r.data.icon).toBe(icon);
+    }
+    for (const icon of ['i:Car', 'i:', 't:ABCD', 't:A B', 'img:nothex', 'img:0123', '', 'this text is far, far too long to be one emoji']) {
+      const r = await t.call('POST', '/expenses', { name: 'Icon test', icon, color: '#0ea5e9' });
+      expect(r.status, icon).toBe(400);
+    }
+    const src = await t.call('POST', '/income/sources', { name: 'Shop', kind: 'business', icon: 't:SH', color: '#000000' });
+    expect(src.status).toBe(201);
+    const bad = await t.call('PATCH', `/savings/goals/sav_emergency`, { icon: 'i:bad name' });
+    expect(bad.status).toBe(400);
+  });
+
+  it('stores an uploaded picture once and serves it with long caching', async () => {
+    const up = await t.call('POST', '/icons', { dataUrl: PNG });
+    expect(up.status).toBe(201);
+    expect(up.data.id).toMatch(/^[a-f0-9]{24}$/);
+    const again = await t.call('POST', '/icons', { dataUrl: PNG });
+    expect(again.data.id).toBe(up.data.id);
+
+    const res = await fetchRaw(`/icons/${up.data.id}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(res.headers.get('cache-control')).toContain('immutable');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect(Array.from(bytes.slice(1, 4))).toEqual([0x50, 0x4e, 0x47]); // "PNG"
+
+    expect((await fetchRaw('/icons/0123456789abcdef01234567')).status).toBe(404);
+  });
+
+  it('refuses pictures that are not PNG, WebP or JPEG, or are too big', async () => {
+    const svg = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64')}`;
+    const html = `data:image/png;base64,${Buffer.from('<html><script>alert(1)</script></html>').toString('base64')}`;
+    const huge = `data:image/png;base64,${Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(300 * 1024)]).toString('base64')}`;
+    for (const dataUrl of [svg, html, huge, 'not a data url']) {
+      expect((await t.call('POST', '/icons', { dataUrl })).status).toBe(400);
+    }
+  });
+
+  it('removes pictures nothing uses after a day, keeping the ones in use', async () => {
+    const used = (await t.call('POST', '/icons', { dataUrl: PNG })).data.id;
+    await t.call('PATCH', '/expenses/exp_car', { icon: `img:${used}` });
+    const unused = (await t.call('POST', '/icons', { dataUrl: PNG2 })).data.id;
+    age(used);
+    age(unused);
+    // Any upload tidies up
+    await t.call('POST', '/icons', { dataUrl: PNG });
+    expect((await fetchRaw(`/icons/${used}`)).status).toBe(200);
+    expect((await fetchRaw(`/icons/${unused}`)).status).toBe(404);
+  });
+
+  it('carries pictures in use through a backup and restore', async () => {
+    const id = (await t.call('POST', '/icons', { dataUrl: PNG })).data.id;
+    await t.call('PATCH', '/expenses/exp_pc', { icon: `img:${id}` });
+    const spare = (await t.call('POST', '/icons', { dataUrl: PNG2 })).data.id;
+
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    expect(backup.version).toBe(7);
+    expect(backup.iconImages.map((i: any) => i.id)).toContain(id);
+    expect(backup.iconImages.map((i: any) => i.id)).not.toContain(spare);
+
+    await t.call('POST', '/system/clear');
+    expect((await fetchRaw(`/icons/${id}`)).status).toBe(404);
+
+    const restored = await t.call('POST', '/import/backup.json', backup);
+    expect(restored.status).toBe(200);
+    expect(restored.data.expenses.find((e: any) => e.id === 'exp_pc').icon).toBe(`img:${id}`);
+    expect((await fetchRaw(`/icons/${id}`)).status).toBe(200);
+
+    // Older backups have no pictures; a picture that isn't a real image is refused
+    const { iconImages: _omit, ...old } = backup;
+    expect((await t.call('POST', '/import/backup.json', { ...old, version: 6 })).status).toBe(200);
+    const tampered = { ...backup, iconImages: [{ id, dataUrl: 'data:image/png;base64,AAAA' }] };
+    expect((await t.call('POST', '/import/backup.json', tampered)).status).toBe(400);
+  });
+
+  it('gives imported pictures the id of their content, so an id never shows two pictures', async () => {
+    const realId = (await t.call('POST', '/icons', { dataUrl: PNG })).data.id;
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    // e.g. a backup from the in-browser demo (random ids), with the same picture twice
+    const fakeA = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+    const fakeB = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+    const edited = {
+      ...backup,
+      iconImages: [
+        { id: fakeA, dataUrl: PNG },
+        { id: fakeB, dataUrl: PNG },
+      ],
+      expenses: backup.expenses.map((e: any) =>
+        e.id === 'exp_pc' ? { ...e, icon: `img:${fakeA}` } : e.id === 'exp_car' ? { ...e, icon: `img:${fakeB}` } : e
+      ),
+    };
+    const restored = await t.call('POST', '/import/backup.json', edited);
+    expect(restored.status).toBe(200);
+    const icon = (id: string) => restored.data.expenses.find((e: any) => e.id === id).icon;
+    expect(icon('exp_pc')).toBe(`img:${realId}`);
+    expect(icon('exp_car')).toBe(`img:${realId}`);
+    expect((await fetchRaw(`/icons/${fakeA}`)).status).toBe(404);
+    expect((await fetchRaw(`/icons/${realId}`)).status).toBe(200);
+    const after = (await t.call('GET', '/export/backup.json')).data;
+    expect(after.iconImages.map((i: any) => i.id)).toEqual([realId]);
   });
 });

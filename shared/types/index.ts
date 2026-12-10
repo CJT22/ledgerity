@@ -1,3 +1,6 @@
+import type { IconImage } from '../icons';
+
+export type { IconImage } from '../icons';
 export type Money = number; // integer minor units (cents)
 export type ISODate = string; // 'YYYY-MM-DD'
 export type WeekendRule = 'none' | 'previous_business_day' | 'next_business_day';
@@ -37,7 +40,8 @@ export interface Expense {
   id: string;
   name: string;
   description?: string;
-  icon: string; // emoji
+  /** See shared/icons.ts: a line icon, initials, an uploaded picture or an emoji. */
+  icon: string;
   color: string;
   archived: boolean;
   notes?: string;
@@ -213,7 +217,8 @@ export interface IncomeSource {
   name: string;
   kind: IncomeSourceKind;
   description?: string;
-  icon: string; // emoji
+  /** See shared/icons.ts: a line icon, initials, an uploaded picture or an emoji. */
+  icon: string;
   color: string;
   archived: boolean;
   notes?: string;
@@ -385,7 +390,8 @@ export interface SavingsGoal {
   id: string;
   name: string;
   kind: SavingsGoalKind;
-  icon: string; // emoji
+  /** See shared/icons.ts: a line icon, initials, an uploaded picture or an emoji. */
+  icon: string;
   color: string;
   targetSource: SavingsTargetSource;
   /** Custom target; for a finished goal, the target it had when it finished. */
@@ -784,6 +790,7 @@ export interface DashboardData {
     expenseId?: string;
     expenseName?: string;
     expenseIcon?: string;
+    expenseColor?: string;
     targetLabel: string;
   })[];
   paydayDatesInRange: ISODate[];
@@ -833,6 +840,11 @@ export interface AppState {
   savingsSchedules: SavingsSchedule[];
   savingsOverrides: SavingsScheduleOverride[];
   savingsEntries: SavingsEntry[];
+  /**
+   * Added in export version 7: uploaded icon pictures. Only backups carry them; the live
+   * state leaves them out (the server serves each picture by its id).
+   */
+  iconImages?: IconImage[];
 }
 
 // Server / system types

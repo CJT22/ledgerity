@@ -3,6 +3,30 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.10.0] - 2026-12-10
+
+### Added
+- **A new icon picker for expenses, income sources and savings goals.** Choose from four kinds of icon:
+  - **Icons**: over 200 line icons drawn in the item's accent colour, grouped into Money & work, Home, Tech, Transport, Food & shopping, Health & care, Learning, Travel & fun, People & pets, Bills & utilities and Other.
+  - **Emoji**: a searchable list of common emoji, plus a box where you can paste or type any other emoji. On Windows, press Win + . to open the emoji keyboard.
+  - **Initials**: up to 3 letters or numbers, such as "LFS" for "Loan from Sam". The picker suggests some from the item's name.
+  - **Upload**: use your own picture, such as a brand logo or a photo of the thing you're buying. Choose a file or drop it in, then pick **Fill square** (crop to fill) or **Show all** (fit the whole picture). Pictures are resized to a small square, so they take up very little space.
+- **Search icons by meaning.** Typing "rent" finds the house and key, "loan" finds the handshake, and "school" finds the graduation cap. Press Escape to clear the search; pressing it again closes the form as usual.
+- **Quick picks.** Each form shows a row of icons that suit it, starting with the ones you've saved recently on this device. Choose **More** to see everything.
+- **A live preview** shows the icon in your chosen accent colour while you pick.
+
+### Changed
+- **New items start with a line icon** instead of an emoji, so they look the same on every computer and phone. When you change an income source's kind, its icon still follows the kind until you pick one yourself.
+- **The demo data uses line icons.**
+- **Lists that let you pick an expense, an income source or an installment plan now show each one's icon.** This covers "Cost of an income source", "Saving for an expense", "Link an expense" on an income source, and choosing a plan for an advance payment. They're new dropdowns: use the arrow keys, Enter and Escape, or type a letter to jump to a name.
+- Icons next to names on the Dashboard, the calendar, Savings and the detail pages are drawn as small tiles in the item's colour.
+
+### Upgrading
+- Your database is upgraded automatically the first time you start this version. It adds a place to keep uploaded pictures and changes nothing else.
+- **Your existing emoji icons stay as they are.** To switch one to a line icon, edit the item. **Reset demo data** in Settings shows the new demo icons; like before, it replaces all your data.
+- **Backups now include uploaded pictures** (backup format version 7). Backups from older versions still import as before.
+- Backups made with this version may not import into older versions of Ledgerity if any item uses a line icon, initials or a picture.
+
 ## [2.9.1] - 2026-12-04
 
 ### Fixed

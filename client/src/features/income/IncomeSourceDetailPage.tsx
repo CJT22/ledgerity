@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, EmptyState, IconTile, StatCard, CHART_CURVE } from '../../components';
+import { Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -697,18 +697,22 @@ export const IncomeSourceDetailPage: React.FC = () => {
               </ul>
             )}
             <div className="px-4 py-3 flex items-center gap-2">
-              <select
-                value={linkPick}
-                onChange={(e) => setLinkPick(e.target.value)}
-                className="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-              >
-                <option value="">{linkable.length ? 'Link an expense…' : 'No unlinked expenses'}</option>
-                {linkable.map((e) => (
-                  <option key={e.expense.id} value={e.expense.id}>
-                    {e.expense.icon} {e.expense.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex-1 min-w-0">
+                <IconSelect
+                  size="sm"
+                  value={linkPick}
+                  onChange={setLinkPick}
+                  aria-label="Expense to link"
+                  disabled={linkable.length === 0}
+                  placeholder={linkable.length ? 'Link an expense…' : 'No unlinked expenses'}
+                  options={linkable.map((e) => ({
+                    value: e.expense.id,
+                    label: e.expense.name,
+                    icon: e.expense.icon,
+                    color: e.expense.color,
+                  }))}
+                />
+              </div>
               <button type="button" disabled={!linkPick} onClick={() => void handleLinkExpense()} className={`${secondaryBtn} disabled:opacity-50`}>
                 <Link2 className="w-3.5 h-3.5" />
                 <span>Link</span>

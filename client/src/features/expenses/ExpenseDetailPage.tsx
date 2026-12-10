@@ -33,6 +33,7 @@ import {
   DateInput,
   EmptyState,
   IconTile,
+  InlineIcon,
   Modal,
   MoneyInput,
   PaymentDraftTarget,
@@ -631,7 +632,7 @@ export const ExpenseDetailPage: React.FC = () => {
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                          {g.goal.icon} {g.goal.name}
+                          <InlineIcon icon={g.goal.icon} color={g.goal.color} /> {g.goal.name}
                         </span>
                         <GoalBadge summary={g} />
                       </div>

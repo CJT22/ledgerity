@@ -36,7 +36,18 @@ export function flowTypesFor(kind: IncomeSourceKind, scheduled: boolean): Income
   return ['income', 'cost'];
 }
 
-export const INCOME_EMOJIS = ['💼', '🏢', '🎥', '🛍️', '💻', '📈', '🏦', '🪙', '🏠', '🎨', '🚚', '🌾'];
+export const INCOME_ICON_SUGGESTIONS = [
+  'i:briefcase-business',
+  'i:store',
+  'i:chart-line',
+  'i:coins',
+  'i:video',
+  'i:laptop',
+  'i:landmark',
+  'i:house',
+  'i:truck',
+  'i:palette',
+];
 export const INCOME_COLORS = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#64748b'];
 
 /** Text colour for an amount: earned = green, cost = red, investment transfers = blue. */

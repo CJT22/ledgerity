@@ -46,7 +46,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'exp_pc',
       name: 'Gaming PC',
       description: 'Custom workstation & gaming build with peripherals and Game Pass',
-      icon: '🖥️',
+      icon: 'i:monitor',
       color: '#0ea5e9',
       archived: false,
       notes: 'GPU and CPU bundled under one 12-month store installment plan.',
@@ -55,7 +55,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'exp_car',
       name: 'Car',
       description: 'Daily vehicle financing, annual insurance, registration, and dashcam',
-      icon: '🚗',
+      icon: 'i:car',
       color: '#f59e0b',
       archived: false,
       notes: 'Auto loan 36 months at ₱23,500/mo.',
@@ -64,7 +64,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'exp_console',
       name: 'Console',
       description: 'Living room console setup wishlist',
-      icon: '🎮',
+      icon: 'i:gamepad-2',
       color: '#8b5cf6',
       archived: false,
       notes: 'Planned purchase once savings buffer stays healthy.',
@@ -73,7 +73,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'exp_loan',
       name: 'Loan from Sam',
       description: 'Personal zero-interest loan with flexible repayments',
-      icon: '🤝',
+      icon: 'i:handshake',
       color: '#10b981',
       archived: false,
       notes: 'Pay back whenever extra cash is available.',
@@ -82,7 +82,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'exp_old_laptop',
       name: 'Old Laptop',
       description: 'Previous work laptop (fully paid off)',
-      icon: '💻',
+      icon: 'i:laptop',
       color: '#64748b',
       archived: true,
       notes: 'Completed all payments last year.',
@@ -598,9 +598,9 @@ export function createSeedState(today = todayISODate()): AppState {
   // Income page: a day job (the salary used by the projections), a side venture that is still
   // recovering its setup costs, and an index fund with monthly top-ups and value updates.
   const incomeSources: IncomeSource[] = [
-    { id: 'inc_job', name: 'Day job', kind: 'job', description: 'Full-time, paid semi-monthly', icon: '💼', color: '#10b981', archived: false },
-    { id: 'inc_content', name: 'Content creation', kind: 'business', description: 'YouTube channel and sponsorships', icon: '🎥', color: '#8b5cf6', archived: false },
-    { id: 'inc_fund', name: 'Index fund', kind: 'investment', description: 'Monthly top-ups', icon: '📈', color: '#0ea5e9', archived: false },
+    { id: 'inc_job', name: 'Day job', kind: 'job', description: 'Full-time, paid semi-monthly', icon: 'i:briefcase-business', color: '#10b981', archived: false },
+    { id: 'inc_content', name: 'Content creation', kind: 'business', description: 'YouTube channel and sponsorships', icon: 'i:video', color: '#8b5cf6', archived: false },
+    { id: 'inc_fund', name: 'Index fund', kind: 'investment', description: 'Monthly top-ups', icon: 'i:chart-line', color: '#0ea5e9', archived: false },
   ];
   const incomeSchedules: IncomeSchedule[] = [
     {
@@ -655,7 +655,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'sav_emergency',
       name: 'Emergency fund',
       kind: 'open',
-      icon: '🛟',
+      icon: 'i:life-buoy',
       color: '#0ea5e9',
       targetSource: 'custom',
       targetAmount: 0,
@@ -666,7 +666,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'sav_monitor',
       name: 'New monitor',
       kind: 'target',
-      icon: '🖥️',
+      icon: 'i:monitor',
       color: '#8b5cf6',
       targetSource: 'parts',
       targetAmount: 0,
@@ -678,7 +678,7 @@ export function createSeedState(today = todayISODate()): AppState {
       id: 'sav_trip',
       name: 'Baguio trip',
       kind: 'target',
-      icon: '✈️',
+      icon: 'i:plane',
       color: '#f59e0b',
       targetSource: 'custom',
       targetAmount: 2500000,
@@ -721,7 +721,7 @@ export function createSeedState(today = todayISODate()): AppState {
   void elevenMonthsAgo;
 
   return {
-    version: 6,
+    version: 7,
     settings,
     expenses,
     parts,

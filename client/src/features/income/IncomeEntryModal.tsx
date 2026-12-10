@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
-import { DateInput, Modal, MoneyInput } from '../../components';
+import { DateInput, InlineIcon, Modal, MoneyInput } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { todayISODate } from '@shared/domain';
 import { IncomeCostCategory, IncomeEntry, IncomeFlowType, IncomeSource } from '@shared/types';
@@ -104,7 +104,11 @@ export const IncomeEntryModal: React.FC<IncomeEntryModalProps> = ({
       open={open}
       onClose={onClose}
       title={entry ? 'Edit Entry' : 'Log an Entry'}
-      subtitle={`${source.icon} ${source.name}`}
+      subtitle={
+        <>
+          <InlineIcon icon={source.icon} color={source.color} /> {source.name}
+        </>
+      }
       maxWidthClass="max-w-md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">

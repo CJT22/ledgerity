@@ -3,6 +3,7 @@
  * They contain no business rules; see ../services for those.
  */
 import { DEFAULT_SETTINGS } from '../../../shared/defaults';
+import { IconImage, parseIconImageDataUrl, referencedImageIds } from '../../../shared/icons';
 import {
   AppState,
   BalanceCheckpoint,
@@ -510,6 +511,58 @@ export class SavingsEntriesRepo extends TableRepo<SavingsEntry> {
   }
 }
 
+/** Icons in use, as `img:<id>` values; anything else stored in an icon column is ignored. */
+const ICONS_IN_USE_SQL = `
+  SELECT icon FROM expenses
+  UNION SELECT icon FROM income_sources
+  UNION SELECT icon FROM savings_goals`;
+
+/** Uploaded icon pictures, keyed by a hash of their content. */
+export class IconImagesRepo {
+  constructor(private readonly db: Db) {}
+
+  get(id: string): { mime: string; base64: string } | undefined {
+    const row = this.db.get<{ mime: string; data_base64: string }>(
+      'SELECT mime, data_base64 FROM icon_images WHERE id = ?',
+      id
+    );
+    return row ? { mime: row.mime, base64: row.data_base64 } : undefined;
+  }
+
+  /** Stores a picture unless one with the same id (so the same content) is already there. */
+  insert(id: string, mime: string, base64: string): void {
+    this.db.run('INSERT OR IGNORE INTO icon_images (id, mime, data_base64) VALUES (?, ?, ?)', id, mime, base64);
+  }
+
+  /** Pictures that some expense, income source or savings goal uses, for backups. */
+  listInUse(): IconImage[] {
+    const inUse = referencedImageIds(this.db.all<{ icon: string }>(ICONS_IN_USE_SQL).map((r) => r.icon));
+    const out: IconImage[] = [];
+    for (const id of inUse) {
+      const row = this.get(id);
+      if (row) out.push({ id, dataUrl: `data:${row.mime};base64,${row.base64}` });
+    }
+    return out;
+  }
+
+  /**
+   * Deletes pictures nothing uses that were uploaded before `before` (ISO timestamp). The grace
+   * period keeps a picture that was just uploaded in a form that hasn't been saved yet.
+   */
+  pruneUnused(before: string): number {
+    const inUse = referencedImageIds(this.db.all<{ icon: string }>(ICONS_IN_USE_SQL).map((r) => r.icon));
+    let removed = 0;
+    for (const r of this.db.all<{ id: string }>('SELECT id FROM icon_images WHERE created_at < ?', before)) {
+      if (!inUse.has(r.id)) removed += this.db.run('DELETE FROM icon_images WHERE id = ?', r.id).changes;
+    }
+    return removed;
+  }
+
+  deleteAll(): void {
+    this.db.run('DELETE FROM icon_images');
+  }
+}
+
 /** All repositories bound to one database. */
 export class Models {
   readonly settings: SettingsRepo;
@@ -532,6 +585,7 @@ export class Models {
   readonly savingsSchedules: SavingsSchedulesRepo;
   readonly savingsOverrides: SavingsOverridesRepo;
   readonly savingsEntries: SavingsEntriesRepo;
+  readonly iconImages: IconImagesRepo;
 
   constructor(readonly db: Db) {
     this.settings = new SettingsRepo(db);
@@ -554,12 +608,16 @@ export class Models {
     this.savingsSchedules = new SavingsSchedulesRepo(db);
     this.savingsOverrides = new SavingsOverridesRepo(db);
     this.savingsEntries = new SavingsEntriesRepo(db);
+    this.iconImages = new IconImagesRepo(db);
   }
 
-  /** Full snapshot, the shape the shared query layer works on. */
+  /**
+   * Full snapshot, the shape the shared query layer works on. Icon pictures are left out
+   * (every read would carry them); exports add them with iconImages.listInUse().
+   */
   loadState(): AppState {
     return {
-      version: 6,
+      version: 7,
       settings: this.settings.get(),
       expenses: this.expenses.list(),
       parts: this.parts.list(),
@@ -592,9 +650,16 @@ export class Models {
       this.expenses.deleteAll();
       this.incomeSources.deleteAll(); // schedules, overrides, entries, values cascade
       this.savingsGoals.deleteAll(); // schedules, overrides, entries cascade
+      this.iconImages.deleteAll();
       this.settings.deleteAll();
 
       this.settings.set(state.settings);
+
+      // Icons that point at a picture the backup doesn't have show a placeholder
+      for (const img of state.iconImages ?? []) {
+        const parsed = parseIconImageDataUrl(img.dataUrl);
+        if (parsed) this.iconImages.insert(img.id, parsed.mime, parsed.base64);
+      }
 
       // Income sources before expenses, which may link to them
       const sourceIds = new Set<string>();

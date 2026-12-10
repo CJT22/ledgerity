@@ -3,6 +3,7 @@
  * for "cleared" fields); the models store null and read it back as "absent".
  */
 import { z } from 'zod';
+import { ICON_IMAGE_ID_RE, isValidIcon, parseIconImageDataUrl } from '../../../shared/icons';
 
 const isoDate = z
   .string()
@@ -13,6 +14,11 @@ const nonNegMoney = money.nonnegative();
 const id = z.string().min(1).max(200);
 const text = (max = 500) => z.string().max(max);
 const optText = (max = 2000) => z.string().max(max).nullish();
+/** A line icon (i:name), initials (t:AB), an uploaded picture (img:id) or an emoji. See shared/icons.ts. */
+const icon = z.string().min(1).max(64).refine(isValidIcon, 'Choose a valid icon');
+const iconImageDataUrl = z
+  .string()
+  .refine((s) => parseIconImageDataUrl(s) !== null, 'Use a PNG, WebP or JPEG picture under 200 KB');
 const weekendRule = z.enum(['none', 'previous_business_day', 'next_business_day']);
 
 export const recurrenceRuleSchema = z
@@ -83,7 +89,7 @@ const settingsInBackupSchema = settingsBase.extend({
 const expenseBase = z.object({
   name: text(150).min(1),
   description: optText(),
-  icon: text(16).min(1),
+  icon,
   color: text(32),
   archived: z.boolean(),
   notes: optText(5000),
@@ -243,7 +249,7 @@ const incomeSourceBase = z.object({
   name: text(150).min(1),
   kind: z.enum(['job', 'business', 'investment', 'other']),
   description: optText(),
-  icon: text(16).min(1),
+  icon,
   color: text(32),
   archived: z.boolean(),
   notes: optText(5000),
@@ -305,7 +311,7 @@ export const checkpointCreateSchema = z.object({
 const savingsGoalBase = z.object({
   name: text(150).min(1),
   kind: z.enum(['target', 'open']),
-  icon: text(16).min(1),
+  icon,
   color: text(32),
   targetSource: z.enum(['custom', 'parts']),
   targetAmount: nonNegMoney,
@@ -392,6 +398,10 @@ export const affordabilitySchema = z
       p.purchases ?? [{ label: p.label || 'Planned purchase', date: p.date!, amount: p.amount!, partId: null }],
   }));
 
+export const iconUploadSchema = z.object({ dataUrl: iconImageDataUrl });
+
+const iconImageSchema = z.object({ id: z.string().regex(ICON_IMAGE_ID_RE), dataUrl: iconImageDataUrl });
+
 /** Full backup file (JSON export). */
 export const appStateSchema = z.object({
   version: z.number().int().default(2),
@@ -422,4 +432,6 @@ export const appStateSchema = z.object({
   savingsSchedules: z.array(savingsScheduleBase.extend({ id })).default([]),
   savingsOverrides: z.array(savingsOverrideSchema).default([]),
   savingsEntries: z.array(savingsEntryBase.extend({ id })).default([]),
+  // Added in export version 7 (uploaded icon pictures)
+  iconImages: z.array(iconImageSchema).max(5000).default([]),
 });

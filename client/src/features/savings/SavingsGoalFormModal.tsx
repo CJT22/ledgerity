@@ -1,11 +1,12 @@
 import { Flag, Infinity as InfinityIcon } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
-import { accentHex, accentName, accentTint, DateInput, Modal, MoneyInput } from '../../components';
+import { accentName, DateInput, IconPicker, IconSelect, Modal, MoneyInput, rememberIcon } from '../../components';
 import { useApp } from '../../context/AppContext';
+import { DEFAULT_ICONS } from '@shared/icons';
 import { ExpenseSummary, ISODate, Money, SavingsGoal, SavingsGoalKind, SavingsTargetSource } from '@shared/types';
 import { inputClass, labelClass, primaryBtn, secondaryBtn } from '../income/incomeLabels';
-import { SAVINGS_COLORS, SAVINGS_EMOJIS } from './savingsLabels';
+import { SAVINGS_COLORS, SAVINGS_ICON_SUGGESTIONS } from './savingsLabels';
 
 export interface SavingsGoalPreset {
   name?: string;
@@ -41,7 +42,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
 
   const [name, setName] = useState('');
   const [kind, setKind] = useState<SavingsGoalKind>('target');
-  const [icon, setIcon] = useState(SAVINGS_EMOJIS[0]);
+  const [icon, setIcon] = useState<string>(DEFAULT_ICONS.savingsGoal);
   const [color, setColor] = useState(SAVINGS_COLORS[0]);
   const [targetSource, setTargetSource] = useState<SavingsTargetSource>('custom');
   const [targetAmount, setTargetAmount] = useState<Money>(0);
@@ -58,7 +59,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
     void api.getExpenses().then(setExpenses);
     setName(goal?.name ?? preset?.name ?? '');
     setKind(goal?.kind ?? 'target');
-    setIcon(goal?.icon ?? preset?.icon ?? SAVINGS_EMOJIS[0]);
+    setIcon(goal?.icon ?? preset?.icon ?? DEFAULT_ICONS.savingsGoal);
     setColor(goal?.color ?? preset?.color ?? SAVINGS_COLORS[0]);
     setTargetSource(goal?.targetSource ?? (preset ? 'parts' : 'custom'));
     setTargetAmount(goal?.targetAmount ?? 0);
@@ -121,6 +122,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
       const saved = goal
         ? await api.updateSavingsGoal(goal.id, fields)
         : await api.createSavingsGoal({ ...fields, startingAmount: startingAmount || undefined });
+      rememberIcon(icon);
       toast(goal ? 'Goal updated' : 'Savings goal created');
       onSaved(saved);
       onClose();
@@ -205,27 +207,29 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
                 <label className={labelClass} htmlFor="goal-expense">
                   {targetSource === 'parts' ? 'Expense' : 'Saving for an expense (optional)'}
                 </label>
-                <select
+                <IconSelect
                   id="goal-expense"
                   value={expenseId}
-                  onChange={(e) => {
-                    setExpenseId(e.target.value);
-                    const exp = expenses.find((x) => x.expense.id === e.target.value);
+                  onChange={(next) => {
+                    setExpenseId(next);
+                    const exp = expenses.find((x) => x.expense.id === next);
                     setPartIds(
                       (exp?.partSummaries ?? [])
                         .filter((ps) => ps.part.isPlanned && ps.part.kind === 'one_time')
                         .map((ps) => ps.part.id)
                     );
                   }}
-                  className={inputClass}
-                >
-                  <option value="">{targetSource === 'parts' ? 'Pick an expense…' : 'None'}</option>
-                  {expenseOptions.map((e) => (
-                    <option key={e.expense.id} value={e.expense.id}>
-                      {e.expense.icon} {e.expense.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={targetSource === 'parts' ? 'Pick an expense…' : 'None'}
+                  options={[
+                    { value: '', label: targetSource === 'parts' ? 'Pick an expense…' : 'None' },
+                    ...expenseOptions.map((e) => ({
+                      value: e.expense.id,
+                      label: e.expense.name,
+                      icon: e.expense.icon,
+                      color: e.expense.color,
+                    })),
+                  ]}
+                />
                 {targetSource === 'parts' && expenseOptions.length === 0 && (
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     No expense has planned parts yet. Mark a part as "Planned / Wishlist" on an expense first.
@@ -295,22 +299,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
 
         <div>
           <span className={labelClass}>Icon</span>
-          <div className="flex flex-wrap gap-1.5">
-            {SAVINGS_EMOJIS.map((em) => (
-              <button
-                key={em}
-                type="button"
-                onClick={() => setIcon(em)}
-                aria-pressed={icon === em}
-                style={icon === em ? { borderColor: accentHex(color), backgroundColor: accentTint(color) } : undefined}
-                className={`w-9 h-9 rounded-lg border text-lg flex items-center justify-center transition-colors ${
-                  icon === em ? '' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                {em}
-              </button>
-            ))}
-          </div>
+          <IconPicker value={icon} onChange={setIcon} color={color} suggestions={SAVINGS_ICON_SUGGESTIONS} name={name} />
         </div>
 
         <div>

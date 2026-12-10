@@ -90,6 +90,9 @@ export function createApiRouter(services: Services): Router {
   r.post('/checkpoints', c.projections.createCheckpoint);
   r.delete('/checkpoints/:id', c.projections.deleteCheckpoint);
 
+  r.post('/icons', c.icons.upload);
+  r.get('/icons/:id', c.icons.get);
+
   r.get('/export/backup.json', c.data.exportJson);
   r.post('/import/backup.json', c.data.importJson);
   r.get('/export/expenses.csv', c.data.expensesCsv);

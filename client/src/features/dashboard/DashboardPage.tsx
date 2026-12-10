@@ -18,6 +18,7 @@ import {
   Card,
   EmptyState,
   IconTile,
+  InlineIcon,
   PaymentDraftTarget,
   ProgressBar,
   QuickPaymentModal,
@@ -469,7 +470,11 @@ export const DashboardPage: React.FC = () => {
                 <div key={p.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
-                      {p.expenseIcon ? `${p.expenseIcon} ` : ''}
+                      {p.expenseIcon && (
+                        <>
+                          <InlineIcon icon={p.expenseIcon} color={p.expenseColor} />{' '}
+                        </>
+                      )}
                       {p.targetLabel}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">

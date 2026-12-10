@@ -1,6 +1,17 @@
 import { SavingsEntryType, SavingsGoalOutcome } from '@shared/types';
 
-export const SAVINGS_EMOJIS = ['🐷', '🛟', '🏠', '🚗', '✈️', '🎓', '💍', '🖥️', '📱', '🎮', '🏥', '🎁'];
+export const SAVINGS_ICON_SUGGESTIONS = [
+  'i:piggy-bank',
+  'i:life-buoy',
+  'i:house',
+  'i:car',
+  'i:plane',
+  'i:graduation-cap',
+  'i:gem',
+  'i:monitor',
+  'i:gift',
+  'i:heart-pulse',
+];
 export const SAVINGS_COLORS = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#64748b'];
 
 export const ENTRY_LABELS: Record<SavingsEntryType, string> = {

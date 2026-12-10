@@ -9,6 +9,7 @@ import {
   todayISODate,
 } from '@shared/domain';
 import { createEmptyState } from '@shared/defaults';
+import { parseIconImageDataUrl, referencedImageIds } from '@shared/icons';
 import {
   buildDashboard,
   buildExpensesCsv,
@@ -121,7 +122,7 @@ class MockApiClient implements ApiClient {
         const parsed = JSON.parse(raw) as AppState;
         // Version 1 (with accounts) is not compatible: re-seed instead.
         // Version 2 still had "done" tracking: fold actual amounts/dates into the occurrence.
-        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 6) {
+        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 7) {
           return {
             ...withIncomeDefaults(parsed),
             settings: {
@@ -1056,9 +1057,43 @@ class MockApiClient implements ApiClient {
     return deepClone(buildDashboard(this.state, todayISODate()));
   }
 
+  /** Pictures uploaded in this tab: kept even before a form that uses them is saved. */
+  private freshImageIds = new Set<string>();
+
+  private imagesInUse(): Set<string> {
+    const s = this.state;
+    return referencedImageIds([
+      ...s.expenses.map((e) => e.icon),
+      ...s.incomeSources.map((x) => x.icon),
+      ...s.savingsGoals.map((g) => g.icon),
+    ]);
+  }
+
+  async uploadIconImage(dataUrl: string): Promise<{ id: string }> {
+    await this.delay();
+    if (!parseIconImageDataUrl(dataUrl)) throw new Error('Use a PNG, WebP or JPEG picture under 200 KB');
+    const existing = (this.state.iconImages ?? []).find((img) => img.dataUrl === dataUrl);
+    const id =
+      existing?.id ??
+      Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    this.freshImageIds.add(id);
+    const keep = this.imagesInUse();
+    const others = (this.state.iconImages ?? []).filter(
+      (img) => img.id !== id && (keep.has(img.id) || this.freshImageIds.has(img.id))
+    );
+    this.saveState({ ...this.state, iconImages: [...others, { id, dataUrl }] });
+    return { id };
+  }
+
+  iconImageUrl(id: string): string | null {
+    return (this.state.iconImages ?? []).find((img) => img.id === id)?.dataUrl ?? null;
+  }
+
   async exportBackup(): Promise<string> {
     await this.delay();
-    return JSON.stringify(this.state, null, 2);
+    const inUse = this.imagesInUse();
+    const iconImages = (this.state.iconImages ?? []).filter((img) => inUse.has(img.id));
+    return JSON.stringify({ ...this.state, iconImages }, null, 2);
   }
 
   async importBackup(jsonString: string): Promise<AppState> {
@@ -1139,13 +1174,13 @@ function withCategory<T extends { type: string; category?: IncomeSchedule['categ
   return row.type === 'cost' ? { ...row, category: row.category ?? 'other' } : { ...row, category: undefined };
 }
 
-/** Fills in what older saved data or backups lack (advances, the Income and Savings pages). */
+/** Fills in what older saved data or backups lack (advances, the Income and Savings pages, icon pictures). */
 function withIncomeDefaults(parsed: AppState): AppState {
   const hadIncome = parsed.version >= 5;
   const hadSavings = parsed.version >= 6;
   return {
     ...parsed,
-    version: 6,
+    version: 7,
     advances: parsed.advances ?? [],
     overrides: migrateLegacyOverrides(parsed.overrides),
     // Projections saved before the Income page keep their balances
@@ -1163,6 +1198,7 @@ function withIncomeDefaults(parsed: AppState): AppState {
     savingsSchedules: parsed.savingsSchedules ?? [],
     savingsOverrides: parsed.savingsOverrides ?? [],
     savingsEntries: parsed.savingsEntries ?? [],
+    iconImages: (parsed.iconImages ?? []).filter((img) => img && parseIconImageDataUrl(img.dataUrl)),
   };
 }
 

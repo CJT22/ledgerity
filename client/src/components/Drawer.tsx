@@ -5,7 +5,7 @@ interface DrawerProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
   widthClass?: string;
   footer?: React.ReactNode;

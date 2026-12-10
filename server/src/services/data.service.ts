@@ -1,12 +1,14 @@
 import os from 'node:os';
 import { createEmptyState } from '../../../shared/defaults';
 import { buildDashboard, buildExpensesCsv, buildProjectionCsv, NotFoundError } from '../../../shared/queries';
+import { imageIcon, parseIcon, parseIconImageDataUrl } from '../../../shared/icons';
 import { createSeedState } from '../../../shared/seed';
 import { AppState, DashboardData, Settings, SystemInfo } from '../../../shared/types';
 import { schemaVersion } from '../db/connection';
 import { BadRequestError } from '../lib/errors';
 import { appStateSchema } from '../validation/schemas';
 import { BackupService } from './backup.service';
+import { iconImageId } from './icons.service';
 import { ServiceContext } from './context';
 
 /** Display/behaviour preferences kept when data is reset or erased. */
@@ -28,6 +30,35 @@ function pick(settings: Settings, keys: (keyof Settings)[]): Partial<Settings> {
   return out;
 }
 
+/**
+ * Gives a backup's pictures their content ids (as uploads get) and points icons at them. A
+ * backup could otherwise pair an id with different content (hand-edited, or from the in-browser
+ * demo, which uses random ids), and browsers that cached the id would show the wrong picture.
+ */
+function withContentImageIds(state: AppState): AppState {
+  const remap = new Map<string, string>();
+  const images = new Map<string, string>();
+  for (const img of state.iconImages ?? []) {
+    const parsed = parseIconImageDataUrl(img.dataUrl);
+    if (!parsed) continue;
+    const id = iconImageId(parsed.base64);
+    remap.set(img.id, id);
+    images.set(id, img.dataUrl);
+  }
+  const fix = <T extends { icon: string }>(item: T): T => {
+    const p = parseIcon(item.icon);
+    const id = p?.kind === 'image' ? remap.get(p.id) : undefined;
+    return id ? { ...item, icon: imageIcon(id) } : item;
+  };
+  return {
+    ...state,
+    iconImages: [...images].map(([id, dataUrl]) => ({ id, dataUrl })),
+    expenses: state.expenses.map(fix),
+    incomeSources: (state.incomeSources ?? []).map(fix),
+    savingsGoals: (state.savingsGoals ?? []).map(fix),
+  };
+}
+
 export class DataService {
   constructor(
     private readonly ctx: ServiceContext,
@@ -43,7 +74,8 @@ export class DataService {
   }
 
   exportJson(): string {
-    return JSON.stringify(this.m.loadState(), null, 2);
+    const state: AppState = { ...this.m.loadState(), iconImages: this.m.iconImages.listInUse() };
+    return JSON.stringify(state, null, 2);
   }
 
   /** Replaces all data with a JSON backup exported from this app. */
@@ -55,7 +87,7 @@ export class DataService {
         `Invalid Ledgerity backup file${first ? ` (${first.path.join('.')}: ${first.message})` : ''}`
       );
     }
-    return this.replaceAll(parsed.data as unknown as AppState);
+    return this.replaceAll(withContentImageIds(parsed.data as unknown as AppState));
   }
 
   resetDemo(): AppState {

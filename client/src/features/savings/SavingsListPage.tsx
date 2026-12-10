@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
-import { accentHex, accentStripe, Card, EmptyState, IconTile, StatCard, CHART_CURVE } from '../../components';
+import { accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { SavingsGoalSummary } from '@shared/types';
 import { primaryBtn } from '../income/incomeLabels';
@@ -266,7 +266,7 @@ const TargetCard: React.FC<{ s: SavingsGoalSummary; app: Fmt }> = ({ s, app }) =
             </div>
             {s.expense && (
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                For {s.expense.icon} {s.expense.name}
+                For <InlineIcon icon={s.expense.icon} color={s.expense.color} /> {s.expense.name}
                 {s.linkedParts.length > 0 && ` · ${s.linkedParts.map((p) => p.name).join(', ')}`}
               </p>
             )}
@@ -391,7 +391,7 @@ const CompletedCard: React.FC<{ s: SavingsGoalSummary; app: Fmt }> = ({ s, app }
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                {reached && <span className="mr-1">{s.goal.icon}</span>}
+                {reached && <InlineIcon icon={s.goal.icon} color={s.goal.color} className="mr-1" />}
                 {s.goal.name}
               </h3>
               <GoalBadge summary={s} />

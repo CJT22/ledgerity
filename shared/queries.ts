@@ -470,7 +470,7 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
           }
         }
       }
-      return { ...p, expenseId: exp?.id, expenseName: exp?.name, expenseIcon: exp?.icon, targetLabel };
+      return { ...p, expenseId: exp?.id, expenseName: exp?.name, expenseIcon: exp?.icon, expenseColor: exp?.color, targetLabel };
     });
 
   const paydayDatesInRange = activeProjection

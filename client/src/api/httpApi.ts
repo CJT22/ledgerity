@@ -243,6 +243,9 @@ class HttpApiClient implements ApiClient {
     post<BalanceCheckpoint>('/checkpoints', data);
   deleteCheckpoint = (id: string) => del(`/checkpoints/${enc(id)}`);
 
+  uploadIconImage = (dataUrl: string) => post<{ id: string }>('/icons', { dataUrl });
+  iconImageUrl = (id: string) => `${BASE}/icons/${enc(id)}`;
+
   exportBackup = () => request<string>('GET', '/export/backup.json', undefined, 'text');
   importBackup = (json: string) => {
     let parsed: unknown;

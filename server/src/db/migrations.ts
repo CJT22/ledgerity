@@ -21,6 +21,8 @@
  *  - Version 7 added the Savings page: savings goals with schedules, per-date changes and logged
  *    entries; payments can be marked as paid from a goal; projections can include savings.
  *    Additive, except that projection_exclusions is rebuilt again to widen its CHECK.
+ *  - Version 8 added uploaded icon pictures (icon = 'img:<id>'). Additive (new table only).
+ *    Pictures are base64 text: the Db wrapper binds only text, numbers and null.
  */
 export interface Migration {
   version: number;
@@ -458,6 +460,19 @@ export const migrations: Migration[] = [
       SELECT projection_id, source_type, source_id, occurrence_date, created_at FROM projection_exclusions;
       DROP TABLE projection_exclusions;
       ALTER TABLE projection_exclusions_v7 RENAME TO projection_exclusions;
+    `,
+  },
+  {
+    version: 8,
+    name: 'uploaded icon pictures',
+    sql: `
+      -- id is derived from the picture's content, so the same upload is stored once
+      CREATE TABLE icon_images (
+        id          TEXT PRIMARY KEY,
+        mime        TEXT NOT NULL CHECK (mime IN ('image/png','image/webp','image/jpeg')),
+        data_base64 TEXT NOT NULL,
+        created_at  ${ts}
+      );
     `,
   },
 ];

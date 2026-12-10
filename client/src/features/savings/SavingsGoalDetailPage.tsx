@@ -27,7 +27,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { accentHex, accentStripe, Card, EmptyState, IconTile, StatCard, CHART_CURVE } from '../../components';
+import { accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { diffDaysISO, formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -235,7 +235,7 @@ export const SavingsGoalDetailPage: React.FC = () => {
                   <>
                     {' · for '}
                     <Link to={`/expenses/${summary.expense.id}`} className="hover:underline">
-                      {summary.expense.icon} {summary.expense.name}
+                      <InlineIcon icon={summary.expense.icon} color={summary.expense.color} /> {summary.expense.name}
                     </Link>
                   </>
                 )}

@@ -15,6 +15,7 @@ import {
   advancePatchSchema,
   expenseCreateSchema,
   expensePatchSchema,
+  iconUploadSchema,
   incomeEntryCreateSchema,
   incomeEntryPatchSchema,
   incomeOverrideSchema,
@@ -288,5 +289,15 @@ export function createControllers(s: Services) {
     download: ((req, res) => res.download(s.backups.resolve(param(req, 'fileName')))) as Handler,
   };
 
-  return { settings, expenses, projections, income, savings, data, backups };
+  const icons = {
+    upload: ((req, res) => res.status(201).json(s.icons.upload(parse(iconUploadSchema, req.body).dataUrl))) as Handler,
+    get: ((req, res) => {
+      const { mime, bytes } = s.icons.get(param(req, 'id'));
+      // The id is a hash of the content, so a picture never changes: cache it for good
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+      res.type(mime).send(bytes);
+    }) as Handler,
+  };
+
+  return { settings, expenses, projections, income, savings, data, backups, icons };
 }

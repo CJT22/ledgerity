@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api';
-import { DateInput } from '../../components';
+import { DateInput, IconSelect } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { allocateAdvances, formatDisplayDate, todayISODate } from '@shared/domain';
 import {
@@ -198,7 +198,7 @@ export const AdvancePaymentForm: React.FC<AdvancePaymentFormProps> = ({
       )}
 
       <div>
-        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+        <label htmlFor="advance-plan" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
           Installment plan <span className="text-rose-500">*</span>
         </label>
         {summaries === null ? (
@@ -208,22 +208,22 @@ export const AdvancePaymentForm: React.FC<AdvancePaymentFormProps> = ({
             No installment plans with unpaid installments. Add one on the Expenses page.
           </p>
         ) : (
-          <select
+          <IconSelect
+            id="advance-plan"
             value={planId}
-            onChange={(e) => {
-              setPlanId(e.target.value);
+            onChange={(next) => {
+              setPlanId(next);
               setError('');
             }}
-            className={inputCls}
-          >
-            <option value="">Choose a plan…</option>
-            {options.map((o) => (
-              <option key={o.sched.plan.id} value={o.sched.plan.id}>
-                {o.expense.icon} {o.expense.name} — {o.sched.plan.name} ({o.unpaidCount} of{' '}
-                {o.sched.plan.termCount} left)
-              </option>
-            ))}
-          </select>
+            placeholder="Choose a plan…"
+            options={options.map((o) => ({
+              value: o.sched.plan.id,
+              label: `${o.expense.name} — ${o.sched.plan.name}`,
+              detail: `(${o.unpaidCount} of ${o.sched.plan.termCount} left)`,
+              icon: o.expense.icon,
+              color: o.expense.color,
+            }))}
+          />
         )}
         {selected && (
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">

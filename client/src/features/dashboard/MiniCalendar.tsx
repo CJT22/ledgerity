@@ -10,6 +10,7 @@ import {
 } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { InlineIcon } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { parseISODate, toISODate } from '@shared/domain';
 import { ISODate, UpcomingDueItem } from '@shared/types';
@@ -184,7 +185,7 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
                   className="flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300"
                 >
                   <span className="truncate">
-                    {d.expenseIcon} {d.title}
+                    <InlineIcon icon={d.expenseIcon} color={d.expenseColor} /> {d.title}
                   </span>
                   <span
                     className={`font-mono-num tabular-nums shrink-0 ${

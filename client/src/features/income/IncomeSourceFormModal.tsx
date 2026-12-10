@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
-import { accentHex, accentName, accentTint, Modal } from '../../components';
+import { accentName, IconPicker, Modal, rememberIcon } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { IncomeSource, IncomeSourceKind } from '@shared/types';
 import {
   INCOME_COLORS,
-  INCOME_EMOJIS,
+  INCOME_ICON_SUGGESTIONS,
   inputClass,
   KIND_HINTS,
   KIND_LABELS,
@@ -21,14 +21,19 @@ interface IncomeSourceFormModalProps {
   onSaved: (source: IncomeSource) => void;
 }
 
-const DEFAULT_ICON: Record<IncomeSourceKind, string> = { job: '💼', business: '🏢', investment: '📈', other: '🪙' };
+const DEFAULT_ICON: Record<IncomeSourceKind, string> = {
+  job: 'i:briefcase-business',
+  business: 'i:store',
+  investment: 'i:chart-line',
+  other: 'i:coins',
+};
 
 export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ open, source, onClose, onSaved }) => {
   const { toast } = useApp();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<IncomeSourceKind>('job');
   const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('💼');
+  const [icon, setIcon] = useState(DEFAULT_ICON.job);
   const [color, setColor] = useState(INCOME_COLORS[0]);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -39,7 +44,7 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
       setName(source?.name ?? '');
       setKind(source?.kind ?? 'job');
       setDescription(source?.description ?? '');
-      setIcon(source?.icon ?? '💼');
+      setIcon(source?.icon ?? DEFAULT_ICON.job);
       setColor(source?.color ?? INCOME_COLORS[0]);
       setNotes(source?.notes ?? '');
       setError('');
@@ -65,6 +70,7 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
       const saved = source
         ? await api.updateIncomeSource(source.id, fields)
         : await api.createIncomeSource({ ...fields, archived: false });
+      rememberIcon(icon);
       toast(source ? 'Income source updated' : 'Income source created');
       onSaved(saved);
       onClose();
@@ -130,23 +136,8 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
         </div>
 
         <div>
-          <label className={labelClass}>Icon</label>
-          <div className="flex flex-wrap gap-1.5">
-            {INCOME_EMOJIS.map((em) => (
-              <button
-                key={em}
-                type="button"
-                onClick={() => setIcon(em)}
-                aria-pressed={icon === em}
-                style={icon === em ? { borderColor: accentHex(color), backgroundColor: accentTint(color) } : undefined}
-                className={`w-9 h-9 rounded-lg border text-lg flex items-center justify-center transition-colors ${
-                  icon === em ? '' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                {em}
-              </button>
-            ))}
-          </div>
+          <span className={labelClass}>Icon</span>
+          <IconPicker value={icon} onChange={setIcon} color={color} suggestions={INCOME_ICON_SUGGESTIONS} name={name} />
         </div>
 
         <div>

@@ -138,6 +138,11 @@ export interface ApiClient {
   /** Erase everything, keeping display preferences. */
   clearAllData(): Promise<AppState>;
 
+  /** Stores an uploaded icon picture (a small PNG/WebP/JPEG data URL); use it as `img:<id>`. */
+  uploadIconImage(dataUrl: string): Promise<{ id: string }>;
+  /** Where an uploaded icon picture loads from, or null if there is no such picture. */
+  iconImageUrl(id: string): string | null;
+
   /** True when backed by the real server (SQLite); false for the in-browser demo. */
   readonly isPersistent: boolean;
   listBackups(): Promise<BackupInfo[]>;
