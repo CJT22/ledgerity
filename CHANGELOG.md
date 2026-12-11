@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.13.0] - 2026-12-11
+
+### Added
+- **Drag to pick several dates at once.** In the **Custom** option of **How often**, press on a day and drag to another: every day between them is picked, even across weeks. Start on a day that's already picked to clear a run of days instead. Tapping a single day still picks or clears just that day. On touch screens, dragging on the calendar picks days instead of scrolling the page.
+
 ## [2.12.0] - 2026-12-11
 
 ### Added

@@ -27,6 +27,13 @@ const MAX_GROUPS_COLLAPSED = 3;
 
 type MonthKey = string; // 'YYYY-MM'
 
+/** A press-and-drag over days: every pickable day from anchor to current is added (or removed). */
+interface DragState {
+  anchor: ISODate;
+  current: ISODate;
+  mode: 'add' | 'remove';
+}
+
 const monthKeyOf = (iso: ISODate): MonthKey => iso.slice(0, 7);
 const monthIndex = (key: MonthKey) => {
   const [y, m] = key.split('-').map(Number);
@@ -52,6 +59,7 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
   const { formatDate } = useApp();
   const [month, setMonth] = useState<MonthKey>(() => pickInitialMonth(value, min, max));
   const [expanded, setExpanded] = useState(false);
+  const [drag, setDrag] = useState<DragState | null>(null);
   const selected = useMemo(() => new Set(value), [value]);
   const today = todayISODate();
 
@@ -74,6 +82,8 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
     const next = selected.has(iso) ? value.filter((d) => d !== iso) : [...value, iso].sort();
     onChange(next);
   };
+
+  const isPickable = (iso: ISODate) => (!min || iso >= min) && (!max || iso <= max);
 
   const inMonthCount = value.filter((d) => monthKeyOf(d) === month).length;
 
@@ -99,6 +109,46 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
     ...Array.from({ length: leading }, () => null),
     ...Array.from({ length: daysInMonth }, (_, i) => toISODate(new Date(year, monthNum - 1, i + 1))),
   ];
+
+  // ---- drag to pick several days ----
+  const dragRange = (d: DragState): ISODate[] => {
+    const lo = d.anchor < d.current ? d.anchor : d.current;
+    const hi = d.anchor < d.current ? d.current : d.anchor;
+    // A picked day outside [min, max] can still be cleared
+    return cells.filter((c): c is ISODate => c !== null && c >= lo && c <= hi && (isPickable(c) || selected.has(c)));
+  };
+  const applyDrag = (d: DragState): ISODate[] => {
+    const range = new Set(dragRange(d));
+    return d.mode === 'add'
+      ? Array.from(new Set([...value, ...range])).sort()
+      : value.filter((x) => !range.has(x));
+  };
+  // While dragging, show what letting go would pick
+  const shown = drag ? new Set(applyDrag(drag)) : selected;
+
+  const isoAtPoint = (x: number, y: number): ISODate | null => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-iso]');
+    return (el?.dataset.iso as ISODate | undefined) ?? null;
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const iso = isoAtPoint(e.clientX, e.clientY);
+    if (!iso || !(isPickable(iso) || selected.has(iso))) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ anchor: iso, current: iso, mode: selected.has(iso) ? 'remove' : 'add' });
+  };
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag) return;
+    const iso = isoAtPoint(e.clientX, e.clientY);
+    if (iso && iso !== drag.current) setDrag({ ...drag, current: iso });
+  };
+  const handlePointerUp = () => {
+    if (!drag) return;
+    onChange(applyDrag(drag));
+    setDrag(null);
+  };
 
   return (
     <div>
@@ -138,7 +188,14 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 text-center">
+        {/* touch-none: on touch screens a drag here picks days instead of scrolling */}
+        <div
+          className="grid grid-cols-7 gap-1 text-center touch-none"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => setDrag(null)}
+        >
           {WEEKDAYS.map((w) => (
             <div key={w} className="text-[10px] font-medium uppercase text-slate-400 dark:text-slate-500 py-0.5">
               {w}
@@ -146,7 +203,7 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
           ))}
           {cells.map((iso, i) => {
             if (!iso) return <div key={`blank-${i}`} />;
-            const isSelected = selected.has(iso);
+            const isSelected = shown.has(iso);
             const outOfRange = (min && iso < min) || (max && iso > max);
             const isToday = iso === today;
             return (
@@ -154,7 +211,11 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
                 key={iso}
                 type="button"
                 disabled={Boolean(outOfRange) && !isSelected}
-                onClick={() => toggle(iso)}
+                data-iso={iso}
+                // Mouse and touch picks happen on the grid's pointer events; this is for the keyboard
+                onClick={(e) => {
+                  if (e.detail === 0) toggle(iso);
+                }}
                 aria-pressed={isSelected}
                 aria-label={formatDate(iso)}
                 className={`h-8 rounded-md text-xs font-mono-num tabular-nums transition-colors ${
@@ -174,7 +235,7 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
 
       <div className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400" aria-live="polite">
         {value.length === 0 ? (
-          <span>Tap days to select them. You can pick days across several months.</span>
+          <span>Tap days to select them, or drag across days to pick several at once. You can pick days across several months.</span>
         ) : (
           <>
             <div>
