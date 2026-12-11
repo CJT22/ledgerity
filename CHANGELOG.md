@@ -3,6 +3,12 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.11.0] - 2026-12-11
+
+### Changed
+- **Repeating items in a projection's cutoff view now read in date order.** Before, every repeat of an item in a cutoff (like daily commutes) was folded into one row placed at its first date, so items dated in between came after it and the last balance you could see wasn't where the period ended. Now only repeats that sit next to each other are folded together. A repeat with something else in between starts a new row, so a run of commutes can appear as two or three rows.
+- **Folded rows now show a balance**: the balance after their last date, so the Balance column always leads into the next cutoff's start balance. The note about skipped or excluded dates ("2 of 3 count") moved next to the item's name.
+
 ## [2.10.3] - 2026-12-11
 
 ### Changed

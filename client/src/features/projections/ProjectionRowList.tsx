@@ -358,7 +358,11 @@ const CutoffRow: React.FC<
 
 type Entry = { kind: 'row'; row: ProjectionRow } | { kind: 'group'; key: string; rows: ProjectionRow[] };
 
-/** Same item (or same recurring expense part) more than once in a cutoff → one expandable row. */
+/**
+ * The same item (or recurring expense part, income or savings schedule) on rows next to each other
+ * → one expandable row. Only back-to-back repeats are folded, so every balance shown still reads
+ * in date order: a repeat with another row in between starts a new group.
+ */
 const groupRepeats = (rows: ProjectionRow[]): Entry[] => {
   const keyOf = (r: ProjectionRow) =>
     r.source === 'item' && r.itemId
@@ -370,24 +374,18 @@ const groupRepeats = (rows: ProjectionRow[]): Entry[] => {
           : r.source === 'linked_savings' && r.linkedSourceType === 'savings_schedule' && r.linkedSourceId
             ? `savings:${r.linkedSourceId}`
             : null;
-  const buckets = new Map<string, ProjectionRow[]>();
+  const runs: { key: string | null; rows: ProjectionRow[] }[] = [];
   for (const r of rows) {
     const k = keyOf(r);
-    if (k) buckets.set(k, [...(buckets.get(k) ?? []), r]);
+    const prev = runs[runs.length - 1];
+    if (k && prev && prev.key === k) prev.rows.push(r);
+    else runs.push({ key: k, rows: [r] });
   }
-  const out: Entry[] = [];
-  const emitted = new Set<string>();
-  for (const r of rows) {
-    const k = keyOf(r);
-    const bucket = k ? buckets.get(k)! : null;
-    if (!k || !bucket || bucket.length < 2) {
-      out.push({ kind: 'row', row: r });
-    } else if (!emitted.has(k)) {
-      emitted.add(k);
-      out.push({ kind: 'group', key: k, rows: bucket });
-    }
-  }
-  return out;
+  return runs.map((run): Entry =>
+    run.rows.length < 2
+      ? { kind: 'row', row: run.rows[0] }
+      : { kind: 'group', key: `${run.key}::${run.rows[0].rowKey}`, rows: run.rows }
+  );
 };
 
 const RepeatGroup: React.FC<SharedProps & { rows: ProjectionRow[]; expanded: boolean; onToggle: () => void }> = ({
@@ -454,17 +452,23 @@ const RepeatGroup: React.FC<SharedProps & { rows: ProjectionRow[]; expanded: boo
             {first.source === 'linked_income' && <Tag tone="sky">Income</Tag>}
             {first.source === 'linked_savings' && <Tag tone="violet">Savings</Tag>}
             {edits > 0 && <Tag tone="slate" title="Dates changed individually">{edits} edited</Tag>}
+            {!allMuted && counted.length < rows.length && (
+              <Tag tone="slate" title="Skipped or excluded dates don't count">
+                {counted.length} of {rows.length} count
+              </Tag>
+            )}
           </div>
           <div className="md:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
-            {shortDate(first.effectiveDate)} – {shortDate(last.effectiveDate)}
+            {shortDate(first.effectiveDate)} – {shortDate(last.effectiveDate)} · Balance{' '}
+            <Balance value={last.runningTotal} fmt={formatAmount} />
           </div>
         </div>
         <span className={`text-right font-mono-num tabular-nums font-semibold whitespace-nowrap ${amountCls}`}>
           {sign}
           {formatAmount(allMuted ? rows.reduce((s, r) => s + r.plannedAmount, 0) : total)}
         </span>
-        <span className="hidden md:block text-right text-[11px] text-slate-400">
-          {counted.length < rows.length ? `${counted.length} of ${rows.length} count` : ''}
+        <span className="hidden md:block text-right whitespace-nowrap" title={`Balance after ${shortDate(last.effectiveDate)}`}>
+          <Balance value={last.runningTotal} fmt={formatAmount} />
         </span>
         <span className="flex justify-end" onClick={(e) => e.stopPropagation()}>
           <RowMenu items={seriesItems} label={`Actions for ${first.name}`} />
