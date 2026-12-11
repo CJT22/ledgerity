@@ -311,6 +311,26 @@ describe('projection engine', () => {
     expect(r.summary.endBalance).toBe(900_000);
   });
 
+  it('takes the lowest point from end-of-day balances, not a dip within a day', () => {
+    const once = (date: string) => ({ freq: 'once' as const, interval: 1, startDate: date, weekendRule: 'none' as const });
+    const r = runProjection(
+      { ...proj, includeExpenseDues: false },
+      [
+        { id: 'bill', projectionId: 'pr', type: 'minus', name: 'Bill', amount: 950_000, recurrence: once('2026-12-09') },
+        { id: 'pay', projectionId: 'pr', type: 'minus', name: 'Later', amount: 20_000, recurrence: once('2026-12-12') },
+      ],
+      [],
+      [],
+      // The checkpoint says the day actually ended at 100,000 (above the 50,000 mid-day dip)
+      [{ id: 'cp', projectionId: 'pr', date: '2026-12-09', actualBalance: 100_000 }],
+      { expenses: [], parts: [], plans: [], payments: [] },
+      settings,
+      '2026-12-01'
+    );
+    expect(r.summary.lowestBalance).toBe(80_000);
+    expect(r.summary.lowestBalanceDate).toBe('2026-12-12');
+  });
+
   it('starts from the sum of all start sources', () => {
     const multi: Projection = {
       ...proj,

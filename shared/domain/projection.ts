@@ -564,16 +564,22 @@ export function runProjection(
     }
 
     const runningTotal = running;
-    if (runningTotal < lowestBalance) {
-      lowestBalance = runningTotal;
-      lowestBalanceDate = r.effectiveDate;
-    }
 
     return {
       ...r,
       effectiveAmount: effAmt,
       runningTotal,
     };
+  });
+
+  // The lowest point uses each day's closing balance: rows on one day have no real order
+  // (and a balance checkpoint states where the day ended), so a dip mid-day isn't a real low.
+  rows.forEach((r, i) => {
+    const lastOfDay = i === rows.length - 1 || rows[i + 1].effectiveDate !== r.effectiveDate;
+    if (lastOfDay && r.runningTotal < lowestBalance) {
+      lowestBalance = r.runningTotal;
+      lowestBalanceDate = r.effectiveDate;
+    }
   });
 
   const endBalance =

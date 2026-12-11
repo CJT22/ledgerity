@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.10.2] - 2026-12-11
+
+### Fixed
+- **A projection's Lowest Point now uses each day's closing balance.** Before, it could pick a balance from partway through a day: for example, after a bill but before the balance checkpoint that set where that day really ended. Since items on the same day have no set order, a dip within a day isn't a real low. The Lowest Point on the projection page and the Dashboard now matches the balance chart, which already used closing balances.
+
 ## [2.10.1] - 2026-12-11
 
 ### Fixed
