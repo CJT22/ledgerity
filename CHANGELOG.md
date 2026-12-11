@@ -3,6 +3,13 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.15.0] - 2026-12-11
+
+### Added
+- **Change a scheduled income date from a projection.** Rows from an income source's schedule now have **Edit this date** in their ••• menu. Move a pay day (for example, when salary comes early before a holiday), change the amount for that date, or mark it as missed, without leaving the projection.
+- **The same for automatic savings deposits.** Savings schedule rows in a projection have **Edit this date** too.
+- These edits change the date on the Income or Savings page itself, so that page, the Dashboard and every projection that includes it stay in step. The form says which source or goal you're changing. Undo it with **Reset to schedule** in the same form, from the projection or from the Income or Savings page.
+
 ## [2.14.0] - 2026-12-11
 
 ### Added

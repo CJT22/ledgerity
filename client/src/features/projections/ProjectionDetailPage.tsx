@@ -45,6 +45,7 @@ import {
 import { CheckpointModal } from './CheckpointModal';
 import { ProjectionItemDrawer } from './ProjectionItemDrawer';
 import { RecordAdvanceModal } from './RecordAdvanceModal';
+import { ScheduleDateEditor } from './ScheduleDateEditor';
 import { StartSourcesModal } from './StartSourcesEditor';
 import { ProjectionDetailsModal } from './ProjectionDetailsModal';
 import { CutoffList, LedgerList, RowFilter, RowHandlers } from './ProjectionRowList';
@@ -83,6 +84,7 @@ export const ProjectionDetailPage: React.FC = () => {
 
   // Occurrence edit modal
   const [editingOccRow, setEditingOccRow] = useState<ProjectionRow | null>(null);
+  const [editingScheduleRow, setEditingScheduleRow] = useState<ProjectionRow | null>(null);
   const [occSkipped, setOccSkipped] = useState(false);
   const [occMovedDate, setOccMovedDate] = useState<ISODate>('');
   const [occPlannedAmount, setOccPlannedAmount] = useState<Money>(0);
@@ -342,6 +344,7 @@ export const ProjectionDetailPage: React.FC = () => {
     },
     onRecordAdvance: (row) => setRecordingAdvanceRow(row),
     onRemoveAdvanceDate: (row) => void handleRemoveAdvanceDate(row),
+    onEditScheduleDate: (row) => setEditingScheduleRow(row),
     onDeleteCheckpoint: async (checkpointId) => {
       await api.deleteCheckpoint(checkpointId);
       toast('Checkpoint removed');
@@ -795,6 +798,12 @@ export const ProjectionDetailPage: React.FC = () => {
           setEditingAdvance(null);
           setAdvancePlanId(undefined);
         }}
+        onSaved={() => void load()}
+      />
+
+      <ScheduleDateEditor
+        row={editingScheduleRow}
+        onClose={() => setEditingScheduleRow(null)}
         onSaved={() => void load()}
       />
 

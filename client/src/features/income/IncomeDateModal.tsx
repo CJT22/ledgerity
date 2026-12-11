@@ -10,10 +10,12 @@ interface IncomeDateModalProps {
   flow: IncomeFlow | null;
   onClose: () => void;
   onSaved: () => void;
+  /** Shown above the form, e.g. when opened from a projection. */
+  notice?: string;
 }
 
 /** Change one date of a schedule: the amount received, the day, or mark it as missed. */
-export const IncomeDateModal: React.FC<IncomeDateModalProps> = ({ flow, onClose, onSaved }) => {
+export const IncomeDateModal: React.FC<IncomeDateModalProps> = ({ flow, onClose, onSaved, notice }) => {
   const { toast, formatDate, formatAmount } = useApp();
   const [amount, setAmount] = useState(0);
   const [date, setDate] = useState('');
@@ -86,6 +88,11 @@ export const IncomeDateModal: React.FC<IncomeDateModalProps> = ({ flow, onClose,
       maxWidthClass="max-w-md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {notice && (
+          <p className="text-[11px] rounded-lg px-3 py-2 bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+            {notice}
+          </p>
+        )}
         <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
           <input
             type="checkbox"

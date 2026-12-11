@@ -17,6 +17,7 @@ import {
 import { formatDisplayDate } from '@shared/domain';
 import { CutoffPeriodGroup, ISODate, Money, ProjectionRow } from '@shared/types';
 import { Card } from '../../components';
+import { isEditableScheduleRow } from './ScheduleDateEditor';
 
 export type RowFilter = 'all' | 'add' | 'minus';
 
@@ -31,6 +32,8 @@ export interface RowHandlers {
   onEditAdvance: (advanceId: string) => void;
   onRecordAdvance: (row: ProjectionRow) => void;
   onRemoveAdvanceDate: (row: ProjectionRow) => void;
+  /** A date from an Income or Savings schedule: change it on that page. */
+  onEditScheduleDate: (row: ProjectionRow) => void;
 }
 
 /** Plan id of an unpaid installment row (not the down payment) that can be paid in advance. */
@@ -198,6 +201,9 @@ const rowMenu = (row: ProjectionRow, h: RowHandlers, includeSeries = true): Menu
   }
   if (row.source === 'linked_savings') {
     return [
+      ...(isEditableScheduleRow(row)
+        ? [{ label: 'Edit this date', icon: icon(CalendarCog), onSelect: () => h.onEditScheduleDate(row) }]
+        : []),
       row.excluded
         ? { label: 'Include again', icon: icon(RotateCcw), onSelect: () => h.onToggleExclusion(row) }
         : { label: 'Exclude from projection', icon: icon(EyeOff), onSelect: () => h.onToggleExclusion(row) },
@@ -208,6 +214,9 @@ const rowMenu = (row: ProjectionRow, h: RowHandlers, includeSeries = true): Menu
   }
   if (row.source === 'linked_income') {
     return [
+      ...(isEditableScheduleRow(row)
+        ? [{ label: 'Edit this date', icon: icon(CalendarCog), onSelect: () => h.onEditScheduleDate(row) }]
+        : []),
       row.excluded
         ? { label: 'Include again', icon: icon(RotateCcw), onSelect: () => h.onToggleExclusion(row) }
         : { label: 'Exclude from projection', icon: icon(EyeOff), onSelect: () => h.onToggleExclusion(row) },
