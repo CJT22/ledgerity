@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.14.0] - 2026-12-11
+
+### Added
+- **Pick every Saturday (or any weekday) in one tap.** In the **Custom** dates calendar, tap a weekday name above the days, like **Sa**, to pick every Saturday in the month shown. If they're all picked already, tapping it again clears them. Days outside the allowed range are skipped, and a weekday whose days are all picked shows in green.
+
 ## [2.13.0] - 2026-12-11
 
 ### Added

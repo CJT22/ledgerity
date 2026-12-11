@@ -14,6 +14,7 @@ interface CustomDatesCalendarProps {
 }
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_LONG = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -123,6 +124,18 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
       ? Array.from(new Set([...value, ...range])).sort()
       : value.filter((x) => !range.has(x));
   };
+  // ---- click a weekday to pick every one of them this month ----
+  // cells start on Sunday, so a cell's column is its weekday
+  const weekdayDays = (wd: number): ISODate[] =>
+    cells.filter((c, i): c is ISODate => c !== null && i % 7 === wd && isPickable(c));
+  const toggleWeekday = (wd: number) => {
+    const days = weekdayDays(wd);
+    if (days.length === 0) return;
+    const allPicked = days.every((d) => selected.has(d));
+    const set = new Set(days);
+    onChange(allPicked ? value.filter((d) => !set.has(d)) : Array.from(new Set([...value, ...days])).sort());
+  };
+
   // While dragging, show what letting go would pick
   const shown = drag ? new Set(applyDrag(drag)) : selected;
 
@@ -196,11 +209,29 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={() => setDrag(null)}
         >
-          {WEEKDAYS.map((w) => (
-            <div key={w} className="text-[10px] font-medium uppercase text-slate-400 dark:text-slate-500 py-0.5">
-              {w}
-            </div>
-          ))}
+          {WEEKDAYS.map((w, wd) => {
+            const days = weekdayDays(wd);
+            const allPicked = days.length > 0 && days.every((d) => selected.has(d));
+            const label = `${allPicked ? 'Clear' : 'Pick'} every ${WEEKDAYS_LONG[wd]} in ${MONTHS_LONG[monthNum - 1]}`;
+            return (
+              <button
+                key={w}
+                type="button"
+                onClick={() => toggleWeekday(wd)}
+                disabled={days.length === 0}
+                title={label}
+                aria-label={label}
+                aria-pressed={allPicked}
+                className={`text-[10px] font-medium uppercase py-0.5 rounded-md transition-colors disabled:cursor-default disabled:hover:bg-transparent ${
+                  allPicked
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400'
+                } hover:bg-slate-100 dark:hover:bg-slate-800`}
+              >
+                {w}
+              </button>
+            );
+          })}
           {cells.map((iso, i) => {
             if (!iso) return <div key={`blank-${i}`} />;
             const isSelected = shown.has(iso);
@@ -235,7 +266,7 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
 
       <div className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400" aria-live="polite">
         {value.length === 0 ? (
-          <span>Tap days to select them, or drag across days to pick several at once. You can pick days across several months.</span>
+          <span>Tap days to select them, drag across days, or tap a weekday (like Sa) to pick all of them that month. You can pick days across several months.</span>
         ) : (
           <>
             <div>
