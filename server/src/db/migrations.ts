@@ -23,6 +23,8 @@
  *    Additive, except that projection_exclusions is rebuilt again to widen its CHECK.
  *  - Version 8 added uploaded icon pictures (icon = 'img:<id>'). Additive (new table only).
  *    Pictures are base64 text: the Db wrapper binds only text, numbers and null.
+ *  - Version 9 let an advance payment take the plan's next installments instead of its last
+ *    ones (projection_advances.pays). Additive: existing advances keep paying the last ones.
  */
 export interface Migration {
   version: number;
@@ -473,6 +475,14 @@ export const migrations: Migration[] = [
         data_base64 TEXT NOT NULL,
         created_at  ${ts}
       );
+    `,
+  },
+  {
+    version: 9,
+    name: 'advance payments can take the next installments',
+    sql: `
+      -- NULL = 'last', what every advance did before
+      ALTER TABLE projection_advances ADD COLUMN pays TEXT CHECK (pays IN ('last','next'));
     `,
   },
 ];

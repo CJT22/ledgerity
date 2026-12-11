@@ -123,7 +123,7 @@ class MockApiClient implements ApiClient {
         const parsed = JSON.parse(raw) as AppState;
         // Version 1 (with accounts) is not compatible: re-seed instead.
         // Version 2 still had "done" tracking: fold actual amounts/dates into the occurrence.
-        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 7) {
+        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 8) {
           return {
             ...withIncomeDefaults(parsed),
             settings: {
@@ -1187,7 +1187,7 @@ function withIncomeDefaults(parsed: AppState): AppState {
   const hadSavings = parsed.version >= 6;
   return {
     ...parsed,
-    version: 7,
+    version: 8,
     advances: parsed.advances ?? [],
     overrides: migrateLegacyOverrides(parsed.overrides),
     // Projections saved before the Income page keep their balances

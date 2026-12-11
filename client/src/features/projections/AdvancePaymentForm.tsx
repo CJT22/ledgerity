@@ -5,6 +5,7 @@ import { DateInput, IconSelect } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { allocateAdvances, formatDisplayDate, todayISODate } from '@shared/domain';
 import {
+  AdvancePays,
   AdvancePaymentDate,
   ExpenseSummary,
   InstallmentAdvance,
@@ -20,7 +21,7 @@ interface AdvancePaymentFormProps {
   rangeEnd: ISODate;
   /** Editing an existing advance. */
   advance?: InstallmentAdvance | null;
-  /** Plan to preselect for a new advance (e.g. from an installment row). */
+  /** Plan to preselect for a new advance (from an installment row: starts on "pay the next ones"). */
   initialPlanId?: string;
   /** Every advance in this projection, so the preview matches what the projection will do. */
   projectionAdvances: InstallmentAdvance[];
@@ -35,6 +36,19 @@ interface PlanOption {
 }
 
 const DRAFT_ID = '__draft__';
+
+const PAYS_OPTIONS: { value: AdvancePays; label: string; detail: string }[] = [
+  {
+    value: 'next',
+    label: 'Pay the next ones early',
+    detail: 'The next unpaid installments move to your date. Later ones keep theirs.',
+  },
+  {
+    value: 'last',
+    label: 'Finish sooner',
+    detail: 'Pays the last installments. Regular payments keep their dates; the plan ends earlier.',
+  },
+];
 
 const clampDate = (d: ISODate, min: ISODate, max: ISODate) => (d < min ? min : d > max ? max : d);
 
@@ -58,6 +72,7 @@ export const AdvancePaymentForm: React.FC<AdvancePaymentFormProps> = ({
       : [{ date: clampDate(todayISODate(), rangeStart, rangeEnd), count: 1 }]
   );
   const [note, setNote] = useState(advance?.note ?? '');
+  const [pays, setPays] = useState<AdvancePays>(advance?.pays ?? (initialPlanId ? 'next' : 'last'));
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -118,6 +133,7 @@ export const AdvancePaymentForm: React.FC<AdvancePaymentFormProps> = ({
       projectionId,
       planId: selected.sched.plan.id,
       dates,
+      pays,
     };
     const alloc = allocateAdvances(selected.sched, [...others, draft], payments);
     const installments = selected.sched.dues.filter((d) => d.kind === 'installment');
@@ -133,7 +149,7 @@ export const AdvancePaymentForm: React.FC<AdvancePaymentFormProps> = ({
       lastOriginal,
       lastRegular: remainingRegular[remainingRegular.length - 1]?.dueDate ?? null,
     };
-  }, [selected, dates, payments, projectionAdvances, advance?.id, projectionId]);
+  }, [selected, dates, pays, payments, projectionAdvances, advance?.id, projectionId]);
 
   const updateDate = (idx: number, patch: Partial<AdvancePaymentDate>) => {
     setDates((ds) => ds.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
@@ -166,10 +182,10 @@ export const AdvancePaymentForm: React.FC<AdvancePaymentFormProps> = ({
     try {
       const sorted = [...dates].sort((a, b) => a.date.localeCompare(b.date));
       if (advance) {
-        await api.updateAdvance(advance.id, { planId, dates: sorted, note: note.trim() || undefined });
+        await api.updateAdvance(advance.id, { planId, dates: sorted, pays, note: note.trim() || undefined });
         toast('Advance payment updated');
       } else {
-        await api.createAdvance({ projectionId, planId, dates: sorted, note: note.trim() || undefined });
+        await api.createAdvance({ projectionId, planId, dates: sorted, pays, note: note.trim() || undefined });
         toast('Advance payment added');
       }
       onSaved();
@@ -185,11 +201,43 @@ export const AdvancePaymentForm: React.FC<AdvancePaymentFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        Pay the <strong>last</strong> installments of a plan early. Your regular payments keep their
-        usual dates, so the plan just ends sooner. This only changes this projection; record the
-        payment in Expenses once you actually pay.
-      </p>
+      <fieldset>
+        <legend className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+          Which installments
+        </legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {PAYS_OPTIONS.map((o) => (
+            <label
+              key={o.value}
+              className={`flex gap-2 rounded-lg border px-3 py-2 cursor-pointer text-xs ${
+                pays === o.value
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
+                  : 'border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="advance-pays"
+                value={o.value}
+                checked={pays === o.value}
+                onChange={() => {
+                  setPays(o.value);
+                  setError('');
+                }}
+                className="mt-0.5 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>
+                <span className="block font-medium text-slate-900 dark:text-slate-100">{o.label}</span>
+                <span className="block text-slate-500 dark:text-slate-400">{o.detail}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          This only changes this projection. Once you actually pay, use “Record as paid” on the row to log it in
+          Expenses.
+        </p>
+      </fieldset>
 
       {!includeExpenseDues && (
         <p className="text-xs rounded-lg px-3 py-2 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">

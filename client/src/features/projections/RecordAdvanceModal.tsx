@@ -42,6 +42,15 @@ export const RecordAdvanceModal: React.FC<RecordAdvanceModalProps> = ({ row, adv
       setError('Date is required.');
       return;
     }
+    // On or after a due date it isn't an advance any more (the projection would move on to the
+    // next installment): that one is recorded as a regular payment in Expenses instead.
+    const firstDue = dues.reduce((min, d) => (d.dueDate < min ? d.dueDate : min), dues[0].dueDate);
+    if (date >= firstDue) {
+      setError(
+        `Paid on or after ${formatDisplayDate(firstDue)}, its due date: record it as a regular payment in Expenses instead.`
+      );
+      return;
+    }
     setSaving(true);
     try {
       for (const d of dues) {

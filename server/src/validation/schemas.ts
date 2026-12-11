@@ -236,6 +236,8 @@ const advanceBase = z.object({
   projectionId: id,
   planId: id,
   dates: z.array(advanceDateSchema).min(1, 'Add at least one payment date').max(100),
+  // Added in export version 8; older advances pay the last installments
+  pays: z.enum(['last', 'next']).optional(),
   note: optText(),
 });
 export const advanceCreateSchema = advanceBase;

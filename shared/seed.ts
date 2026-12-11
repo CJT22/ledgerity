@@ -721,7 +721,7 @@ export function createSeedState(today = todayISODate()): AppState {
   void elevenMonthsAgo;
 
   return {
-    version: 7,
+    version: 8,
     settings,
     expenses,
     parts,

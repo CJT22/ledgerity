@@ -1,4 +1,4 @@
-import { InstallmentAdvance, ISODate, Money, Payment, PlanScheduleResult } from '../types';
+import { AdvancePays, InstallmentAdvance, ISODate, Money, Payment, PlanScheduleResult } from '../types';
 import { diffDaysISO } from './date';
 import { computePlanDueKey } from './installment';
 
@@ -21,6 +21,8 @@ export interface AdvanceDateClaim {
   /** Position of this date in the advance's `dates`. */
   dateIndex: number;
   date: ISODate;
+  /** Whether this date takes the plan's last unpaid installments or the next ones. */
+  pays: AdvancePays;
   /** Installments asked for on this date. */
   requested: number;
   /** Installments already recorded as paid in Expenses that fulfil part of this date. */
@@ -41,8 +43,10 @@ export interface AdvanceAllocation {
  * Rules (dates are processed in order; ties keep the advances' saved order):
  *  1. Only installments (not the down payment) that are still unpaid and due AFTER the advance
  *     date can be paid in advance on that date.
- *  2. Each date takes the LAST such installments. The earlier dues keep their own dates, so the
- *     regular monthly payments carry on and the plan just finishes sooner.
+ *  2. A 'last' advance (the default) takes the LAST such installments: the earlier dues keep their
+ *     own dates, so the regular monthly payments carry on and the plan just finishes sooner.
+ *     A 'next' advance takes the EARLIEST such installments: those dues move to the advance date
+ *     and the later ones keep theirs, so the plan still ends on its usual date.
  *  3. Installments already recorded as paid in Expenses before their due date fulfil part of a
  *     planned date, so a real payment is never counted twice:
  *       - paid exactly on the planned date (what "Record as paid" does), or
@@ -67,7 +71,15 @@ export function allocateAdvances(
     adv.dates.forEach((d, dateIndex) => {
       const requested = Math.max(0, Math.floor(d.count));
       if (requested > 0) {
-        claims.push({ advanceId: adv.id, dateIndex, date: d.date, requested, recorded: 0, dues: [] });
+        claims.push({
+          advanceId: adv.id,
+          dateIndex,
+          date: d.date,
+          pays: adv.pays ?? 'last',
+          requested,
+          recorded: 0,
+          dues: [],
+        });
       }
     });
   }
@@ -110,19 +122,21 @@ export function allocateAdvances(
     if (best) best.recorded++;
   }
 
-  // 1 & 2. Cover the latest unpaid installments
+  // 1 & 2. Cover the latest (or, for 'next', the earliest) unpaid installments after the date
   const claimedSeqs = new Set<number>();
   for (const c of claims) {
     let need = c.requested - c.recorded;
-    for (let i = installments.length - 1; i >= 0 && need > 0; i--) {
-      const due = installments[i];
+    const order = c.pays === 'next' ? installments : [...installments].reverse();
+    for (const due of order) {
+      if (need <= 0) break;
       const remaining = Math.max(0, due.amount - due.paid);
       if (remaining <= 0 || due.dueDate <= c.date) continue;
       if (claimedSeqs.has(due.seq) || isExcluded(due.seq, due.dueDate)) continue;
       claimedSeqs.add(due.seq);
-      c.dues.unshift({ seq: due.seq, dueDate: due.dueDate, amount: remaining });
+      c.dues.push({ seq: due.seq, dueDate: due.dueDate, amount: remaining });
       need--;
     }
+    c.dues.sort((x, y) => x.seq - y.seq);
   }
 
   return { claims, claimedSeqs };

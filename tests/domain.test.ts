@@ -483,6 +483,36 @@ describe('installment advance payments', () => {
     expect(advRows(run([{ ...adv([{ date: '2027-01-10', count: 1 }]), projectionId: 'other' }]))).toHaveLength(0);
   });
 
+  it('with pays: next, moves the NEXT installment earlier and leaves the later dues alone', () => {
+    const base = run([]);
+    const r = run([{ ...adv([{ date: '2026-12-11', count: 1 }]), pays: 'next' }]);
+    const [row] = advRows(r);
+    expect(row.effectiveDate).toBe('2026-12-11');
+    expect(row.advanceDues!.map((d) => d.seq)).toEqual([2]);
+    expect(dueRow(r, 2)).toBeUndefined(); // no longer on Dec 25
+    expect(dueRow(r, 3)!.effectiveDate).toBe('2027-01-25');
+    expect(dueRow(r, 6)!.effectiveDate).toBe('2027-04-25'); // plan still ends on time
+    expect(r.summary.endBalance).toBe(base.summary.endBalance);
+  });
+
+  it('mixes next and last advances without paying an installment twice', () => {
+    const r = run([
+      { ...adv([{ date: '2026-12-11', count: 2 }], 'n'), pays: 'next' },
+      adv([{ date: '2026-12-12', count: 1 }], 'l'),
+    ]);
+    const bySeq = advRows(r).map((x) => x.advanceDues!.map((d) => d.seq));
+    expect(bySeq).toEqual([[2, 3], [6]]);
+  });
+
+  it('counts a next-installment advance once after it is recorded as paid on that date', () => {
+    const paidEarly: Payment = { id: 'p2', date: '2026-12-11', amount: 100_000, targetType: 'plan_due', targetId: 'pl:2' };
+    const base = run([], [paidFirst, paidEarly]);
+    const r = run([{ ...adv([{ date: '2026-12-11', count: 1 }]), pays: 'next' }], [paidFirst, paidEarly]);
+    expect(advRows(r)).toHaveLength(0); // fulfilled by the real payment
+    expect(dueRow(r, 3)!.effectiveDate).toBe('2027-01-25'); // 3/6 not pulled forward
+    expect(r.summary.endBalance).toBe(base.summary.endBalance);
+  });
+
   it('allocateAdvances leaves the down payment alone', () => {
     const withDp = basePlan({ id: 'pl', principal: 700_000, downPayment: 100_000, termCount: 6, firstDueDate: '2026-11-25' });
     const alloc = allocateAdvances(buildSchedule(withDp, [], '2026-11-01'), [adv([{ date: '2026-11-01', count: 10 }])], []);

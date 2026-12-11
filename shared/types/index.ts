@@ -171,15 +171,20 @@ export interface AdvancePaymentDate {
 }
 
 /**
- * Paying installments of an Expenses plan in advance, inside one projection only.
- * Each date covers the plan's LAST unpaid installments, so the regular dues keep their
- * dates and the plan simply ends sooner.
+ * Which installments an advance payment covers:
+ *  - 'last': the plan's last unpaid ones, so regular payments keep their dates and the plan ends sooner;
+ *  - 'next': the earliest unpaid ones due after the payment date, so those dues just move earlier.
  */
+export type AdvancePays = 'last' | 'next';
+
+/** Paying installments of an Expenses plan in advance, inside one projection only. */
 export interface InstallmentAdvance {
   id: string;
   projectionId: string;
   planId: string;
   dates: AdvancePaymentDate[];
+  /** Defaults to 'last' (advances saved before 2.12.0). */
+  pays?: AdvancePays;
   note?: string;
 }
 

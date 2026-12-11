@@ -395,6 +395,10 @@ describe('REST API', () => {
     expect(patched.status).toBe(200);
     expect(patched.data.dates).toEqual([{ date, count: 1 }]);
     expect(patched.data.note).toBe('Bonus month');
+    expect(patched.data.pays).toBeUndefined(); // older advances pay the last installments
+    const next = await t.call('PATCH', `/advances/${created.data.id}`, { pays: 'next' });
+    expect(next.data.pays).toBe('next');
+    expect((await t.call('PATCH', `/advances/${created.data.id}`, { pays: 'first' })).status).toBe(400);
 
     const dup = await t.call('POST', '/projections/proj_main/duplicate', { name: 'With advance' });
     const dupRun = (await t.call('GET', `/projections/${dup.data.id}/run`)).data;
@@ -402,10 +406,11 @@ describe('REST API', () => {
     expect(dupRun.advances[0].id).not.toBe(created.data.id);
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(7);
+    expect(backup.version).toBe(8);
     expect(backup.advances).toHaveLength(2);
     const restored = await t.call('POST', '/import/backup.json', backup);
     expect(restored.data.advances).toHaveLength(2);
+    expect(restored.data.advances.some((a: any) => a.pays === 'next')).toBe(true);
     // Backups made before advance payments existed still import
     const { advances: _omit, ...old } = backup;
     const oldImport = await t.call('POST', '/import/backup.json', { ...old, version: 3 });
@@ -648,7 +653,7 @@ describe('Income API', () => {
 
   it('backs up and restores income, and keeps old backups balanced', async () => {
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(7);
+    expect(backup.version).toBe(8);
     expect(backup.incomeSources.length).toBeGreaterThan(0);
     expect(backup.incomeValuations.length).toBeGreaterThan(0);
     const restored = await t.call('POST', '/import/backup.json', backup);
@@ -1023,7 +1028,7 @@ describe('Icons API', () => {
     const spare = (await t.call('POST', '/icons', { dataUrl: PNG2 })).data.id;
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(7);
+    expect(backup.version).toBe(8);
     expect(backup.iconImages.map((i: any) => i.id)).toContain(id);
     expect(backup.iconImages.map((i: any) => i.id)).not.toContain(spare);
 

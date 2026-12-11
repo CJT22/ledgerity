@@ -366,6 +366,7 @@ export class AdvancesRepo extends TableRepo<InstallmentAdvance> {
       col('projectionId', 'projection_id'),
       col('planId', 'plan_id'),
       col('dates', 'dates_json', 'json'),
+      col('pays', 'pays'),
       col('note', 'note'),
     ]);
   }
@@ -617,7 +618,7 @@ export class Models {
    */
   loadState(): AppState {
     return {
-      version: 7,
+      version: 8,
       settings: this.settings.get(),
       expenses: this.expenses.list(),
       parts: this.parts.list(),

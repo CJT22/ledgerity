@@ -3,6 +3,19 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.12.0] - 2026-12-11
+
+### Added
+- **Pay the next installments early, not just the last ones.** When you plan an advance payment in a projection, choose **Pay the next ones early** to move the upcoming installments to your date. For example, pay 2/6 on Dec 11 instead of Dec 25: Dec 25 is left clear, and 3/6 onward keep their usual dates. **Finish sooner** works as before, paying the last installments so the plan ends earlier. You can use both on the same plan, and no installment is ever paid twice.
+- Choosing **Pay in advance…** from an installment's menu now starts on **Pay the next ones early**. Opening it from **Add item** still starts on **Finish sooner**.
+
+### Changed
+- **Record as paid** on an advance payment now refuses a date on or after the installment's own due date. A payment made then isn't early, so record it as a regular payment on the Expenses page instead.
+
+### Upgrading
+- The database updates itself on first start (schema version 9). Your existing advance payments keep paying the last installments.
+- JSON backups are now export version 8, and they save which kind each advance payment is. Older backups still import, and their advance payments pay the last installments.
+
 ## [2.11.0] - 2026-12-11
 
 ### Changed
