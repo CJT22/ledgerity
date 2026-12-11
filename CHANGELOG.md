@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.10.3] - 2026-12-11
+
+### Changed
+- **Set Actual Balance no longer fills in a note for you.** The Note field starts empty, with "e.g. Actual total on hand" shown as a hint, so a checkpoint only gets a note when you write one.
+
 ## [2.10.2] - 2026-12-11
 
 ### Fixed
