@@ -50,6 +50,8 @@ const MOVE_MARGIN_DAYS = 40;
 
 export interface IncomeScheduleOccurrence {
   originalDate: ISODate;
+  /** The day the schedule puts this date on, before any change for that date. */
+  scheduledDate: ISODate;
   date: ISODate;
   amount: Money;
   plannedAmount: Money;
@@ -78,6 +80,7 @@ export function expandIncomeSchedule(
     const skipped = Boolean(ov?.skipped);
     out.push({
       originalDate: occ.originalDate,
+      scheduledDate: occ.effectiveDate,
       date,
       amount,
       plannedAmount: schedule.amount,
@@ -129,6 +132,8 @@ export function buildIncomeFlows(
         edited: occ.edited,
         scheduleId: sched.id,
         originalDate: occ.originalDate,
+        scheduledDate: occ.scheduledDate,
+        dateNote: occ.note,
       });
     }
   }

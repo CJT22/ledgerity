@@ -121,6 +121,8 @@ export function buildSavingsFlows(
         edited: occ.edited,
         scheduleId: sched.id,
         originalDate: occ.originalDate,
+        scheduledDate: occ.scheduledDate,
+        dateNote: occ.note,
       });
     }
   }

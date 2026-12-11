@@ -237,18 +237,24 @@ export const ProjectionDetailPage: React.FC = () => {
   const handleSaveOccurrence = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingOccRow || !editingOccRow.itemId) return;
-    const existing = overrideByKey.get(
-      `${editingOccRow.itemId}::${editingOccRow.originalDate}`
-    );
-    await api.upsertOverride({
-      ...existing,
-      itemId: editingOccRow.itemId,
-      originalDate: editingOccRow.originalDate,
-      skipped: occSkipped,
-      movedToDate: occMovedDate !== editingOccRow.originalDate ? occMovedDate : undefined,
-      plannedAmount: occPlannedAmount,
-      note: occNote.trim() || undefined,
-    });
+    const { itemId, originalDate } = editingOccRow;
+    const series = itemById.get(itemId);
+    const seriesDate = editingOccRow.scheduledDate ?? originalDate;
+    const note = occNote.trim();
+    // Store only what really differs from the series, so later series edits
+    // (amount, note, weekend rule) still reach this date.
+    const skipped = occSkipped || undefined;
+    const movedToDate = occMovedDate && occMovedDate !== seriesDate ? occMovedDate : undefined;
+    const plannedAmount = series && occPlannedAmount === series.amount ? undefined : occPlannedAmount;
+    const ownNote = note && note !== (series?.note ?? '') ? note : undefined;
+
+    if (!skipped && !movedToDate && plannedAmount === undefined && !ownNote) {
+      if (overrideByKey.has(`${itemId}::${originalDate}`)) {
+        await api.deleteOverride(itemId, originalDate);
+      }
+    } else {
+      await api.upsertOverride({ itemId, originalDate, skipped, movedToDate, plannedAmount, note: ownNote });
+    }
     setEditingOccRow(null);
     toast('Occurrence updated');
     void load();

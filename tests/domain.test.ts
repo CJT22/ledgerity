@@ -7,6 +7,7 @@ import {
   expand,
   getCutoffPeriods,
   normalizeRecurrence,
+  releaseSeriesValues,
   runProjection,
   startTotalOf,
   summarizeExpense,
@@ -466,5 +467,27 @@ describe('installment advance payments', () => {
     const withDp = basePlan({ id: 'pl', principal: 700_000, downPayment: 100_000, termCount: 6, firstDueDate: '2026-11-25' });
     const alloc = allocateAdvances(buildSchedule(withDp, [], '2026-11-01'), [adv([{ date: '2026-11-01', count: 10 }])], []);
     expect([...alloc.claimedSeqs].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe('releaseSeriesValues', () => {
+  const ov = { itemId: 'i1', originalDate: '2026-12-23', movedToDate: '2026-12-16', plannedAmount: 300000, note: 'gifts' };
+
+  it('lets a date that only repeated the old series amount follow the new one', () => {
+    const next = releaseSeriesValues(ov, { amount: 300000, note: 'x' }, { amount: 250000, note: 'x' });
+    expect(next.plannedAmount).toBeUndefined();
+    expect(next.movedToDate).toBe('2026-12-16');
+    expect(next.note).toBe('gifts');
+  });
+
+  it('keeps an amount that was changed for that date on purpose', () => {
+    const next = releaseSeriesValues(ov, { amount: 200000 }, { amount: 250000 });
+    expect(next).toBe(ov);
+  });
+
+  it('releases a note that repeated the old series note', () => {
+    const next = releaseSeriesValues(ov, { amount: 1, note: 'gifts' }, { amount: 1, note: 'presents' });
+    expect(next.note).toBeUndefined();
+    expect(next.plannedAmount).toBe(300000);
   });
 });

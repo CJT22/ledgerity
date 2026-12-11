@@ -297,6 +297,10 @@ export interface IncomeFlow {
   edited?: boolean;
   scheduleId?: string;
   originalDate?: ISODate;
+  /** The day the schedule itself puts this date on (before a change for that date). */
+  scheduledDate?: ISODate;
+  /** Note written for this date only (not the schedule's own note). */
+  dateNote?: string;
   /** Planned amount of a schedule date (before a change for that date). */
   plannedAmount?: Money;
   entryId?: string;
@@ -458,6 +462,10 @@ export interface SavingsFlow {
   capped?: boolean;
   scheduleId?: string;
   originalDate?: ISODate;
+  /** The day the schedule itself puts this date on (before a change for that date). */
+  scheduledDate?: ISODate;
+  /** Note written for this date only (not the schedule's own note). */
+  dateNote?: string;
   plannedAmount?: Money;
   entryId?: string;
   paymentId?: string;
@@ -628,6 +636,8 @@ export interface ProjectionRow {
   source: ProjectionRowSource;
   itemId?: string;
   originalDate: ISODate;
+  /** Series rows: the day the series itself puts this date on (before a change for that date). */
+  scheduledDate?: ISODate;
   effectiveDate: ISODate;
   type: ProjectionItemType | 'adjustment';
   name: string;

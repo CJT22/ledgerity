@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { releaseSeriesValues } from '../../../shared/domain';
 import {
   checkAffordabilityForState,
   compareProjections,
@@ -157,8 +158,16 @@ export class ProjectionsService {
   }
 
   updateItem(id: string, patch: Input<typeof itemPatchSchema>): ProjectionItem {
-    const updated = applyPatch(this.requireItem(id), patch);
-    this.m.items.update(updated);
+    const before = this.requireItem(id);
+    const updated = applyPatch(before, patch);
+    this.ctx.db.transaction(() => {
+      this.m.items.update(updated);
+      // Dates that only carried the old series amount or note follow the series again
+      for (const ov of this.m.overrides.list('item_id = ?', id)) {
+        const next = releaseSeriesValues(ov, before, updated);
+        if (next !== ov) this.m.overrides.upsert(next);
+      }
+    });
     return this.m.items.get(id)!;
   }
 

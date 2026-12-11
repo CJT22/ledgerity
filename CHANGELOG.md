@@ -3,6 +3,16 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.10.1] - 2026-12-11
+
+### Fixed
+- **Editing a projection series now updates every date in it.** Before, saving **Edit This Date** (for example, only to move a date) also stored the series' amount and note for that date, so later changes to the series never reached it. Now a date keeps only what you actually changed there: a new day, a new amount, a note, or skipping it. Everything else follows the series.
+- **Dates already caught by this follow the series again** the next time you change the series' amount or note, as long as they still showed the old value. Dates you gave a different amount on purpose keep it.
+- **Income and savings schedule dates follow the schedule's weekend rule again** after you edit them, unless you moved them to another day. Saving a date also no longer copies the schedule's note onto it.
+
+### Upgrading
+- If a projection date still shows an old amount after you changed its series (like a series edited before this update), open **Edit This Date** and set the amount to match the series, or choose **Reset to series**. Setting the same amount as the series turns that date's amount back into the series amount.
+
 ## [2.10.0] - 2026-12-10
 
 ### Added

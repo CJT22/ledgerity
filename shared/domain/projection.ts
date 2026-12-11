@@ -52,6 +52,26 @@ const TYPE_SORT_ORDER: Record<ProjectionRow['type'], number> = {
 };
 
 /** Starting balance of a projection: the sum of its start sources. */
+/**
+ * After a series changes, drop a date's own amount or note when it only repeated the old series
+ * value, so that date follows the series again. Returns the same object when nothing changes.
+ */
+export function releaseSeriesValues(
+  ov: OccurrenceOverride,
+  before: Pick<ProjectionItem, 'amount' | 'note'>,
+  after: Pick<ProjectionItem, 'amount' | 'note'>
+): OccurrenceOverride {
+  const releaseAmount =
+    ov.plannedAmount != null && ov.plannedAmount === before.amount && before.amount !== after.amount;
+  const releaseNote = ov.note != null && ov.note === before.note && before.note !== after.note;
+  if (!releaseAmount && !releaseNote) return ov;
+  return {
+    ...ov,
+    plannedAmount: releaseAmount ? undefined : ov.plannedAmount,
+    note: releaseNote ? undefined : ov.note,
+  };
+}
+
 export function startTotalOf(projection: Pick<Projection, 'startSources'>): Money {
   return projection.startSources.reduce((s, src) => s + src.amount, 0);
 }
@@ -122,6 +142,7 @@ export function runProjection(
         source: 'item',
         itemId: item.id,
         originalDate: occ.originalDate,
+        scheduledDate: occ.effectiveDate,
         effectiveDate,
         type: item.type,
         name: item.name,

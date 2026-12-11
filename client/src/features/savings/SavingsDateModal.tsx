@@ -27,7 +27,7 @@ export const SavingsDateModal: React.FC<SavingsDateModalProps> = ({ flow, onClos
     setAmount(flow.plannedAmount !== undefined && !flow.edited ? flow.plannedAmount : flow.amount);
     setDate(flow.date);
     setSkipped(Boolean(flow.skipped));
-    setNote(flow.edited ? flow.note ?? '' : '');
+    setNote(flow.dateNote ?? '');
     setError('');
   }, [flow]);
 
@@ -48,7 +48,8 @@ export const SavingsDateModal: React.FC<SavingsDateModalProps> = ({ flow, onClos
         originalDate,
         skipped: skipped || undefined,
         amount: amount !== flow.plannedAmount ? amount : undefined,
-        movedToDate: date,
+        // Only a different day is stored, so later schedule changes still reach this date
+        movedToDate: date !== (flow.scheduledDate ?? originalDate) ? date : undefined,
         note: note.trim() || undefined,
       });
       toast('Date updated');

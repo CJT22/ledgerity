@@ -5,6 +5,7 @@ import {
   detachedGoalTarget,
   goalTarget,
   planSavingsPurchase,
+  releaseSeriesValues,
   savingsBalanceOn,
   todayISODate,
 } from '@shared/domain';
@@ -939,7 +940,13 @@ class MockApiClient implements ApiClient {
       return it;
     });
     if (!updated) throw new Error('Projection item not found');
-    this.saveState({ ...this.state, projectionItems });
+    const before = this.state.projectionItems.find((it) => it.id === id)!;
+    const after: ProjectionItem = updated;
+    // Dates that only carried the old series amount or note follow the series again
+    const overrides = this.state.overrides.map((ov) =>
+      ov.itemId === id ? releaseSeriesValues(ov, before, after) : ov
+    );
+    this.saveState({ ...this.state, projectionItems, overrides });
     return deepClone(updated);
   }
 
