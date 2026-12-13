@@ -23,6 +23,7 @@ import {
 } from 'recharts';
 import { api } from '../../api';
 import {
+  renderChartLegend,
   Card,
   DateInput,
   EmptyState,
@@ -607,7 +608,7 @@ export const ProjectionDetailPage: React.FC = () => {
                   String(name),
                 ]}
               />
-              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '12px' }} />
 
               <ReferenceLine y={0} stroke="#ef4444" strokeOpacity={0.5} />
 

@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE } from '../../components';
+import { renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -435,7 +435,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
                   labelFormatter={(l) => formatDate(String(l))}
                   formatter={(v) => (v !== null ? formatAmount(Math.round(Number(v) * 100)) : '—')}
                 />
-                <Legend wrapperStyle={{ fontSize: '11px' }} />
+                <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '11px' }} />
                 <ReferenceLine x={today} stroke={axisTickColor} strokeDasharray="2 4" label={{ value: 'Today', fontSize: 10, fill: axisTickColor, position: 'top' }} />
                 {isInvestment ? (
                   <>

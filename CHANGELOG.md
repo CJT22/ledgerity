@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.15.1] - 2026-12-13
+
+### Changed
+- **Chart legends now show each line as it's drawn.** A dashed line, such as an expected or planned amount, shows dashes in the legend, and a solid line, what actually happened, shows a solid stroke. Before, both used the same mark, so lines like **Net** and **Net (expected)** looked the same in the legend. Bars show a small filled square. This applies to every chart with a legend: Dashboard, projections, scenario comparison, expenses, the affordability check, income and savings.
+
 ## [2.15.0] - 2026-12-11
 
 ### Added

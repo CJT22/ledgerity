@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import { api } from '../../api';
 import {
+  renderChartLegend,
   accentStripe,
   Card,
   EmptyState,
@@ -262,7 +263,7 @@ export const DashboardPage: React.FC = () => {
                       'Total Balance',
                     ]}
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '12px' }} />
                   <ReferenceLine
                     x={data.today}
                     stroke={isDark ? '#38bdf8' : '#0284c7'}

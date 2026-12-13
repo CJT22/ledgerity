@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, DateInput, MoneyInput, CHART_CURVE } from '../../components';
+import { renderChartLegend, Card, DateInput, MoneyInput, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { addMonthsISO, formatShortDate, todayISODate } from '@shared/domain';
 import { AffordabilityResult, ISODate, Money, Part, ProjectionResult, SavingsGoalSummary } from '@shared/types';
@@ -424,7 +424,7 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
                       labelFormatter={(l) => formatDate(String(l))}
                       formatter={(v) => formatAmount(Math.round(Number(v) * 100))}
                     />
-                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '11px' }} />
                     <ReferenceLine y={0} stroke="#ef4444" strokeOpacity={0.6} />
                     {buyDates.map((d) => (
                       <ReferenceLine

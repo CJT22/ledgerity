@@ -13,7 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, DataTable, EmptyState, CHART_CURVE } from '../../components';
+import { renderChartLegend, Card, DataTable, EmptyState, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate } from '@shared/domain';
 import { ProjectionComparison, ProjectionResult } from '@shared/types';
@@ -179,7 +179,7 @@ export const ScenarioComparePage: React.FC = () => {
                       String(name),
                     ]}
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '12px' }} />
                   <ReferenceLine y={0} stroke="#ef4444" strokeOpacity={0.5} />
                   {comparison.projections.map((p, idx) => (
                     <Line

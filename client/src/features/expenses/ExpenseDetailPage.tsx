@@ -28,6 +28,7 @@ import {
 } from 'recharts';
 import { api } from '../../api';
 import {
+  renderChartLegend,
   Card,
   DataTable,
   DateInput,
@@ -500,7 +501,7 @@ export const ExpenseDetailPage: React.FC = () => {
                       }}
                       formatter={(v) => formatAmount(Math.round(Number(v) * 100))}
                     />
-                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '11px' }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -545,7 +546,7 @@ export const ExpenseDetailPage: React.FC = () => {
                       }}
                       formatter={(v) => formatAmount(Math.round(Number(v) * 100))}
                     />
-                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '11px' }} />
                     <Bar dataKey="Paid" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
                     <Bar dataKey="Remaining" stackId="a" fill={isDark ? '#475569' : '#cbd5e1'} radius={[0, 4, 4, 0]} />
                   </BarChart>
@@ -590,7 +591,7 @@ export const ExpenseDetailPage: React.FC = () => {
                       v !== null ? formatAmount(Math.round(Number(v) * 100)) : '—'
                     }
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '11px' }} />
                   <Line
                     type={CHART_CURVE}
                     dataKey="Paid"

@@ -27,7 +27,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE } from '../../components';
+import { renderChartLegend, accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { diffDaysISO, formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -459,7 +459,7 @@ export const SavingsGoalDetailPage: React.FC = () => {
                   labelFormatter={(l) => formatDate(String(l))}
                   formatter={(v) => (v !== null ? formatAmount(Math.round(Number(v) * 100)) : '—')}
                 />
-                {!finished && <Legend wrapperStyle={{ fontSize: '11px' }} />}
+                {!finished && <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '11px' }} />}
                 {isTarget && summary.target ? (
                   <ReferenceLine
                     y={summary.target / 100}
