@@ -3,6 +3,12 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.16.0] - 2026-12-14
+
+### Changed
+- **Having nothing overdue now feels like good news.** When you have no overdue dues, the **Overdue Dues** card on the Dashboard shows a green check and **You're all caught up** instead of a red warning icon and an almost empty card. Below it is your next due: what it is, how much, and how many days away. Tap it to open the expense. If nothing is due in the next 30 days, it says so.
+- If you haven't added any expenses yet, the card suggests adding one.
+
 ## [2.15.1] - 2026-12-13
 
 ### Changed

@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, CalendarClock, CreditCard } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarClock, Check, CircleCheck, CreditCard } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -28,7 +28,7 @@ import {
   CHART_CURVE,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
-import { formatShortDate } from '@shared/domain';
+import { diffDaysISO, formatShortDate } from '@shared/domain';
 import { DashboardData, UpcomingDueItem } from '@shared/types';
 import { MiniCalendar } from './MiniCalendar';
 
@@ -92,6 +92,9 @@ export const DashboardPage: React.FC = () => {
       balance: pt.total / 100,
       rawTotal: pt.total,
     })) ?? [];
+
+  // With no expenses there is nothing to be "caught up" on, so the card stays neutral.
+  const allCaughtUp = data.overdueDues.length === 0 && data.expenseSummaries.length > 0;
 
   const allCalendarDues = [...data.overdueDues, ...data.upcomingDues30Days];
 
@@ -306,19 +309,33 @@ export const DashboardPage: React.FC = () => {
 
       {/* Overdue & Upcoming Dues Lists */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
+        <Card className="flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-500" />
+              {data.overdueDues.length > 0 ? (
+                <AlertTriangle className="w-4 h-4 text-rose-500" />
+              ) : (
+                <CircleCheck
+                  className={`w-4 h-4 ${allCaughtUp ? 'text-emerald-500' : 'text-slate-400'}`}
+                />
+              )}
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Overdue Dues ({data.overdueDues.length})
+                Overdue Dues
+                {data.overdueDues.length > 0 && ` (${data.overdueDues.length})`}
               </h2>
             </div>
           </div>
 
-          {data.overdueDues.length === 0 ? (
+          {allCaughtUp ? (
+            <AllCaughtUp
+              today={data.today}
+              upcoming={data.upcomingDues30Days}
+              formatAmount={formatAmount}
+              formatDate={formatDate}
+            />
+          ) : data.overdueDues.length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400 py-4">
-              Nothing overdue right now.
+              No dues yet. Add an expense to start tracking them.
             </p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -497,6 +514,68 @@ export const DashboardPage: React.FC = () => {
         onClose={() => setPayTarget(null)}
         onSaved={() => void load()}
       />
+    </div>
+  );
+};
+
+/** Shown in the Overdue card when nothing is overdue: a short well-done, plus what's next. */
+const AllCaughtUp: React.FC<{
+  today: string;
+  /** Sorted by due date, soonest first. */
+  upcoming: UpcomingDueItem[];
+  formatAmount: (amount: number) => string;
+  formatDate: (date: string) => string;
+}> = ({ today, upcoming, formatAmount, formatDate }) => {
+  const next = upcoming[0];
+  const days = next ? diffDaysISO(next.dueDate, today) : 0;
+  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  const othersSameDay = next ? upcoming.filter((d) => d.dueDate === next.dueDate).length - 1 : 0;
+
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center gap-5 py-4">
+      <div className="flex flex-col items-center text-center">
+        <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
+          <Check className="w-6 h-6" strokeWidth={2.5} aria-hidden="true" />
+        </div>
+        <p className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          You're all caught up
+        </p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          Every due so far is taken care of.
+        </p>
+      </div>
+
+      {next ? (
+        <Link
+          to={`/expenses/${next.expenseId}`}
+          title={next.title}
+          className="w-full max-w-md flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-3 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <IconTile icon={next.expenseIcon} color={next.expenseColor} size="sm" />
+            <div className="min-w-0">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Next due {when} · {formatDate(next.dueDate)}
+              </p>
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-2">
+                {next.title}
+              </p>
+              {othersSameDay > 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  and {othersSameDay} more that day
+                </p>
+              )}
+            </div>
+          </div>
+          <span className="shrink-0 text-sm font-semibold font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
+            {formatAmount(next.remaining)}
+          </span>
+        </Link>
+      ) : (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Nothing due in the next 30 days either.
+        </p>
+      )}
     </div>
   );
 };
