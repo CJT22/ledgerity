@@ -45,6 +45,12 @@ export class SettingsRepo {
     }
     // "system" was removed in 2.3.0: anything but light means dark
     if (out.theme !== 'light') out.theme = 'dark';
+    // A locale saved before it was validated could break every page that formats money or dates
+    try {
+      new Intl.NumberFormat(String(out.locale));
+    } catch {
+      out.locale = DEFAULT_SETTINGS.locale;
+    }
     return out as unknown as Settings;
   }
 
@@ -530,9 +536,18 @@ export class IconImagesRepo {
     return row ? { mime: row.mime, base64: row.data_base64 } : undefined;
   }
 
-  /** Stores a picture unless one with the same id (so the same content) is already there. */
+  /**
+   * Stores a picture. If the same picture (same id) is already there, its upload time is renewed
+   * instead, so an old unused copy picked again in a form isn't pruned before the form is saved.
+   */
   insert(id: string, mime: string, base64: string): void {
-    this.db.run('INSERT OR IGNORE INTO icon_images (id, mime, data_base64) VALUES (?, ?, ?)', id, mime, base64);
+    this.db.run(
+      `INSERT INTO icon_images (id, mime, data_base64) VALUES (?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+      id,
+      mime,
+      base64
+    );
   }
 
   /** Pictures that some expense, income source or savings goal uses, for backups. */

@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE } from '../../components';
+import { renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -66,6 +66,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
   const [data, setData] = useState<IncomeSourceDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [tab, setTab] = useState<'past' | 'upcoming'>('past');
   const [allExpenses, setAllExpenses] = useState<ExpenseSummary[]>([]);
   const [linkPick, setLinkPick] = useState('');
@@ -91,8 +92,11 @@ export const IncomeSourceDetailPage: React.FC = () => {
       setData(detail);
       setAllExpenses(expenses);
       setNotFound(false);
-    } catch {
-      setNotFound(true);
+      setLoadError(null);
+    } catch (err) {
+      // Only a missing item is "not found"; anything else (e.g. the server is down) can be retried
+      setNotFound(isNotFoundError(err));
+      setLoadError(isNotFoundError(err) ? null : err);
     } finally {
       setLoading(false);
     }
@@ -134,6 +138,9 @@ export const IncomeSourceDetailPage: React.FC = () => {
 
   if (loading && !data) {
     return <div className="h-64 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse" />;
+  }
+  if (loadError && !isNotFoundError(loadError)) {
+    return <LoadError what="this income source" error={loadError} onRetry={load} />;
   }
   if (notFound || !data) {
     return (
@@ -270,8 +277,8 @@ export const IncomeSourceDetailPage: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">
+        <div className="min-w-0">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mb-1 break-words [overflow-wrap:anywhere]">
             <Link to="/income" className="hover:underline">
               Income
             </Link>{' '}
@@ -279,13 +286,13 @@ export const IncomeSourceDetailPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-3">
             <IconTile icon={source.icon} color={source.color} size="lg" />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{source.name}</h1>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">{source.name}</h1>
                 <StandingBadge summary={summary} />
                 {source.archived && <span className="text-xs text-slate-400 dark:text-slate-500">· Archived</span>}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words [overflow-wrap:anywhere]">
                 {KIND_LABELS[source.kind]}
                 {source.description ? ` · ${source.description}` : ''}
               </p>

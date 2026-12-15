@@ -3,6 +3,38 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.17.0] - 2026-12-15
+
+### Fixed
+- **Monthly add-on interest is now charged per month, whatever the due frequency.** A plan with twice-a-month, every-2-weeks or weekly dues was charged the monthly rate once per due instead of once per month. For example, 24 twice-a-month dues at 1% a month were charged 24% interest instead of 12%. The plan form now also says how many months the dues cover.
+- **Projections no longer count a payment twice or miss one.** If a due was paid partly before a projection started and partly during it, the whole amount was taken from the balance again, even though the earlier part is already in your starting balance. And if you paid part of a due during the projection, that part never left the balance; only what was still owed did. Now the balance drops by exactly what you paid during the projection, plus what is still owed.
+- **A part financed only in part shows everything that's left.** When an installment plan covers only some of a part's price (the rest paid in cash), the uncovered amount was missing from what's left to pay, and a cash payment toward it was wrongly taken off what the plan still owes.
+- **Old unpaid recurring fees now show on the Dashboard.** The Overdue Dues list only looked back 60 days, so a recurring fee unpaid for longer was counted on the expense but missing from the Dashboard.
+- **The Dashboard shows the current cutoff as readable dates** (e.g. "Dec 10 – Dec 24, 2026") instead of raw dates like 2026-12-10, and no longer shows "Projected at cutoff end: ₱0.00" when you have no projection.
+- **Settings → Upcoming Horizon can be typed into normally.** Clearing the box to type a new number used to save 12 straight away. It's now saved when you leave the box or press Enter.
+- **Switching the interest type in the plan form starts fresh.** A fixed interest amount such as ₱5,000 used to carry over as a 5,000% monthly rate.
+- Cutoff days that land on the same date after a weekend move (for example the 30th and the 1st) no longer create an empty cutoff period.
+- Uploading a picture that was used before and then removed could have it cleaned up before the form was saved. It's now kept like a new upload.
+- Exporting a projection whose name has no letters or numbers (e.g. only emoji) now gives the file a proper name.
+- **A page that can't load now says so.** If the server couldn't be reached, the Dashboard kept showing its loading placeholder forever. The Expenses, Income, Savings and Projections lists showed "No expenses yet" (or similar), which looked as if your data was gone. Detail pages said the item was "not found". Now each page says it couldn't load, says your data hasn't changed, and offers **Try again**. "Not found" is shown only when the item really doesn't exist.
+- **Notes on projection rows show amounts in your currency** (e.g. "Partially paid: ₱300.00" instead of "Partially paid: 300.00"), and their dates follow your date format. So does the date range in the "Can I afford it?" message about picking a date within the projection.
+
+### Changed
+- **Deleting a plan charge or a balance checkpoint now asks first.** Deleting a charge also deletes the payments logged toward it, and that used to happen in one click.
+- **Edits that would hide payments are refused, with an explanation.** You can't switch a part between one-time and recurring once payments are logged for it, or make a part on an installment plan recurring, and you can't shorten a plan below an installment that already has a payment. Before, those payments stopped counting anywhere without a word.
+- **Safety backups before an import, demo reset or erase now also cover data that only has savings goals.** If savings goals were the only thing you had, no safety backup was made.
+- Long names of expenses, income sources, savings goals and projections now wrap on their page header and in dialog titles instead of running off the screen on phones.
+
+### Security
+- Dates that don't exist, such as February 31, are now refused. They used to be accepted and silently turned into a date in the next month.
+- A language/region (locale) setting the app can't use is now refused, and one already saved, or found in an imported backup, falls back to the default. Before, a bad value could stop pages from loading.
+- Logging a payment "from savings" with a savings goal that doesn't exist now gets a clear error instead of a server error.
+
+### Upgrading
+- **Check installment plans with a monthly add-on rate and non-monthly dues.** Their interest, dues and totals are recalculated with the corrected formula and will be lower than before. Plans with monthly dues, a fixed interest amount or a known installment amount don't change. Payments you logged are not touched.
+- Projections may show slightly different balances where a due was paid partly before the projection started or partly during it (see Fixed).
+- No database or export format changes. Backups and JSON exports from earlier versions import as before.
+
 ## [2.16.0] - 2026-12-14
 
 ### Changed

@@ -4,7 +4,9 @@ import {
   computePlanDueKey,
   detachedGoalTarget,
   goalTarget,
+  partKindChangeProblem,
   planSavingsPurchase,
+  planTermShrinkProblem,
   releaseSeriesValues,
   savingsBalanceOn,
   todayISODate,
@@ -260,15 +262,12 @@ class MockApiClient implements ApiClient {
 
   async updatePart(id: string, patch: Partial<Part>): Promise<Part> {
     await this.delay();
-    let updated: Part | null = null;
-    const parts = this.state.parts.map((p) => {
-      if (p.id === id) {
-        updated = { ...p, ...patch, id };
-        return updated;
-      }
-      return p;
-    });
-    if (!updated) throw new Error('Part not found');
+    const existing = this.state.parts.find((p) => p.id === id);
+    if (!existing) throw new Error('Part not found');
+    const updated: Part = { ...existing, ...patch, id, expenseId: existing.expenseId };
+    const kindProblem = partKindChangeProblem(existing, updated.kind, this.state.plans, this.state.payments);
+    if (kindProblem) throw new Error(kindProblem);
+    const parts = this.state.parts.map((p) => (p.id === id ? updated : p));
     this.saveState({ ...this.state, parts });
     return deepClone(updated);
   }
@@ -319,15 +318,12 @@ class MockApiClient implements ApiClient {
     patch: Partial<InstallmentPlan>
   ): Promise<InstallmentPlan> {
     await this.delay();
-    let updated: InstallmentPlan | null = null;
-    const plans = this.state.plans.map((pl) => {
-      if (pl.id === id) {
-        updated = { ...pl, ...patch, id };
-        return updated;
-      }
-      return pl;
-    });
-    if (!updated) throw new Error('Installment plan not found');
+    const existing = this.state.plans.find((pl) => pl.id === id);
+    if (!existing) throw new Error('Installment plan not found');
+    const updated: InstallmentPlan = { ...existing, ...patch, id, expenseId: existing.expenseId };
+    const termProblem = planTermShrinkProblem(existing, updated.termCount, this.state.payments);
+    if (termProblem) throw new Error(termProblem);
+    const plans = this.state.plans.map((pl) => (pl.id === id ? updated : pl));
     this.saveState({ ...this.state, plans });
     return deepClone(updated);
   }

@@ -3,12 +3,28 @@
  * for "cleared" fields); the models store null and read it back as "absent".
  */
 import { z } from 'zod';
+import { DEFAULT_SETTINGS } from '../../../shared/defaults';
 import { ICON_IMAGE_ID_RE, isValidIcon, parseIconImageDataUrl } from '../../../shared/icons';
 
+/** A real calendar date: JS would silently turn 2026-02-31 into March 3, so check it round-trips. */
+const isRealDate = (s: string): boolean => {
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date like 2026-11-24')
-  .refine((s) => !Number.isNaN(new Date(`${s}T00:00:00`).getTime()), 'Invalid date');
+  .refine(isRealDate, 'Invalid date');
+/** A locale the runtime can format numbers and dates with (a bad one would break every page). */
+const isValidLocale = (s: string): boolean => {
+  try {
+    new Intl.NumberFormat(s);
+    return true;
+  } catch {
+    return false;
+  }
+};
 const money = z.number().int('Amounts must be whole centavos');
 const nonNegMoney = money.nonnegative();
 const id = z.string().min(1).max(200);
@@ -65,7 +81,7 @@ export const recurrenceRuleSchema = z
 
 const settingsBase = z.object({
   currencyCode: z.string().regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code'),
-  locale: text(35),
+  locale: text(35).refine(isValidLocale, 'Unknown locale'),
   dateFormat: text(40),
   theme: z.enum(['light', 'dark']),
   cutoffDays: z.array(z.number().int().min(1).max(31)).min(1).max(4),
@@ -79,6 +95,8 @@ const settingsBase = z.object({
 export const settingsPatchSchema = settingsBase.partial();
 /** Settings inside a backup file; older files (AI Studio demo) have no lanAccess. */
 const settingsInBackupSchema = settingsBase.extend({
+  // An unusable locale (e.g. hand-edited) falls back to the default instead of failing the import
+  locale: text(35).transform((l) => (isValidLocale(l) ? l : DEFAULT_SETTINGS.locale)),
   // "system" was removed in 2.3.0; such backups open in dark mode
   theme: z.enum(['light', 'dark', 'system']).transform((t) => (t === 'light' ? 'light' : 'dark')),
   lanAccess: z.boolean().default(false),

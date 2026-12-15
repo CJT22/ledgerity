@@ -7,6 +7,7 @@ import {
   ISODate,
   Money,
   Part,
+  PartKind,
   PartSummary,
   Payment,
   PlanScheduleResult,
@@ -48,6 +49,50 @@ export function getExpenseRelatedPayments(
     }
     return false;
   });
+}
+
+/**
+ * Why a part can't switch between one-time and recurring, or null if it can. Payments are tied
+ * to the kind they were logged for, so switching would leave them counting nowhere.
+ */
+export function partKindChangeProblem(
+  part: Part,
+  nextKind: PartKind,
+  plans: InstallmentPlan[],
+  payments: Payment[]
+): string | null {
+  if (nextKind === part.kind) return null;
+  const loggedAs = part.kind === 'recurring' ? 'recurring_occurrence' : 'part';
+  if (payments.some((p) => p.targetType === loggedAs && p.targetId === part.id)) {
+    return `"${part.name}" has payments logged. Delete them first, or add a new part instead of changing this one.`;
+  }
+  if (nextKind === 'recurring' && plans.some((pl) => pl.partAllocations.some((a) => a.partId === part.id))) {
+    return `"${part.name}" is on an installment plan. Remove it from the plan first.`;
+  }
+  return null;
+}
+
+/**
+ * Why a plan can't drop to `nextTermCount` installments, or null if it can. Payments logged on
+ * the installments that would disappear would otherwise stop counting anywhere.
+ */
+export function planTermShrinkProblem(
+  plan: InstallmentPlan,
+  nextTermCount: number,
+  payments: Payment[]
+): string | null {
+  if (nextTermCount >= plan.termCount) return null;
+  const prefix = `${plan.id}:`;
+  let highestPaid = 0;
+  for (const p of payments) {
+    if (p.targetType !== 'plan_due' || !p.targetId.startsWith(prefix)) continue;
+    const seq = Number(p.targetId.slice(prefix.length));
+    if (Number.isInteger(seq) && seq > highestPaid) highestPaid = seq;
+  }
+  if (highestPaid > nextTermCount) {
+    return `Installment #${highestPaid} already has a payment logged. Keep at least ${highestPaid} installments, or delete that payment first.`;
+  }
+  return null;
 }
 
 export function summarizeExpense(
@@ -236,8 +281,13 @@ export function summarizeExpense(
       const directPaid = relatedPayments
         .filter((p) => p.targetType === 'part' && p.targetId === part.id)
         .reduce((s, p) => s + p.amount, 0);
+      // A plan may finance only part of the price (e.g. some paid in cash at the store). Direct
+      // payments go toward that uncovered share; they don't reduce what the plan still owes.
+      const uncovered = Math.max(0, part.price - share.allocatedPrincipal);
+      const uncoveredRemaining = Math.max(0, uncovered - directPaid);
+      directPartRemaining += uncoveredRemaining;
       const paid = share.paidAllocated + directPaid;
-      const remaining = Math.max(0, share.remainingAllocated - directPaid);
+      const remaining = share.remainingAllocated + uncoveredRemaining;
       return {
         part,
         paid,

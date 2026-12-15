@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
-import { accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE } from '../../components';
+import { accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { SavingsGoalSummary } from '@shared/types';
 import { primaryBtn } from '../income/incomeLabels';
@@ -19,6 +19,7 @@ export const SavingsListPage: React.FC = () => {
   const navigate = useNavigate();
   const [summaries, setSummaries] = useState<SavingsGoalSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [showCompleted, setShowCompleted] = useState(true);
 
@@ -26,6 +27,9 @@ export const SavingsListPage: React.FC = () => {
     setLoading(true);
     try {
       setSummaries(await api.getSavingsGoals());
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
     } finally {
       setLoading(false);
     }
@@ -65,6 +69,15 @@ export const SavingsListPage: React.FC = () => {
     };
   }, [summaries]);
 
+
+  if (loadError && !loading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Savings</h1>
+        <LoadError what="your savings goals" error={loadError} onRetry={load} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">

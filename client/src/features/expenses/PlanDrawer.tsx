@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
 import { DateInput, Drawer, MoneyInput } from '../../components';
 import { useApp } from '../../context/AppContext';
-import { buildSchedule, todayISODate } from '@shared/domain';
+import { buildSchedule, planTermMonths, todayISODate } from '@shared/domain';
 import {
   InstallmentPlan,
   InterestMode,
@@ -386,7 +386,15 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
             </label>
             <select
               value={interestMode}
-              onChange={(e) => setInterestMode(e.target.value as InterestMode)}
+              onChange={(e) => {
+                // The value means something different in each mode (a % or an amount), so
+                // don't carry it over: a ₱5,000 fixed interest would become a 5,000% rate
+                const mode = e.target.value as InterestMode;
+                setInterestMode(mode);
+                setInterestValue(
+                  plan && mode === plan.interestMode ? plan.interestValue : mode === 'add_on_rate' ? 0.5 : 0
+                );
+              }}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             >
               <option value="none">0% (No interest)</option>
@@ -409,6 +417,12 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
                 onChange={(e) => setInterestValue(Math.max(0, Number(e.target.value) || 0))}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-num tabular-nums text-slate-900 dark:text-slate-100"
               />
+              {frequency !== 'monthly' && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Charged per month: {termCount} {frequency === 'semi_monthly' ? 'twice-a-month' : frequency === 'biweekly' ? 'every-2-weeks' : 'weekly'} dues
+                  are about {Math.round(planTermMonths(termCount, frequency) * 10) / 10} months.
+                </p>
+              )}
             </div>
           )}
 

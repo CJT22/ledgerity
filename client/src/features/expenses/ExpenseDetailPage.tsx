@@ -44,6 +44,8 @@ import {
   StatCard,
   StatusBadge,
   CHART_CURVE,
+  isNotFoundError,
+  LoadError,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { computePlanDueKey, formatShortDate, todayISODate } from '@shared/domain';
@@ -81,6 +83,7 @@ export const ExpenseDetailPage: React.FC = () => {
 
   const [detail, setDetail] = useState<ExpenseDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const [editExpenseOpen, setEditExpenseOpen] = useState(false);
   const [partDrawerOpen, setPartDrawerOpen] = useState(false);
@@ -119,8 +122,10 @@ export const ExpenseDetailPage: React.FC = () => {
     try {
       const data = await api.getExpense(id);
       setDetail(data);
-    } catch {
-      setDetail(null);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
+      if (isNotFoundError(err)) setDetail(null);
     } finally {
       setLoading(false);
     }
@@ -150,6 +155,10 @@ export const ExpenseDetailPage: React.FC = () => {
         </div>
       </div>
     );
+  }
+
+  if (loadError && !isNotFoundError(loadError)) {
+    return <LoadError what="this expense" error={loadError} onRetry={load} />;
   }
 
   if (!detail) {
@@ -361,8 +370,8 @@ export const ExpenseDetailPage: React.FC = () => {
     <div className="space-y-6">
       {/* Breadcrumb & Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">
+        <div className="min-w-0">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mb-1 break-words [overflow-wrap:anywhere]">
             <Link to="/expenses" className="hover:underline">
               Expenses
             </Link>{' '}
@@ -370,9 +379,9 @@ export const ExpenseDetailPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-3">
             <IconTile icon={expense.icon} color={expense.color} size="lg" />
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
                   {expense.name}
                 </h1>
                 <StatusBadge status={summary.status} />
@@ -1186,6 +1195,16 @@ export const ExpenseDetailPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={async () => {
+                                    const ok = await confirm({
+                                      title: `Delete charge "${ch.reason}"?`,
+                                      message:
+                                        chPaid > 0
+                                          ? `The ${formatAmount(chPaid)} logged as paid toward it will be deleted too.`
+                                          : 'It will no longer count toward this plan.',
+                                      confirmLabel: 'Delete charge',
+                                      destructive: true,
+                                    });
+                                    if (!ok) return;
                                     await api.deletePlanCharge(sched.plan.id, ch.id);
                                     toast('Charge removed');
                                     void load();

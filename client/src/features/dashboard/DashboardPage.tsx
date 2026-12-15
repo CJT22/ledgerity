@@ -26,6 +26,7 @@ import {
   StatCard,
   StatusBadge,
   CHART_CURVE,
+  LoadError,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { diffDaysISO, formatShortDate } from '@shared/domain';
@@ -37,6 +38,7 @@ export const DashboardPage: React.FC = () => {
 
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [payTarget, setPayTarget] = useState<PaymentDraftTarget | null>(null);
 
   const load = useCallback(async () => {
@@ -44,6 +46,9 @@ export const DashboardPage: React.FC = () => {
     try {
       const res = await api.getDashboard();
       setData(res);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
     } finally {
       setLoading(false);
     }
@@ -64,6 +69,15 @@ export const DashboardPage: React.FC = () => {
     });
   };
 
+
+  if (loadError && !loading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Dashboard</h1>
+        <LoadError what="the dashboard" error={loadError} onRetry={load} />
+      </div>
+    );
+  }
   if (loading || !data) {
     return (
       <div className="space-y-6">
@@ -155,11 +169,17 @@ export const DashboardPage: React.FC = () => {
           tone="positive"
           subtext={
             <span>
-              {data.nextPaydayDate ? `${formatDate(data.nextPaydayDate)} · ` : ''}
-              Projected at cutoff end:{' '}
-              <strong className="font-mono-num tabular-nums text-slate-700 dark:text-slate-200">
-                {formatAmount(data.moneyLeftThisCutoff)}
-              </strong>
+              {data.nextPaydayDate ? formatDate(data.nextPaydayDate) : ''}
+              {/* Without a projection there's no balance to project, so don't show a made-up 0 */}
+              {data.activeProjection && (
+                <>
+                  {data.nextPaydayDate ? ' · ' : ''}
+                  Projected at cutoff end:{' '}
+                  <strong className="font-mono-num tabular-nums text-slate-700 dark:text-slate-200">
+                    {formatAmount(data.moneyLeftThisCutoff)}
+                  </strong>
+                </>
+              )}
             </span>
           }
         />

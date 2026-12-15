@@ -49,9 +49,7 @@ export function getCutoffPeriods(
     for (const d of days) {
       const raw = clampDayInMonth(year, month, d);
       const adjusted = adjustWeekend(raw, weekendRule);
-      if (paydays.length === 0 || paydays[paydays.length - 1] !== adjusted) {
-        paydays.push(adjusted);
-      }
+      paydays.push(adjusted);
     }
     month += 1;
     if (month >= 12) {
@@ -60,11 +58,13 @@ export function getCutoffPeriods(
     }
   }
 
-  paydays.sort();
+  // Weekend moves can land two cutoff days on the same date out of order: sort, then drop
+  // repeats, or a zero-length period would appear
+  const uniquePaydays = [...new Set(paydays)].sort();
   const periods: CutoffPeriodDef[] = [];
-  for (let i = 0; i < paydays.length - 1; i++) {
-    const pStart = paydays[i];
-    const nextPayday = paydays[i + 1];
+  for (let i = 0; i < uniquePaydays.length - 1; i++) {
+    const pStart = uniquePaydays[i];
+    const nextPayday = uniquePaydays[i + 1];
     const pEnd = addDaysISO(nextPayday, -1);
     if (pEnd < from) continue;
     if (pStart > to) break;

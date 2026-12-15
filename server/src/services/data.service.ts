@@ -112,7 +112,8 @@ export class DataService {
       current.expenses.length > 0 ||
       current.payments.length > 0 ||
       current.projections.length > 0 ||
-      current.incomeSources.length > 0;
+      current.incomeSources.length > 0 ||
+      current.savingsGoals.length > 0;
     if (hasData) this.backups.create('pre-restore');
     this.m.replaceState(state);
     return this.m.loadState();

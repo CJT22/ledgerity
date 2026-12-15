@@ -34,6 +34,16 @@ const DATE_FORMATS = [
   { format: 'MM/dd/yyyy', label: 'MM/dd/yyyy (11/24/2026)' },
 ];
 
+/** When a backup was saved, in the user's locale (falling back to the browser's if it's unusable). */
+function formatBackupTime(iso: string, locale: string): string {
+  const opts: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+  try {
+    return new Date(iso).toLocaleString(locale, opts);
+  } catch {
+    return new Date(iso).toLocaleString(undefined, opts);
+  }
+}
+
 function triggerDownload(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -61,6 +71,24 @@ export const SettingsPage: React.FC = () => {
   // Keep the cutoff text box in sync when settings change elsewhere (restore, reset, ...)
   const cutoffKey = settings.cutoffDays.join(', ');
   useEffect(() => setCutoffInput(cutoffKey), [cutoffKey]);
+
+  // The horizon box is saved when you leave it, so clearing it to type a new number doesn't
+  // save a fallback value on every keystroke
+  const [horizonInput, setHorizonInput] = useState(String(settings.upcomingHorizonMonths));
+  useEffect(() => setHorizonInput(String(settings.upcomingHorizonMonths)), [settings.upcomingHorizonMonths]);
+  const commitHorizon = async () => {
+    const n = Number.parseInt(horizonInput, 10);
+    if (!Number.isFinite(n) || n < 1) {
+      setHorizonInput(String(settings.upcomingHorizonMonths));
+      return;
+    }
+    const months = Math.min(60, n);
+    setHorizonInput(String(months));
+    if (months !== settings.upcomingHorizonMonths) {
+      await updateSettings({ upcomingHorizonMonths: months });
+      toast('Upcoming horizon saved');
+    }
+  };
 
   const loadDataInfo = useCallback(async () => {
     if (!persistent) return;
@@ -148,7 +176,7 @@ export const SettingsPage: React.FC = () => {
   const handleRestore = async (b: BackupInfo) => {
     const ok = await confirm({
       title: 'Restore this backup?',
-      message: `All current data will be replaced with the backup from ${new Date(b.createdAt).toLocaleString()}.${safetyNote}`,
+      message: `All current data will be replaced with the backup from ${formatBackupTime(b.createdAt, settings.locale)}.${safetyNote}`,
       confirmLabel: 'Restore backup',
       destructive: true,
     });
@@ -364,12 +392,12 @@ export const SettingsPage: React.FC = () => {
                 type="number"
                 min={1}
                 max={60}
-                value={settings.upcomingHorizonMonths}
-                onChange={(e) =>
-                  void updateSettings({
-                    upcomingHorizonMonths: Math.max(1, Math.min(60, Number(e.target.value) || 12)),
-                  })
-                }
+                value={horizonInput}
+                onChange={(e) => setHorizonInput(e.target.value)}
+                onBlur={() => void commitHorizon()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                }}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-num tabular-nums text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -488,10 +516,7 @@ export const SettingsPage: React.FC = () => {
                         className="border-b border-slate-100 dark:border-slate-800/60 last:border-0"
                       >
                         <td className="py-2 pr-3 text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                          {new Date(b.createdAt).toLocaleString(settings.locale, {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          })}
+                          {formatBackupTime(b.createdAt, settings.locale)}
                         </td>
                         <td className="py-2 pr-3">
                           <span

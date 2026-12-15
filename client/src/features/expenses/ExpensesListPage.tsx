@@ -10,6 +10,7 @@ import {
   ProgressBar,
   StatCard,
   StatusBadge,
+  LoadError,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { todayISODate } from '@shared/domain';
@@ -22,6 +23,7 @@ export const ExpensesListPage: React.FC = () => {
 
   const [summaries, setSummaries] = useState<ExpenseSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | ExpenseStatus>('all');
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState('');
@@ -32,6 +34,9 @@ export const ExpensesListPage: React.FC = () => {
     try {
       const list = await api.getExpenses();
       setSummaries(list);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
     } finally {
       setLoading(false);
     }
@@ -67,6 +72,15 @@ export const ExpensesListPage: React.FC = () => {
     };
   }, [summaries, showArchived]);
 
+
+  if (loadError && !loading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Expenses</h1>
+        <LoadError what="your expenses" error={loadError} onRetry={load} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
       {/* Top Bar */}

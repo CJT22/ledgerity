@@ -29,6 +29,22 @@ export function getPlanDueStatus(
   return 'upcoming';
 }
 
+/** Dues in a year for each plan frequency. */
+const DUES_PER_YEAR: Record<InstallmentPlan['frequency'], number> = {
+  monthly: 12,
+  semi_monthly: 24,
+  biweekly: 26,
+  weekly: 52,
+};
+
+/**
+ * How many months a plan of `termCount` dues runs, for a monthly add-on rate: 12 monthly dues
+ * are 12 months, but 24 twice-a-month dues are also 12 months (not 24).
+ */
+export function planTermMonths(termCount: number, frequency: InstallmentPlan['frequency']): number {
+  return (termCount * 12) / (DUES_PER_YEAR[frequency] ?? 12);
+}
+
 /** Semi-monthly dues follow the first due date: e.g. first due on the 5th → 5th & 20th. */
 export function semiMonthlyDays(firstDueDate: ISODate): number[] {
   const day = Number(firstDueDate.slice(8, 10)) || 1;
@@ -108,8 +124,10 @@ export function buildSchedule(
   if (plan.interestMode === 'fixed_amount') {
     totalInterest = Math.max(0, Math.round(plan.interestValue || 0));
   } else if (plan.interestMode === 'add_on_rate') {
-    // interestValue is monthly % (e.g. 0.5 means 0.5%)
-    totalInterest = Math.round(remainingPrincipal * ((plan.interestValue || 0) / 100) * termCount);
+    // interestValue is a MONTHLY % (e.g. 0.5 means 0.5%), charged for the months the plan runs
+    totalInterest = Math.round(
+      remainingPrincipal * ((plan.interestValue || 0) / 100) * planTermMonths(termCount, plan.frequency)
+    );
   } else if (plan.interestMode === 'from_installment_amount') {
     const inst = Math.max(0, Math.round(plan.installmentAmount || 0));
     totalInterest = Math.max(0, inst * termCount - remainingPrincipal);

@@ -7,6 +7,8 @@ import {
   expand,
   getCutoffPeriods,
   normalizeRecurrence,
+  partKindChangeProblem,
+  planTermShrinkProblem,
   releaseSeriesValues,
   runProjection,
   startTotalOf,
@@ -161,6 +163,15 @@ describe('installment schedule', () => {
     expect(amounts.size).toBe(1);
   });
 
+  it('add-on rate is monthly: twice-a-month and weekly plans pay for the months they run', () => {
+    const p = { principal: 1_200_000, interestMode: 'add_on_rate' as const, interestValue: 1 };
+    // 12 months at 1% a month = 12% whatever the due frequency
+    expect(buildSchedule(basePlan({ ...p, termCount: 12, frequency: 'monthly' })).totalInterest).toBe(144_000);
+    expect(buildSchedule(basePlan({ ...p, termCount: 24, frequency: 'semi_monthly' })).totalInterest).toBe(144_000);
+    expect(buildSchedule(basePlan({ ...p, termCount: 26, frequency: 'biweekly' })).totalInterest).toBe(144_000);
+    expect(buildSchedule(basePlan({ ...p, termCount: 52, frequency: 'weekly' })).totalInterest).toBe(144_000);
+  });
+
   it('from installment amount: derives interest from the monthly payment, after down payment', () => {
     const plan = basePlan({
       principal: 85_000_000,
@@ -223,6 +234,64 @@ describe('expense summary', () => {
     );
     expect(pc.costOfFinancing).toBe(378_000 + 100_000 + 50_000); // interest + fee + late fee
   });
+
+  it('counts the share of a part a plan does not cover, and cash paid toward it', () => {
+    const exp: Expense = { id: 'e', name: 'Phone', icon: '📱', color: '#000', archived: false };
+    const part: Part = {
+      id: 'ph',
+      expenseId: 'e',
+      name: 'Phone',
+      kind: 'one_time',
+      isPlanned: false,
+      price: 100_000,
+      paymentMode: 'installment',
+    };
+    // 60,000 financed, 40,000 to pay in cash
+    const plan = basePlan({
+      id: 'pl',
+      expenseId: 'e',
+      principal: 60_000,
+      termCount: 3,
+      firstDueDate: '2027-01-15',
+      partAllocations: [{ partId: 'ph', amount: 60_000 }],
+    });
+    const settings = { upcomingHorizonMonths: 12 };
+    const before = summarizeExpense(exp, [part], [plan], [], settings, '2026-12-01');
+    expect(before.partSummaries[0].remaining).toBe(100_000);
+    expect(before.remainingCommitted).toBe(100_000);
+
+    const cash: Payment = { id: 'c', date: '2026-12-01', amount: 40_000, targetType: 'part', targetId: 'ph' };
+    const after = summarizeExpense(exp, [part], [plan], [cash], settings, '2026-12-01');
+    expect(after.partSummaries[0].paid).toBe(40_000);
+    expect(after.partSummaries[0].remaining).toBe(60_000); // the plan still owes all of its dues
+    expect(after.remainingCommitted).toBe(60_000);
+    expect(after.trueTotal).toBe(100_000);
+  });
+});
+
+describe('expense edit guards', () => {
+  const part: Part = { id: 'p', expenseId: 'e', name: 'Insurance', kind: 'recurring', isPlanned: false, price: 1_000, paymentMode: null };
+  const paid: Payment = { id: 'x', date: '2026-01-01', amount: 1_000, targetType: 'recurring_occurrence', targetId: 'p' };
+
+  it('refuses to switch a part kind when payments were logged for the old kind', () => {
+    expect(partKindChangeProblem(part, 'one_time', [], [paid])).toMatch(/payments logged/);
+    expect(partKindChangeProblem(part, 'one_time', [], [])).toBeNull();
+    expect(partKindChangeProblem(part, 'recurring', [], [paid])).toBeNull();
+  });
+
+  it('refuses to make a part on an installment plan recurring', () => {
+    const oneTime: Part = { ...part, kind: 'one_time', paymentMode: 'installment' };
+    const plan = basePlan({ partAllocations: [{ partId: 'p', amount: 1_000 }] });
+    expect(partKindChangeProblem(oneTime, 'recurring', [plan], [])).toMatch(/installment plan/);
+  });
+
+  it('refuses to drop installments that already have payments', () => {
+    const plan = basePlan({ id: 'pl', termCount: 12 });
+    const pay = (seq: number): Payment => ({ id: `p${seq}`, date: '2026-01-01', amount: 1, targetType: 'plan_due', targetId: `pl:${seq}` });
+    expect(planTermShrinkProblem(plan, 6, [pay(1), pay(8)])).toMatch(/#8/);
+    expect(planTermShrinkProblem(plan, 8, [pay(1), pay(8)])).toBeNull();
+    expect(planTermShrinkProblem(plan, 24, [pay(12)])).toBeNull();
+  });
 });
 
 describe('projection engine', () => {
@@ -278,6 +347,40 @@ describe('projection engine', () => {
     expect(early.effectiveAmount).toBe(0);
     expect(early.skipped).toBe(true);
     expect(r.summary.endBalance).toBe(1_000_000 - 100_000); // only due #3
+  });
+
+  it('deducts only what was paid inside the range for a due paid partly before the start', () => {
+    // Due #1 paid; due #2 (Dec 15) paid 40,000 on Nov 30 (in the start balance) and 60,000 on Dec 10
+    const r = run([
+      { id: 'a', date: '2026-11-15', amount: 100_000, targetType: 'plan_due', targetId: 'pl:1' },
+      { id: 'b', date: '2026-11-30', amount: 40_000, targetType: 'plan_due', targetId: 'pl:2' },
+      { id: 'c', date: '2026-12-10', amount: 60_000, targetType: 'plan_due', targetId: 'pl:2' },
+    ]);
+    const due2 = r.rows.find((x) => x.linkedSourceId === 'pl:2')!;
+    expect(due2.effectiveDate).toBe('2026-12-10');
+    expect(due2.effectiveAmount).toBe(60_000);
+    expect(r.summary.endBalance).toBe(1_000_000 - 60_000 - 100_000);
+  });
+
+  it('keeps a partial payment made during the projection in the balance', () => {
+    // Due #2 (Dec 15): 30,000 paid on Dec 5, 70,000 still owed. Both leave the balance.
+    const r = run([
+      { id: 'a', date: '2026-11-15', amount: 100_000, targetType: 'plan_due', targetId: 'pl:1' },
+      { id: 'b', date: '2026-12-05', amount: 30_000, targetType: 'plan_due', targetId: 'pl:2' },
+    ]);
+    const due2 = r.rows.find((x) => x.linkedSourceId === 'pl:2')!;
+    expect(due2.effectiveAmount).toBe(100_000);
+    expect(r.summary.endBalance).toBe(1_000_000 - 100_000 - 100_000);
+  });
+
+  it('writes amounts in row notes in the chosen currency', () => {
+    const payments: Payment[] = [
+      { id: 'a', date: '2026-11-15', amount: 100_000, targetType: 'plan_due', targetId: 'pl:1' },
+      { id: 'b', date: '2026-12-05', amount: 30_000, targetType: 'plan_due', targetId: 'pl:2' },
+    ];
+    const usd = { ...settings, currencyCode: 'USD', locale: 'en-US', dateFormat: 'yyyy-MM-dd' };
+    const r = runProjection(proj, [], [], [], [], { expenses: [exp], parts: [part], plans: [plan], payments }, usd, '2026-12-01');
+    expect(r.rows.find((x) => x.linkedSourceId === 'pl:2')!.note).toBe('Partially paid: $300.00');
   });
 
   it('honours exclusions keyed by the original due date', () => {

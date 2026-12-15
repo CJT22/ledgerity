@@ -206,7 +206,7 @@ export function checkAffordabilityForState(
   for (const p of purchases) {
     if (p.date < proj.startDate || p.date > proj.endDate) {
       throw new BadRequestError(
-        `Pick a date within ${proj.name} (${formatDisplayDate(proj.startDate)} to ${formatDisplayDate(proj.endDate)})`
+        `Pick a date within ${proj.name} (${formatDisplayDate(proj.startDate, state.settings.dateFormat)} to ${formatDisplayDate(proj.endDate, state.settings.dateFormat)})`
       );
     }
   }
@@ -311,9 +311,10 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
   );
 
   let moneyLeftThisCutoff = totalBalance;
-  let currentCutoffLabel = 'Current cutoff';
+  let currentCutoffLabel = currentPeriod
+    ? `${formatDisplayDate(currentPeriod.startDate, 'MMM d')} – ${formatDisplayDate(currentPeriod.endDate, 'MMM d, yyyy')}`
+    : 'Current cutoff';
   if (activeProjection && currentPeriod) {
-    currentCutoffLabel = `${currentPeriod.startDate} – ${currentPeriod.endDate}`;
     const matchedGroup = activeProjection.cutoffGroups.find(
       (g) => today >= g.startDate && today <= g.endDate
     );
@@ -392,7 +393,8 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
 
     for (const part of expParts) {
       if (part.isPlanned || part.kind !== 'recurring' || !part.recurrence) continue;
-      const occs = expand(part.recurrence, addDaysISO(today, -60), thirtyDaysOut);
+      // From the first date, like the expense's own overdue count, so old unpaid dates still show
+      const occs = expand(part.recurrence, part.recurrence.startDate, thirtyDaysOut);
       for (const occ of occs) {
         const paid = expPayments
           .filter(

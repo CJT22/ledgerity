@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
-import { Card, EmptyState, StatCard, CHART_CURVE } from '../../components';
+import { Card, EmptyState, StatCard, CHART_CURVE, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { ProjectionResult } from '@shared/types';
 import { ProjectionFormModal } from './ProjectionFormModal';
@@ -14,6 +14,7 @@ export const ProjectionsListPage: React.FC = () => {
 
   const [projections, setProjections] = useState<ProjectionResult[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -22,6 +23,9 @@ export const ProjectionsListPage: React.FC = () => {
     try {
       const list = await api.getProjections();
       setProjections(list);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
     } finally {
       setLoading(false);
     }
@@ -74,6 +78,15 @@ export const ProjectionsListPage: React.FC = () => {
   const baseline = projections.find((p) => !p.projection.parentProjectionId) ?? projections[0];
   const scenarioCount = projections.filter((p) => Boolean(p.projection.parentProjectionId)).length;
 
+
+  if (loadError && !loading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Projections</h1>
+        <LoadError what="your projections" error={loadError} onRetry={load} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
       {/* Top Bar */}

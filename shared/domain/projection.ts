@@ -23,6 +23,7 @@ import {
 import { allocateAdvances } from './advance';
 import { getCutoffPeriods } from './cutoff';
 import { addDaysISO, formatDisplayDate, todayISODate } from './date';
+import { formatMoney } from './money';
 import { getExpenseRelatedPayments } from './expense';
 import { expandIncomeSchedule, IncomeContext, incomeFlowSign } from './income';
 import { buildSchedule, computePlanDueKey } from './installment';
@@ -45,13 +46,19 @@ const RECURRING_OVERDUE_LOOKBACK_DAYS = 366;
 /** Safety cap on the daily timeline (about 10 years). */
 const MAX_TIMELINE_DAYS = 3700;
 
+/**
+ * Settings the projection engine reads. Display preferences are optional (tests and older callers
+ * leave them out) and fall back to the app defaults; they only shape the text of row notes.
+ */
+export type ProjectionSettings = Pick<Settings, 'cutoffDays' | 'defaultWeekendRule'> &
+  Partial<Pick<Settings, 'currencyCode' | 'locale' | 'dateFormat'>>;
+
 const TYPE_SORT_ORDER: Record<ProjectionRow['type'], number> = {
   add: 0,
   minus: 1,
   adjustment: 2,
 };
 
-/** Starting balance of a projection: the sum of its start sources. */
 /**
  * After a series changes, drop a date's own amount or note when it only repeated the old series
  * value, so that date follows the series again. Returns the same object when nothing changes.
@@ -72,6 +79,7 @@ export function releaseSeriesValues(
   };
 }
 
+/** Starting balance of a projection: the sum of its start sources. */
 export function startTotalOf(projection: Pick<Projection, 'startSources'>): Money {
   return projection.startSources.reduce((s, src) => s + src.amount, 0);
 }
@@ -83,7 +91,7 @@ export function runProjection(
   exclusions: LinkedExclusion[],
   checkpoints: BalanceCheckpoint[],
   expensesContext: ExpensesContext,
-  settings: Pick<Settings, 'cutoffDays' | 'defaultWeekendRule'>,
+  settings: ProjectionSettings,
   today: ISODate = todayISODate(),
   advances: InstallmentAdvance[] = []
 ): ProjectionResult {
@@ -103,6 +111,10 @@ export function runProjection(
   for (const ex of projExclusions) {
     exclusionSet.add(`${ex.sourceType}::${ex.sourceId}::${ex.occurrenceDate}`);
   }
+
+  // Amounts and dates written into row notes, in the user's currency and date format
+  const noteMoney = (cents: Money) => formatMoney(cents, settings.currencyCode, settings.locale);
+  const noteDate = (iso: ISODate) => formatDisplayDate(iso, settings.dateFormat);
 
   const startTotal = startTotalOf(projection);
   const countSavings = Boolean(projection.includeSavings && expensesContext.savings);
@@ -225,18 +237,23 @@ export function runProjection(
         const fromSavings = countSavings
           ? args.payments.filter((p) => p.savingsGoalId).reduce((s, p) => s + p.amount, 0)
           : 0;
+        // Cash paid on dates inside the projection: it leaves the balance here. Payments before
+        // the start are already reflected in the start balance and must not be deducted again.
+        const paidInRangeCash = args.payments
+          .filter((p) => inRange(p.date) && !(countSavings && p.savingsGoalId))
+          .reduce((s, p) => s + p.amount, 0);
         const effectiveAmount =
-          excluded || alreadyInStartBalance ? 0 : isPaid ? Math.max(0, args.paid - fromSavings) : remaining;
+          excluded || alreadyInStartBalance ? 0 : isPaid ? paidInRangeCash : remaining + paidInRangeCash;
 
         let note: string | undefined;
         if (fromSavings > 0 && !alreadyInStartBalance) {
-          note = `${(fromSavings / 100).toFixed(2)} paid from savings`;
+          note = `${noteMoney(fromSavings)} paid from savings`;
         } else if (alreadyInStartBalance && lastPayDate) {
-          note = `Paid ${formatDisplayDate(lastPayDate)}, before this projection started (already in start balance)`;
+          note = `Paid ${noteDate(lastPayDate)}, before this projection started (already in start balance)`;
         } else if (carriedOver) {
-          note = `Overdue since ${formatDisplayDate(args.dueDate)}, carried over`;
+          note = `Overdue since ${noteDate(args.dueDate)}, carried over`;
         } else if (args.paid > 0 && !isPaid) {
-          note = `Partially paid: ${(args.paid / 100).toFixed(2)}`;
+          note = `Partially paid: ${noteMoney(args.paid)}`;
         }
 
         rawRows.push({
@@ -323,11 +340,11 @@ export function runProjection(
           const seqs = claim.dues.map((d) => `${d.seq}/${plan.termCount}`).join(', ');
 
           const notes: string[] = [];
-          if (carried) notes.push(`Planned for ${formatDisplayDate(claim.date)}, before this projection started`);
+          if (carried) notes.push(`Planned for ${noteDate(claim.date)}, before this projection started`);
           if (claim.dues.length > 0) {
             notes.push(
               `Covers ${claim.dues
-                .map((d) => `${d.seq}/${plan.termCount} (due ${formatDisplayDate(d.dueDate, 'MMM d, yyyy')})`)
+                .map((d) => `${d.seq}/${plan.termCount} (due ${noteDate(d.dueDate)})`)
                 .join(', ')}`
             );
           }
@@ -735,7 +752,7 @@ export function checkAffordability(
   exclusions: LinkedExclusion[],
   checkpoints: BalanceCheckpoint[],
   expensesContext: ExpensesContext,
-  settings: Pick<Settings, 'cutoffDays' | 'defaultWeekendRule'>,
+  settings: ProjectionSettings,
   purchases: AffordabilityPurchase[],
   useSavings = true,
   today: ISODate = todayISODate(),

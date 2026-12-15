@@ -1074,3 +1074,47 @@ describe('Icons API', () => {
     expect(after.iconImages.map((i: any) => i.id)).toEqual([realId]);
   });
 });
+
+describe('REST API: keeping data consistent', () => {
+  let t: Awaited<ReturnType<typeof startServer>>;
+  beforeAll(async () => {
+    t = await startServer(':memory:');
+  });
+  afterAll(() => t.close());
+
+  it('rejects dates that do not exist instead of rolling them over', async () => {
+    const res = await t.call('POST', '/checkpoints', { projectionId: 'proj_main', date: '2026-02-31', actualBalance: 0 });
+    expect(res.status).toBe(400);
+    const ok = await t.call('POST', '/checkpoints', { projectionId: 'proj_main', date: '2028-02-29', actualBalance: 0 });
+    expect(ok.status).toBe(201);
+  });
+
+  it('rejects a locale that would break formatting', async () => {
+    expect((await t.call('PATCH', '/settings', { locale: 'not a locale!' })).status).toBe(400);
+    expect((await t.call('PATCH', '/settings', { locale: 'en-US' })).data.locale).toBe('en-US');
+  });
+
+  it('refuses to switch a part with logged payments to another kind', async () => {
+    // The Game Pass part is recurring and has payments in the demo data
+    const res = await t.call('PATCH', '/parts/part_gamepass', { kind: 'one_time', paymentMode: 'full' });
+    expect(res.status).toBe(400);
+    expect(res.data.error).toMatch(/payments logged/);
+  });
+
+  it('refuses to shorten a plan below an installment that has a payment', async () => {
+    const res = await t.call('PATCH', '/plans/plan_pc', { termCount: 1 });
+    expect(res.status).toBe(400);
+    expect((await t.call('PATCH', '/plans/plan_pc', { termCount: 18 })).status).toBe(200);
+  });
+
+  it('answers 400, not a server error, for a payment from a savings goal that does not exist', async () => {
+    const res = await t.call('POST', '/payments', {
+      date: TODAY,
+      amount: 100,
+      targetType: 'part',
+      targetId: 'part_case',
+      savingsGoalId: 'sav_missing',
+    });
+    expect(res.status).toBe(400);
+  });
+});

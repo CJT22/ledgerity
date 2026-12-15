@@ -31,6 +31,8 @@ import {
   MoneyInput,
   StatCard,
   CHART_CURVE,
+  isNotFoundError,
+  LoadError,
 } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
@@ -70,6 +72,7 @@ export const ProjectionDetailPage: React.FC = () => {
 
   const [result, setResult] = useState<ProjectionResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [viewMode, setViewMode] = useState<'cutoff' | 'ledger'>('cutoff');
   const [rowFilter, setRowFilter] = useState<RowFilter>('all');
 
@@ -105,8 +108,10 @@ export const ProjectionDetailPage: React.FC = () => {
       setResult(res);
       setStartNoteDraft(res.projection.startNote ?? '');
       setEndNoteDraft(res.projection.endNote ?? '');
-    } catch {
-      setResult(null);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
+      if (isNotFoundError(err)) setResult(null);
     } finally {
       setLoading(false);
     }
@@ -143,6 +148,10 @@ export const ProjectionDetailPage: React.FC = () => {
         <div className="h-72 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse" />
       </div>
     );
+  }
+
+  if (loadError && !isNotFoundError(loadError)) {
+    return <LoadError what="this projection" error={loadError} onRetry={load} />;
   }
 
   if (!result) {
@@ -199,7 +208,7 @@ export const ProjectionDetailPage: React.FC = () => {
   const handleExportCsv = async () => {
     const csv = await api.exportProjectionCsv(projection.id);
     downloadTextFile(
-      `${projection.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`,
+      `${projection.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'projection'}.csv`,
       csv
     );
     toast('CSV exported');
@@ -347,6 +356,13 @@ export const ProjectionDetailPage: React.FC = () => {
     onRemoveAdvanceDate: (row) => void handleRemoveAdvanceDate(row),
     onEditScheduleDate: (row) => setEditingScheduleRow(row),
     onDeleteCheckpoint: async (checkpointId) => {
+      const ok = await confirm({
+        title: 'Remove this balance checkpoint?',
+        message: 'Balances after this date will be projected from the items again instead of from the balance you entered.',
+        confirmLabel: 'Remove',
+        destructive: true,
+      });
+      if (!ok) return;
       await api.deleteCheckpoint(checkpointId);
       toast('Checkpoint removed');
       void load();
@@ -369,15 +385,15 @@ export const ProjectionDetailPage: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">
+        <div className="min-w-0">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mb-1 break-words [overflow-wrap:anywhere]">
             <Link to="/projections" className="hover:underline">
               Projections
             </Link>{' '}
             / <span>{projection.name}</span>
           </div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
               {projection.name}
             </h1>
             <button

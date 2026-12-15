@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { computePlanDueKey, detachedGoalTarget, getExpenseRelatedPayments } from '../../../shared/domain';
+import {
+  computePlanDueKey,
+  detachedGoalTarget,
+  getExpenseRelatedPayments,
+  partKindChangeProblem,
+  planTermShrinkProblem,
+} from '../../../shared/domain';
 import { getExpenseDetail, listExpenseSummaries } from '../../../shared/queries';
 import {
   Expense,
@@ -103,10 +109,13 @@ export class ExpensesService {
   }
 
   updatePart(id: string, patch: Input<typeof partPatchSchema>): Part {
-    const updated = applyPatch(this.requirePart(id), patch);
+    const existing = this.requirePart(id);
+    const updated = applyPatch(existing, patch);
     if (updated.kind === 'recurring' && !updated.recurrence) {
       throw new BadRequestError('Recurring parts need a recurrence rule');
     }
+    const kindProblem = partKindChangeProblem(existing, updated.kind, this.m.plans.list(), this.m.payments.list());
+    if (kindProblem) throw new BadRequestError(kindProblem);
     this.m.parts.update(updated);
     return this.m.parts.get(id)!;
   }
@@ -172,6 +181,8 @@ export class ExpensesService {
     const existing = this.requirePlan(id);
     const updated = applyPatch(existing, patch);
     if (patch.partAllocations) this.checkAllocations(existing.expenseId, patch.partAllocations);
+    const termProblem = planTermShrinkProblem(existing, updated.termCount, this.m.payments.list());
+    if (termProblem) throw new BadRequestError(termProblem);
     this.ctx.db.transaction(() => {
       this.m.plans.update(updated);
       if (patch.partAllocations) this.markCovered(patch.partAllocations);
@@ -214,6 +225,11 @@ export class ExpensesService {
 
   // ---- Payments -----------------------------------------------------------
 
+  /** A payment made from savings must name a goal that exists. */
+  private checkSavingsGoal(goalId: string | null | undefined): void {
+    if (goalId && !this.m.savingsGoals.get(goalId)) throw new BadRequestError('Savings goal does not exist');
+  }
+
   /** A payment must point at something that exists, or it would silently count nowhere. */
   private checkTarget(p: Pick<Payment, 'targetType' | 'targetId'>): void {
     switch (p.targetType) {
@@ -251,6 +267,7 @@ export class ExpensesService {
 
   logPayment(data: Input<typeof paymentCreateSchema>): Payment {
     this.checkTarget(data);
+    this.checkSavingsGoal(data.savingsGoalId);
     const payment = withId<Payment>(data, uid('pay'));
     this.m.payments.insert(payment);
     return this.m.payments.get(payment.id)!;
@@ -261,6 +278,7 @@ export class ExpensesService {
     if (!existing) throw new NotFoundError('Payment');
     const updated = applyPatch(existing, patch);
     if (patch.targetType !== undefined || patch.targetId !== undefined) this.checkTarget(updated);
+    if (patch.savingsGoalId !== undefined) this.checkSavingsGoal(patch.savingsGoalId);
     this.m.payments.update(updated);
     return this.m.payments.get(id)!;
   }

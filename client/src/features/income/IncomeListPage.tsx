@@ -2,7 +2,7 @@ import { HandCoins, Plus, Search } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
-import { accentStripe, Card, EmptyState, IconTile, StatCard } from '../../components';
+import { accentStripe, Card, EmptyState, IconTile, StatCard, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { IncomeSourceKind, IncomeSourceSummary } from '@shared/types';
 import { IncomeSourceFormModal } from './IncomeSourceFormModal';
@@ -14,6 +14,7 @@ export const IncomeListPage: React.FC = () => {
   const navigate = useNavigate();
   const [summaries, setSummaries] = useState<IncomeSourceSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [kindFilter, setKindFilter] = useState<'all' | IncomeSourceKind>('all');
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState('');
@@ -23,6 +24,9 @@ export const IncomeListPage: React.FC = () => {
     setLoading(true);
     try {
       setSummaries(await api.getIncomeSources());
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
     } finally {
       setLoading(false);
     }
@@ -62,6 +66,15 @@ export const IncomeListPage: React.FC = () => {
     };
   }, [summaries, showArchived]);
 
+
+  if (loadError && !loading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Income</h1>
+        <LoadError what="your income sources" error={loadError} onRetry={load} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
