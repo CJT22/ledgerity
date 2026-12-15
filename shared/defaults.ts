@@ -1,5 +1,11 @@
 import { AppState, Settings } from './types';
 
+/**
+ * JSON export format version (also the in-memory AppState version).
+ *  - 9 (2.18.0): rolling projections (rolling, rollingMonths) and settings.mainProjectionId.
+ */
+export const EXPORT_VERSION = 9;
+
 export const DEFAULT_SETTINGS: Settings = {
   currencyCode: 'PHP',
   locale: 'en-PH',
@@ -11,12 +17,13 @@ export const DEFAULT_SETTINGS: Settings = {
   // Off by default: no login, so other devices on the network are opt-in.
   lanAccess: false,
   setupComplete: false,
+  mainProjectionId: null,
 };
 
 /** Blank workspace with default settings. */
 export function createEmptyState(settings: Partial<Settings> = {}): AppState {
   return {
-    version: 8,
+    version: EXPORT_VERSION,
     settings: { ...DEFAULT_SETTINGS, ...settings },
     expenses: [],
     parts: [],

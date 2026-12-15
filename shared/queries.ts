@@ -7,14 +7,18 @@
  */
 import {
   addDaysISO,
+  addMonthsISO,
   buildIncomeFlows,
+  buildSavingsFlows,
   buildSchedule,
   checkAffordability,
   computePlanDueKey,
+  effectiveProjection,
   expand,
   formatDisplayDate,
   getExpenseRelatedPayments,
   getNextPaydayInfo,
+  projectionEndState,
   runProjection,
   savingsGoalData,
   summarizeExpense,
@@ -26,13 +30,18 @@ import {
   AffordabilityResult,
   AppState,
   DashboardData,
+  DashboardIncome,
+  DashboardSavings,
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
+  IncomeFlow,
   IncomeSourceDetailPayload,
   IncomeSourceSummary,
   ISODate,
   Money,
+  Payment,
+  Projection,
   ProjectionComparison,
   ProjectionResult,
   SavingsGoalDetailPayload,
@@ -55,7 +64,7 @@ export class BadRequestError extends Error {
   }
 }
 
-function expensesContext(state: AppState) {
+export function expensesContext(state: AppState) {
   return {
     expenses: state.expenses,
     parts: state.parts,
@@ -66,7 +75,7 @@ function expensesContext(state: AppState) {
   };
 }
 
-function savingsContext(state: AppState) {
+export function savingsContext(state: AppState) {
   return {
     goals: state.savingsGoals ?? [],
     schedules: state.savingsSchedules ?? [],
@@ -80,6 +89,14 @@ function savingsSummaryFor(state: AppState, goalId: string, today: ISODate) {
   const goal = savings.goals.find((g) => g.id === goalId);
   if (!goal) throw new NotFoundError('Savings goal');
   return { savings, goal, ...savingsGoalData(goal, savings, state, today, state.settings.upcomingHorizonMonths) };
+}
+
+/** A goal's dated amounts up to `until` (schedule dates past today included, as expected ones). */
+export function savingsGoalFlows(state: AppState, goalId: string, today: ISODate, until: ISODate) {
+  const savings = savingsContext(state);
+  const goal = savings.goals.find((g) => g.id === goalId);
+  if (!goal) throw new NotFoundError('Savings goal');
+  return buildSavingsFlows(goal, savings, state, today, until);
 }
 
 export function listSavingsSummaries(state: AppState, today: ISODate): SavingsGoalSummary[] {
@@ -100,7 +117,7 @@ export function getSavingsGoalDetail(state: AppState, id: string, today: ISODate
   };
 }
 
-function incomeContext(state: AppState) {
+export function incomeContext(state: AppState) {
   return {
     sources: state.incomeSources ?? [],
     schedules: state.incomeSchedules ?? [],
@@ -110,7 +127,7 @@ function incomeContext(state: AppState) {
   };
 }
 
-function incomeSourceData(state: AppState, sourceId: string, today: ISODate) {
+export function incomeSourceData(state: AppState, sourceId: string, today: ISODate) {
   const income = incomeContext(state);
   const source = income.sources.find((s) => s.id === sourceId);
   if (!source) throw new NotFoundError('Income source');
@@ -177,9 +194,24 @@ export function getExpenseDetail(state: AppState, id: string, today: ISODate): E
   return { expense, parts, plans, payments, summary, savingsGoals };
 }
 
+/**
+ * The projection the Dashboard follows: the one chosen in Projections, else the first that isn't a
+ * scenario, else the first. `pinned` says whether it was chosen.
+ */
+export function mainProjectionOf(state: AppState): { projection: Projection; pinned: boolean } | null {
+  const chosen = state.settings.mainProjectionId
+    ? state.projections.find((p) => p.id === state.settings.mainProjectionId)
+    : undefined;
+  if (chosen) return { projection: chosen, pinned: true };
+  const auto = state.projections.find((p) => !p.parentProjectionId) ?? state.projections[0];
+  return auto ? { projection: auto, pinned: false } : null;
+}
+
 export function runProjectionById(state: AppState, id: string, today: ISODate): ProjectionResult {
-  const proj = state.projections.find((p) => p.id === id);
-  if (!proj) throw new NotFoundError('Projection');
+  const stored = state.projections.find((p) => p.id === id);
+  if (!stored) throw new NotFoundError('Projection');
+  // A rolling projection runs to N months past today
+  const proj = effectiveProjection(stored, today);
   return runProjection(
     proj,
     state.projectionItems,
@@ -198,8 +230,9 @@ export function checkAffordabilityForState(
   params: AffordabilityParams,
   today: ISODate
 ): AffordabilityResult {
-  const proj = state.projections.find((p) => p.id === params.projectionId);
-  if (!proj) throw new NotFoundError('Projection');
+  const stored = state.projections.find((p) => p.id === params.projectionId);
+  if (!stored) throw new NotFoundError('Projection');
+  const proj = effectiveProjection(stored, today);
   const purchases: AffordabilityPurchase[] = params.purchases.filter((p) => p.amount > 0);
   if (purchases.length === 0) throw new BadRequestError('Pick at least one purchase with an amount');
   // Outside the range a purchase would silently not count, and the check would look fine
@@ -289,13 +322,224 @@ export function compareProjections(
   return { projections: results, baselineId: baseline.projection.id, mergedTimeline, metrics };
 }
 
-export function buildDashboard(state: AppState, today: ISODate): DashboardData {
-  // Baseline active projection: first one that is not a scenario, else the first one
-  const activeProjMeta =
-    state.projections.find((p) => !p.parentProjectionId) ?? state.projections[0] ?? null;
-  const activeProjection = activeProjMeta ? runProjectionById(state, activeProjMeta.id, today) : null;
+/**
+ * Every due of the non-archived expenses up to `until` (oldest unpaid recurring dates included):
+ * installments, down payments, plan charges and recurring parts, paid or not. `remaining` is 0
+ * and `status` is 'paid' for ones paid in full.
+ */
+export function collectExpenseDues(state: AppState, today: ISODate, until: ISODate): UpcomingDueItem[] {
+  const out: UpcomingDueItem[] = [];
+  const dateStatus = (date: ISODate) => (date < today ? 'overdue' : date === today ? 'due_today' : 'upcoming');
 
-  // Balance as of today according to the baseline projection: its starting sources plus
+  for (const exp of state.expenses) {
+    if (exp.archived) continue;
+    const expParts = state.parts.filter((p) => p.expenseId === exp.id);
+    const expPlans = state.plans.filter((pl) => pl.expenseId === exp.id);
+    const expPayments = getExpenseRelatedPayments(expParts, expPlans, state.payments);
+    const base = { expenseId: exp.id, expenseName: exp.name, expenseIcon: exp.icon, expenseColor: exp.color };
+
+    for (const plan of expPlans) {
+      const sched = buildSchedule(plan, expPayments, today);
+      for (const due of sched.dues) {
+        if (due.dueDate > until) continue;
+        const rem = Math.max(0, due.amount - due.paid);
+        out.push({
+          ...base,
+          id: `due_${plan.id}_${due.seq}`,
+          dueDate: due.dueDate,
+          amount: due.amount,
+          paid: due.paid,
+          remaining: rem,
+          status: rem <= 0 ? 'paid' : due.status,
+          title:
+            due.kind === 'down_payment'
+              ? `${plan.name} (Down payment)`
+              : `${plan.name} #${due.seq}/${plan.termCount}`,
+          subtitle: exp.name,
+          targetType: 'plan_due',
+          targetId: computePlanDueKey(plan.id, due.seq),
+          occurrenceDate: due.dueDate,
+        });
+      }
+
+      for (const ch of plan.charges) {
+        if (ch.date > until) continue;
+        const paid = expPayments
+          .filter((p) => p.targetType === 'plan_charge' && p.targetId === ch.id)
+          .reduce((s, p) => s + p.amount, 0);
+        const rem = Math.max(0, ch.amount - paid);
+        out.push({
+          ...base,
+          id: `chg_${ch.id}`,
+          dueDate: ch.date,
+          amount: ch.amount,
+          paid,
+          remaining: rem,
+          status: rem <= 0 ? 'paid' : dateStatus(ch.date),
+          title: ch.reason,
+          subtitle: `${exp.name} · ${plan.name}`,
+          targetType: 'plan_charge',
+          targetId: ch.id,
+        });
+      }
+    }
+
+    for (const part of expParts) {
+      if (part.isPlanned || part.kind !== 'recurring' || !part.recurrence) continue;
+      // From the first date, like the expense's own overdue count, so old unpaid dates still show
+      for (const occ of expand(part.recurrence, part.recurrence.startDate, until)) {
+        const paid = expPayments
+          .filter(
+            (p) =>
+              p.targetType === 'recurring_occurrence' &&
+              p.targetId === part.id &&
+              (p.occurrenceDate === occ.originalDate || p.occurrenceDate === occ.effectiveDate)
+          )
+          .reduce((s, p) => s + p.amount, 0);
+        const rem = Math.max(0, part.price - paid);
+        out.push({
+          ...base,
+          id: `rec_${part.id}_${occ.originalDate}`,
+          dueDate: occ.effectiveDate,
+          amount: part.price,
+          paid,
+          remaining: rem,
+          status: rem <= 0 ? 'paid' : dateStatus(occ.effectiveDate),
+          title: part.name,
+          subtitle: `${exp.name} · Recurring`,
+          targetType: 'recurring_occurrence',
+          targetId: part.id,
+          occurrenceDate: occ.originalDate,
+        });
+      }
+    }
+  }
+  return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+/** The expense a payment belongs to, and a readable name for what it paid. */
+export function describePayment(state: AppState, p: Payment): { expense: Expense | undefined; targetLabel: string } {
+  let expense: Expense | undefined;
+  let targetLabel = 'Payment';
+  const expById = (id: string) => state.expenses.find((e) => e.id === id);
+  if (p.targetType === 'part' || p.targetType === 'recurring_occurrence') {
+    const part = state.parts.find((x) => x.id === p.targetId);
+    if (part) {
+      expense = expById(part.expenseId);
+      targetLabel = part.name;
+    }
+  } else if (p.targetType === 'plan_due') {
+    const [planId, seqStr] = p.targetId.split(':');
+    const plan = state.plans.find((x) => x.id === planId);
+    if (plan) {
+      expense = expById(plan.expenseId);
+      targetLabel = seqStr === '0' ? `${plan.name} (Down payment)` : `${plan.name} #${seqStr}`;
+    }
+  } else if (p.targetType === 'plan_charge') {
+    for (const pl of state.plans) {
+      const ch = pl.charges.find((c) => c.id === p.targetId);
+      if (ch) {
+        expense = expById(pl.expenseId);
+        targetLabel = ch.reason;
+        break;
+      }
+    }
+  }
+  return { expense, targetLabel };
+}
+
+/** First day of the month `iso` is in. */
+const monthStart = (iso: ISODate): ISODate => `${iso.slice(0, 7)}-01`;
+
+/** Income flows that count as money earned or spent (not the linked-expense lines). */
+const isOwnIncomeFlow = (f: IncomeFlow) => f.origin !== 'expense' && !f.skipped;
+
+function dashboardIncome(state: AppState, today: ISODate): DashboardIncome | null {
+  const active = (state.incomeSources ?? []).filter((s) => !s.archived);
+  if (active.length === 0) return null;
+  const from = monthStart(today);
+  let expectedNext30Days = 0;
+  let earnedThisMonth = 0;
+  let next: { date: ISODate; amount: Money; name: string; sourceId: string } | null = null;
+  for (const src of active) {
+    const { flows, summary } = incomeSourceData(state, src.id, today);
+    expectedNext30Days += summary.expectedNext30Days;
+    for (const f of flows) {
+      if (!isOwnIncomeFlow(f) || f.type !== 'income') continue;
+      if (f.date >= from && f.date <= today) earnedThisMonth += f.amount;
+    }
+    if (summary.nextIncomeDate && (!next || summary.nextIncomeDate < next.date)) {
+      next = { date: summary.nextIncomeDate, amount: summary.nextIncomeAmount, name: src.name, sourceId: src.id };
+    }
+  }
+  return {
+    sourceCount: active.length,
+    expectedNext30Days,
+    nextIncomeDate: next?.date ?? null,
+    nextIncomeAmount: next?.amount ?? 0,
+    nextIncomeName: next?.name ?? null,
+    nextIncomeSourceId: next?.sourceId ?? null,
+    earnedThisMonth,
+  };
+}
+
+function dashboardSavings(summaries: SavingsGoalSummary[]): DashboardSavings | null {
+  const running = summaries.filter((s) => s.status !== 'completed');
+  if (running.length === 0) return null;
+  const candidates = running
+    .filter((s) => s.goal.kind === 'target' && s.status === 'active' && s.target && s.progress !== null)
+    .sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0));
+  const c = candidates[0];
+  return {
+    goalCount: running.length,
+    totalSaved: running.reduce((sum, g) => sum + g.balance, 0),
+    thisMonth: running.reduce((sum, g) => sum + g.thisMonth, 0),
+    closest: c
+      ? {
+          id: c.goal.id,
+          name: c.goal.name,
+          icon: c.goal.icon,
+          color: c.goal.color,
+          progress: c.progress ?? 0,
+          saved: c.saved,
+          target: c.target ?? 0,
+        }
+      : null,
+  };
+}
+
+/** Income and savings dates from last month to two months ahead, for the Dashboard calendar. */
+function dashboardCalendarMarks(state: AppState, today: ISODate): DashboardData['calendarMarks'] {
+  const from = addMonthsISO(monthStart(today), -1);
+  const to = addDaysISO(addMonthsISO(monthStart(today), 3), -1);
+  const seen = new Set<string>();
+  const marks: DashboardData['calendarMarks'] = [];
+  const add = (date: ISODate, kind: 'income' | 'savings') => {
+    if (date < from || date > to || seen.has(`${kind}:${date}`)) return;
+    seen.add(`${kind}:${date}`);
+    marks.push({ date, kind });
+  };
+  for (const src of state.incomeSources ?? []) {
+    if (src.archived) continue;
+    for (const f of incomeSourceData(state, src.id, today).flows) {
+      if (isOwnIncomeFlow(f) && (f.type === 'income' || f.type === 'withdrawal')) add(f.date, 'income');
+    }
+  }
+  const savings = savingsContext(state);
+  for (const g of savings.goals) {
+    if (g.completedAt) continue;
+    for (const f of savingsSummaryFor(state, g.id, today).flows) {
+      if (f.origin !== 'payment' && !f.skipped && f.type === 'deposit') add(f.date, 'savings');
+    }
+  }
+  return marks.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function buildDashboard(state: AppState, today: ISODate): DashboardData {
+  const main = mainProjectionOf(state);
+  const activeProjection = main ? runProjectionById(state, main.projection.id, today) : null;
+
+  // Balance as of today according to the main projection: its starting sources plus
   // every item dated up to today (a projection assumes planned items happen; per-date edits
   // and balance checkpoints are how it is corrected).
   let totalBalance: Money = activeProjection?.summary.startTotal ?? 0;
@@ -326,152 +570,20 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
 
   // Overdue & upcoming (30-day) dues across all active expenses
   const thirtyDaysOut = addDaysISO(today, 30);
-  const overdueDues: UpcomingDueItem[] = [];
-  const upcomingDues30Days: UpcomingDueItem[] = [];
-
-  const activeExpenses = state.expenses.filter((e) => !e.archived);
-  for (const exp of activeExpenses) {
-    const expParts = state.parts.filter((p) => p.expenseId === exp.id);
-    const expPlans = state.plans.filter((pl) => pl.expenseId === exp.id);
-    const expPayments = getExpenseRelatedPayments(expParts, expPlans, state.payments);
-
-    for (const plan of expPlans) {
-      const sched = buildSchedule(plan, expPayments, today);
-      for (const due of sched.dues) {
-        const rem = Math.max(0, due.amount - due.paid);
-        if (rem <= 0) continue;
-        const item: UpcomingDueItem = {
-          id: `due_${plan.id}_${due.seq}`,
-          dueDate: due.dueDate,
-          amount: due.amount,
-          paid: due.paid,
-          remaining: rem,
-          status: due.status,
-          title:
-            due.kind === 'down_payment'
-              ? `${plan.name} (Down payment)`
-              : `${plan.name} #${due.seq}/${plan.termCount}`,
-          subtitle: exp.name,
-          expenseId: exp.id,
-          expenseName: exp.name,
-          expenseIcon: exp.icon,
-          expenseColor: exp.color,
-          targetType: 'plan_due',
-          targetId: computePlanDueKey(plan.id, due.seq),
-          occurrenceDate: due.dueDate,
-        };
-        if (due.dueDate < today) overdueDues.push(item);
-        else if (due.dueDate <= thirtyDaysOut) upcomingDues30Days.push(item);
-      }
-
-      for (const ch of plan.charges) {
-        const paid = expPayments
-          .filter((p) => p.targetType === 'plan_charge' && p.targetId === ch.id)
-          .reduce((s, p) => s + p.amount, 0);
-        const rem = Math.max(0, ch.amount - paid);
-        if (rem <= 0) continue;
-        const item: UpcomingDueItem = {
-          id: `chg_${ch.id}`,
-          dueDate: ch.date,
-          amount: ch.amount,
-          paid,
-          remaining: rem,
-          status: ch.date < today ? 'overdue' : ch.date === today ? 'due_today' : 'upcoming',
-          title: ch.reason,
-          subtitle: `${exp.name} · ${plan.name}`,
-          expenseId: exp.id,
-          expenseName: exp.name,
-          expenseIcon: exp.icon,
-          expenseColor: exp.color,
-          targetType: 'plan_charge',
-          targetId: ch.id,
-        };
-        if (ch.date < today) overdueDues.push(item);
-        else if (ch.date <= thirtyDaysOut) upcomingDues30Days.push(item);
-      }
-    }
-
-    for (const part of expParts) {
-      if (part.isPlanned || part.kind !== 'recurring' || !part.recurrence) continue;
-      // From the first date, like the expense's own overdue count, so old unpaid dates still show
-      const occs = expand(part.recurrence, part.recurrence.startDate, thirtyDaysOut);
-      for (const occ of occs) {
-        const paid = expPayments
-          .filter(
-            (p) =>
-              p.targetType === 'recurring_occurrence' &&
-              p.targetId === part.id &&
-              (p.occurrenceDate === occ.originalDate || p.occurrenceDate === occ.effectiveDate)
-          )
-          .reduce((s, p) => s + p.amount, 0);
-        const rem = Math.max(0, part.price - paid);
-        if (rem <= 0) continue;
-        const item: UpcomingDueItem = {
-          id: `rec_${part.id}_${occ.originalDate}`,
-          dueDate: occ.effectiveDate,
-          amount: part.price,
-          paid,
-          remaining: rem,
-          status:
-            occ.effectiveDate < today ? 'overdue' : occ.effectiveDate === today ? 'due_today' : 'upcoming',
-          title: part.name,
-          subtitle: `${exp.name} · Recurring`,
-          expenseId: exp.id,
-          expenseName: exp.name,
-          expenseIcon: exp.icon,
-          expenseColor: exp.color,
-          targetType: 'recurring_occurrence',
-          targetId: part.id,
-          occurrenceDate: occ.originalDate,
-        };
-        if (occ.effectiveDate < today) overdueDues.push(item);
-        else if (occ.effectiveDate <= thirtyDaysOut) upcomingDues30Days.push(item);
-      }
-    }
-  }
-
-  overdueDues.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  upcomingDues30Days.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const unpaid = collectExpenseDues(state, today, thirtyDaysOut).filter((d) => d.remaining > 0);
+  const overdueDues = unpaid.filter((d) => d.dueDate < today);
+  const upcomingDues30Days = unpaid.filter((d) => d.dueDate >= today);
 
   const totalOverdueAmount = overdueDues.reduce((s, d) => s + d.remaining, 0);
-  const expenseSummaries = activeExpenses.map((e) =>
-    summarizeExpense(e, state.parts, state.plans, state.payments, state.settings, today)
-  );
-
-  // Recent payments with readable labels
-  const partById = new Map(state.parts.map((p) => [p.id, p]));
-  const planById = new Map(state.plans.map((pl) => [pl.id, pl]));
-  const expById = new Map(state.expenses.map((e) => [e.id, e]));
+  const expenseSummaries = state.expenses
+    .filter((e) => !e.archived)
+    .map((e) => summarizeExpense(e, state.parts, state.plans, state.payments, state.settings, today));
 
   const recentPayments = [...state.payments]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 8)
     .map((p) => {
-      let exp: Expense | undefined;
-      let targetLabel = 'Payment';
-      if (p.targetType === 'part' || p.targetType === 'recurring_occurrence') {
-        const part = partById.get(p.targetId);
-        if (part) {
-          exp = expById.get(part.expenseId);
-          targetLabel = part.name;
-        }
-      } else if (p.targetType === 'plan_due') {
-        const [planId, seqStr] = p.targetId.split(':');
-        const plan = planById.get(planId);
-        if (plan) {
-          exp = expById.get(plan.expenseId);
-          targetLabel = seqStr === '0' ? `${plan.name} (Down payment)` : `${plan.name} #${seqStr}`;
-        }
-      } else if (p.targetType === 'plan_charge') {
-        for (const pl of state.plans) {
-          const ch = pl.charges.find((c) => c.id === p.targetId);
-          if (ch) {
-            exp = expById.get(pl.expenseId);
-            targetLabel = ch.reason;
-            break;
-          }
-        }
-      }
+      const { expense: exp, targetLabel } = describePayment(state, p);
       return { ...p, expenseId: exp?.id, expenseName: exp?.name, expenseIcon: exp?.icon, expenseColor: exp?.color, targetLabel };
     });
 
@@ -496,6 +608,11 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
     expenseSummaries,
     recentPayments,
     paydayDatesInRange,
+    mainProjectionPinned: main?.pinned ?? false,
+    mainProjectionEndState: main ? projectionEndState(main.projection, today) : null,
+    income: dashboardIncome(state, today),
+    savings: dashboardSavings(listSavingsSummaries(state, today)),
+    calendarMarks: dashboardCalendarMarks(state, today),
   };
 }
 

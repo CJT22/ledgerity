@@ -1,9 +1,9 @@
 import { HandCoins, Plus, Search } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import { accentStripe, Card, EmptyState, IconTile, StatCard, LoadError } from '../../components';
-import { useApp } from '../../context/AppContext';
+import { useApp, usePageData } from '../../context/AppContext';
 import { IncomeSourceKind, IncomeSourceSummary } from '@shared/types';
 import { IncomeSourceFormModal } from './IncomeSourceFormModal';
 import { KIND_LABELS, primaryBtn } from './incomeLabels';
@@ -32,9 +32,7 @@ export const IncomeListPage: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  usePageData(load);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

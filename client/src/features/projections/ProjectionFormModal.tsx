@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { DateInput, Modal } from '../../components';
 import { useApp } from '../../context/AppContext';
-import { addMonthsISO, todayISODate } from '@shared/domain';
+import { addMonthsISO, maxISO, todayISODate } from '@shared/domain';
 import { ISODate, Projection } from '@shared/types';
+import { endFieldFor, EndFieldValue, parseRollingMonths, ProjectionEndField } from './ProjectionEnd';
 import { DraftSource, finalizeSources, StartSourcesEditor, toDraftSources } from './StartSourcesEditor';
 
 interface ProjectionFormModalProps {
@@ -21,7 +22,7 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
 
   const [name, setName] = useState('');
   const [startDate, setStartDate] = useState<ISODate>(todayISODate());
-  const [endDate, setEndDate] = useState<ISODate>(addMonthsISO(todayISODate(), 4));
+  const [end, setEnd] = useState<EndFieldValue>(() => endFieldFor());
   const [includeExpenseDues, setIncludeExpenseDues] = useState(true);
   const [includeIncome, setIncludeIncome] = useState(true);
   const [includeSavings, setIncludeSavings] = useState(true);
@@ -34,7 +35,7 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
     setName('');
     const t = todayISODate();
     setStartDate(t);
-    setEndDate(addMonthsISO(t, 4));
+    setEnd(endFieldFor());
     setIncludeExpenseDues(true);
     setIncludeIncome(true);
     setIncludeSavings(true);
@@ -48,7 +49,12 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
       setError('Projection name is required.');
       return;
     }
-    if (!startDate || !endDate || endDate <= startDate) {
+    const rollingMonths = end.rolling ? parseRollingMonths(end.rollingMonths) : null;
+    if (end.rolling && rollingMonths === null) {
+      setError('Show between 1 and 60 months ahead.');
+      return;
+    }
+    if (!startDate || (!end.rolling && (!end.endDate || end.endDate <= startDate))) {
       setError('End date must be after start date.');
       return;
     }
@@ -62,7 +68,10 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
       const created = await api.createProjection({
         name: name.trim(),
         startDate,
-        endDate,
+        // A rolling projection's end moves with today; this is just its first one
+        endDate: end.rolling ? maxISO(addMonthsISO(todayISODate(), rollingMonths ?? 4), startDate) : end.endDate,
+        rolling: end.rolling,
+        rollingMonths,
         parentProjectionId: null,
         includeExpenseDues,
         includeIncome,
@@ -103,16 +112,15 @@ export const ProjectionFormModal: React.FC<ProjectionFormModalProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <DateInput label="Start Date" value={startDate} onChange={setStartDate} required />
-          <DateInput
-            label="End Date"
-            value={endDate}
-            min={startDate}
-            onChange={setEndDate}
-            required
-          />
-        </div>
+        <DateInput label="Start Date" value={startDate} onChange={setStartDate} required />
+        <ProjectionEndField
+          value={end}
+          startDate={startDate}
+          onChange={(next) => {
+            setEnd(next);
+            setError('');
+          }}
+        />
 
         <StartSourcesEditor
           value={sources}

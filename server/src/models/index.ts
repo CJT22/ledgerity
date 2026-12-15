@@ -2,7 +2,7 @@
  * Models: repositories that map SQLite rows to the shared domain types.
  * They contain no business rules; see ../services for those.
  */
-import { DEFAULT_SETTINGS } from '../../../shared/defaults';
+import { DEFAULT_SETTINGS, EXPORT_VERSION } from '../../../shared/defaults';
 import { IconImage, parseIconImageDataUrl, referencedImageIds } from '../../../shared/icons';
 import {
   AppState,
@@ -243,6 +243,8 @@ export class ProjectionsRepo {
       col('includeSavings', 'include_savings', 'bool'),
       col('startNote', 'start_note'),
       col('endNote', 'end_note'),
+      col('rolling', 'rolling', 'bool'),
+      col('rollingMonths', 'rolling_months', 'int'),
     ]);
   }
 
@@ -579,6 +581,37 @@ export class IconImagesRepo {
   }
 }
 
+/** Recent deletes that can still be undone (see shared/undo.ts). */
+export class UndoLogRepo {
+  constructor(private readonly db: Db) {}
+
+  insert(token: string, patchJson: string): void {
+    this.db.run('INSERT INTO undo_log (token, patch_json) VALUES (?, ?)', token, patchJson);
+  }
+
+  /** The patch, if the token exists and was saved at or after `notBefore` (ISO timestamp). */
+  get(token: string, notBefore: string): string | undefined {
+    return this.db.get<{ patch_json: string }>(
+      'SELECT patch_json FROM undo_log WHERE token = ? AND created_at >= ?',
+      token,
+      notBefore
+    )?.patch_json;
+  }
+
+  delete(token: string): void {
+    this.db.run('DELETE FROM undo_log WHERE token = ?', token);
+  }
+
+  /** Forgets deletes saved before `before` (ISO timestamp). */
+  prune(before: string): void {
+    this.db.run('DELETE FROM undo_log WHERE created_at < ?', before);
+  }
+
+  deleteAll(): void {
+    this.db.run('DELETE FROM undo_log');
+  }
+}
+
 /** All repositories bound to one database. */
 export class Models {
   readonly settings: SettingsRepo;
@@ -602,6 +635,7 @@ export class Models {
   readonly savingsOverrides: SavingsOverridesRepo;
   readonly savingsEntries: SavingsEntriesRepo;
   readonly iconImages: IconImagesRepo;
+  readonly undoLog: UndoLogRepo;
 
   constructor(readonly db: Db) {
     this.settings = new SettingsRepo(db);
@@ -625,6 +659,7 @@ export class Models {
     this.savingsOverrides = new SavingsOverridesRepo(db);
     this.savingsEntries = new SavingsEntriesRepo(db);
     this.iconImages = new IconImagesRepo(db);
+    this.undoLog = new UndoLogRepo(db);
   }
 
   /**
@@ -633,7 +668,7 @@ export class Models {
    */
   loadState(): AppState {
     return {
-      version: 8,
+      version: EXPORT_VERSION,
       settings: this.settings.get(),
       expenses: this.expenses.list(),
       parts: this.parts.list(),
@@ -657,8 +692,11 @@ export class Models {
     };
   }
 
-  /** Replaces ALL data with `state` in one transaction. */
-  replaceState(state: AppState): void {
+  /**
+   * Replaces ALL data with `state` in one transaction. With `keepIconImages` (undo), uploaded
+   * pictures are left alone instead of being replaced by `state.iconImages`.
+   */
+  replaceState(state: AppState, opts: { keepIconImages?: boolean } = {}): void {
     this.db.transaction(() => {
       // Children first is not required (FK cascades), but clear everything explicitly
       this.payments.deleteAll();
@@ -666,15 +704,17 @@ export class Models {
       this.expenses.deleteAll();
       this.incomeSources.deleteAll(); // schedules, overrides, entries, values cascade
       this.savingsGoals.deleteAll(); // schedules, overrides, entries cascade
-      this.iconImages.deleteAll();
+      if (!opts.keepIconImages) this.iconImages.deleteAll();
       this.settings.deleteAll();
 
       this.settings.set(state.settings);
 
       // Icons that point at a picture the backup doesn't have show a placeholder
-      for (const img of state.iconImages ?? []) {
-        const parsed = parseIconImageDataUrl(img.dataUrl);
-        if (parsed) this.iconImages.insert(img.id, parsed.mime, parsed.base64);
+      if (!opts.keepIconImages) {
+        for (const img of state.iconImages ?? []) {
+          const parsed = parseIconImageDataUrl(img.dataUrl);
+          if (parsed) this.iconImages.insert(img.id, parsed.mime, parsed.base64);
+        }
       }
 
       // Income sources before expenses, which may link to them

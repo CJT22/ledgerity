@@ -53,7 +53,7 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
   initialPartIds,
   onClose,
 }) => {
-  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast } = useApp();
+  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast, settings } = useApp();
   const navigate = useNavigate();
 
   const [projections, setProjections] = useState<ProjectionResult[]>([]);
@@ -70,7 +70,11 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
   useEffect(() => {
     void api.getProjections().then((list) => {
       setProjections(list);
-      const first = list.find((p) => !p.projection.parentProjectionId) ?? list[0];
+      // The main projection (the one the Dashboard follows), as the server picks it
+      const first =
+        list.find((p) => p.projection.id === settings.mainProjectionId) ??
+        list.find((p) => !p.projection.parentProjectionId) ??
+        list[0];
       if (first) setProjectionId(first.projection.id);
       const date = suggestedDate(first?.projection);
       const next: Record<string, Pick> = {};

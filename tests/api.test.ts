@@ -406,7 +406,7 @@ describe('REST API', () => {
     expect(dupRun.advances[0].id).not.toBe(created.data.id);
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(8);
+    expect(backup.version).toBe(9);
     expect(backup.advances).toHaveLength(2);
     const restored = await t.call('POST', '/import/backup.json', backup);
     expect(restored.data.advances).toHaveLength(2);
@@ -653,7 +653,7 @@ describe('Income API', () => {
 
   it('backs up and restores income, and keeps old backups balanced', async () => {
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(8);
+    expect(backup.version).toBe(9);
     expect(backup.incomeSources.length).toBeGreaterThan(0);
     expect(backup.incomeValuations.length).toBeGreaterThan(0);
     const restored = await t.call('POST', '/import/backup.json', backup);
@@ -1028,7 +1028,7 @@ describe('Icons API', () => {
     const spare = (await t.call('POST', '/icons', { dataUrl: PNG2 })).data.id;
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(8);
+    expect(backup.version).toBe(9);
     expect(backup.iconImages.map((i: any) => i.id)).toContain(id);
     expect(backup.iconImages.map((i: any) => i.id)).not.toContain(spare);
 

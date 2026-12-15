@@ -5,8 +5,11 @@ import {
   Plus,
   RotateCcw,
   Scale,
+  History,
+  Repeat2,
+  Star,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Area,
@@ -34,8 +37,8 @@ import {
   isNotFoundError,
   LoadError,
 } from '../../components';
-import { useApp } from '../../context/AppContext';
-import { formatShortDate, todayISODate } from '@shared/domain';
+import { useApp, usePageData } from '../../context/AppContext';
+import { DEFAULT_ROLLING_MONTHS, diffDaysISO, formatShortDate, projectionEndState, todayISODate } from '@shared/domain';
 import {
   InstallmentAdvance,
   ISODate,
@@ -51,6 +54,7 @@ import { RecordAdvanceModal } from './RecordAdvanceModal';
 import { ScheduleDateEditor } from './ScheduleDateEditor';
 import { StartSourcesModal } from './StartSourcesEditor';
 import { ProjectionDetailsModal } from './ProjectionDetailsModal';
+import { ProjectionEndBanner } from './ProjectionEnd';
 import { CutoffList, LedgerList, RowFilter, RowHandlers } from './ProjectionRowList';
 
 function downloadTextFile(filename: string, content: string, mime = 'text/csv;charset=utf-8;') {
@@ -68,12 +72,14 @@ function downloadTextFile(filename: string, content: string, mime = 'text/csv;ch
 export const ProjectionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast, confirm } = useApp();
+  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast, toastDeleted, confirm, settings, updateSettings } = useApp();
 
   const [result, setResult] = useState<ProjectionResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [viewMode, setViewMode] = useState<'cutoff' | 'ledger'>('cutoff');
+  // Rolling projections open near today; earlier cutoffs stay folded until asked for
+  const [showEarlier, setShowEarlier] = useState(false);
   const [rowFilter, setRowFilter] = useState<RowFilter>('all');
 
   // Drawers & modals
@@ -117,9 +123,7 @@ export const ProjectionDetailPage: React.FC = () => {
     }
   }, [id]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  usePageData(load);
 
   const itemById = useMemo(() => {
     const map = new Map<string, ProjectionItem>();
@@ -168,6 +172,18 @@ export const ProjectionDetailPage: React.FC = () => {
 
   const { projection, rows, cutoffGroups, timeline, summary } = result;
   const today = todayISODate();
+  const endState = projectionEndState(projection, today);
+  const isMain = settings.mainProjectionId === projection.id;
+  const earlierGroups = projection.rolling ? cutoffGroups.filter((g) => g.endDate < today) : [];
+  const shownGroups = showEarlier ? cutoffGroups : cutoffGroups.filter((g) => !earlierGroups.includes(g));
+  // A rolling projection drifts from reality without an actual balance now and then
+  const lastCheckDate = [projection.startDate, ...result.checkpoints.map((c) => c.date)].filter((d) => d <= today).sort().pop();
+  const daysSinceCheck = lastCheckDate ? diffDaysISO(today, lastCheckDate) : 0;
+
+  const handleSetMain = async () => {
+    await updateSettings({ mainProjectionId: projection.id });
+    toast('The Dashboard now follows this projection');
+  };
   const isDark = resolvedTheme === 'dark';
   const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
   const axisTickColor = isDark ? '#94a3b8' : '#64748b';
@@ -273,15 +289,7 @@ export const ProjectionDetailPage: React.FC = () => {
   };
 
   const handleDeleteSeries = async (item: ProjectionItem) => {
-    const ok = await confirm({
-      title: `Delete "${item.name}" series?`,
-      message: 'This removes all occurrences of this item from the projection.',
-      confirmLabel: 'Delete Series',
-      destructive: true,
-    });
-    if (!ok) return;
-    await api.deleteProjectionItem(item.id);
-    toast('Series deleted');
+    toastDeleted('Series deleted', await api.deleteProjectionItem(item.id));
     void load();
   };
 
@@ -299,10 +307,10 @@ export const ProjectionDetailPage: React.FC = () => {
     const remaining = adv.dates.filter((d) => d.date !== row.advanceDate);
     if (remaining.length > 0) {
       await api.updateAdvance(adv.id, { dates: remaining });
+      toast('Advance payment removed');
     } else {
-      await api.deleteAdvance(adv.id);
+      toastDeleted('Advance payment removed', await api.deleteAdvance(adv.id));
     }
-    toast('Advance payment removed');
     void load();
   };
 
@@ -356,15 +364,7 @@ export const ProjectionDetailPage: React.FC = () => {
     onRemoveAdvanceDate: (row) => void handleRemoveAdvanceDate(row),
     onEditScheduleDate: (row) => setEditingScheduleRow(row),
     onDeleteCheckpoint: async (checkpointId) => {
-      const ok = await confirm({
-        title: 'Remove this balance checkpoint?',
-        message: 'Balances after this date will be projected from the items again instead of from the balance you entered.',
-        confirmLabel: 'Remove',
-        destructive: true,
-      });
-      if (!ok) return;
-      await api.deleteCheckpoint(checkpointId);
-      toast('Checkpoint removed');
+      toastDeleted('Checkpoint removed', await api.deleteCheckpoint(checkpointId));
       void load();
     },
   };
@@ -406,9 +406,23 @@ export const ProjectionDetailPage: React.FC = () => {
               <Edit3 className="w-4 h-4" />
             </button>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {formatDate(projection.startDate)} – {formatDate(projection.endDate)}
-            {projection.parentProjectionId && ' · Scenario'}
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span>
+              {formatDate(projection.startDate)} – {formatDate(projection.endDate)}
+            </span>
+            {projection.rolling && (
+              <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-300">
+                <Repeat2 className="w-3 h-3" />
+                Rolling: always the next {projection.rollingMonths ?? DEFAULT_ROLLING_MONTHS} months
+              </span>
+            )}
+            {projection.parentProjectionId && <span>· Scenario</span>}
+            {isMain && (
+              <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                <Star className="w-3 h-3 fill-current" />
+                Main projection
+              </span>
+            )}
           </p>
         </div>
 
@@ -440,6 +454,17 @@ export const ProjectionDetailPage: React.FC = () => {
             <CopyPlus className="w-3.5 h-3.5" />
             <span>Duplicate as scenario</span>
           </button>
+          {!isMain && (
+            <button
+              type="button"
+              onClick={() => void handleSetMain()}
+              title="Make this the projection the Dashboard follows"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Star className="w-3.5 h-3.5" />
+              <span>Set as main</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void handleExportCsv()}
@@ -450,6 +475,30 @@ export const ProjectionDetailPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <ProjectionEndBanner
+        projection={projection}
+        endState={endState}
+        context={isMain ? 'The Dashboard follows this projection.' : undefined}
+        onChanged={() => void load()}
+      />
+
+      {projection.rolling && daysSinceCheck > 30 && (
+        <div className="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <p className="text-xs text-sky-900 dark:text-sky-100">
+            <span className="font-medium">Last checked against your real balance {daysSinceCheck} days ago.</span>{' '}
+            A rolling projection keeps going, so small differences add up. Set your actual balance to re-project from today.
+          </p>
+          <button
+            type="button"
+            onClick={() => setCheckpointOpen(true)}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700"
+          >
+            <Scale className="w-3.5 h-3.5" />
+            Set actual balance
+          </button>
+        </div>
+      )}
 
       {/* Top Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -781,13 +830,27 @@ export const ProjectionDetailPage: React.FC = () => {
           </div>
         </Card>
       ) : viewMode === 'cutoff' ? (
+        <>
+        {earlierGroups.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowEarlier((v) => !v)}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900"
+          >
+            <History className="w-3.5 h-3.5" />
+            {showEarlier
+              ? 'Hide earlier periods'
+              : `Show ${earlierGroups.length} earlier period${earlierGroups.length === 1 ? '' : 's'}`}
+          </button>
+        )}
         <CutoffList
-          groups={cutoffGroups}
+          groups={shownGroups}
           today={today}
           filter={rowFilter}
           handlers={rowHandlers}
           formatAmount={formatAmount}
         />
+        </>
       ) : (
         <LedgerList
           rows={rows}

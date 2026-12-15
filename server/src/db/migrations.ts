@@ -25,6 +25,8 @@
  *    Pictures are base64 text: the Db wrapper binds only text, numbers and null.
  *  - Version 9 let an advance payment take the plan's next installments instead of its last
  *    ones (projection_advances.pays). Additive: existing advances keep paying the last ones.
+ *  - Version 10 added rolling projections (projections.rolling, rolling_months) and the undo log
+ *    (undo_log: what a recent delete removed or changed, kept for a few minutes). Additive.
  */
 export interface Migration {
   version: number;
@@ -483,6 +485,22 @@ export const migrations: Migration[] = [
     sql: `
       -- NULL = 'last', what every advance did before
       ALTER TABLE projection_advances ADD COLUMN pays TEXT CHECK (pays IN ('last','next'));
+    `,
+  },
+  {
+    version: 10,
+    name: 'rolling projections and undo after delete',
+    sql: `
+      -- 0 = fixed dates (every projection before this version)
+      ALTER TABLE projections ADD COLUMN rolling INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE projections ADD COLUMN rolling_months INTEGER;
+
+      -- patch_json is an UndoPatch (shared/undo.ts); rows expire after a few minutes
+      CREATE TABLE undo_log (
+        token      TEXT PRIMARY KEY,
+        patch_json TEXT NOT NULL,
+        created_at ${ts}
+      );
     `,
   },
 ];

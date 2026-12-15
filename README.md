@@ -11,11 +11,21 @@ Ledgerity answers four questions:
 
 Ledgerity is not a bank-account or budgeting tracker. It doesn't hold your account balances; you tell it what you're starting with, and it works forward from there.
 
+It also shows how they fit together: a **Dashboard** with your balance, pay and savings at a glance, a **Calendar** of everything with a date, and a **Review** of what each month or year actually looked like.
+
 Everything is stored in a single SQLite file on your machine. There is no sign-up, no cloud, and no tracking.
 
 ![Dashboard](docs/screenshots/dashboard-light.png)
 
 <table>
+  <tr>
+    <td><img src="docs/screenshots/calendar.png" alt="Calendar of dues, paydays, income and savings"></td>
+    <td><img src="docs/screenshots/review.png" alt="Year in review (dark mode)"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Calendar: everything with a date, from every page</sub></td>
+    <td align="center"><sub>Review: what each month actually looked like (dark mode)</sub></td>
+  </tr>
   <tr>
     <td><img src="docs/screenshots/expense-detail.png" alt="Expense detail with installment plan"></td>
     <td><img src="docs/screenshots/income-detail.png" alt="Income source detail: earnings vs. costs and break-even"></td>
@@ -25,14 +35,20 @@ Everything is stored in a single SQLite file on your machine. There is no sign-u
     <td align="center"><sub>Income source: earnings vs. costs and when it breaks even</sub></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/screenshots/projection-dark.png" alt="Funds projection (dark mode)" width="50%"></td>
+    <td><img src="docs/screenshots/projection-dark.png" alt="Rolling funds projection (dark mode)"></td>
+    <td><img src="docs/screenshots/savings.png" alt="Savings goals and an emergency fund"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>Funds projection by cutoff period (dark mode)</sub></td>
+    <td align="center"><sub>Rolling funds projection by cutoff period (dark mode)</sub></td>
+    <td align="center"><sub>Savings goals and ongoing funds</sub></td>
   </tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/mobile-dashboard.png" alt="Phone layout" width="260"></p>
+<p align="center">
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Phone layout" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-more.png" alt="Phone: the More sheet (dark mode)" width="260">
+</p>
 
 ## Features
 
@@ -66,17 +82,31 @@ Everything is stored in a single SQLite file on your machine. There is no sign-u
 - View by **cutoff period** (the 10th and 25th by default), where repeats of the same item fold into one expandable row, or as a day-by-day **ledger** with each day's end balance. Filter by income or expenses, and see a chart marking paydays and big outflows.
 - **Adjusting to reality:** change the amount or date of a single occurrence, skip it, or set your actual total balance on a date (a checkpoint) and everything after it re-projects from there.
 - **Dues from Expenses show up automatically.** Overdue ones are carried to the start of the projection, and you can exclude any of them.
-- **Pay installments in advance:** plan to pay one or more installments of a plan early, on one date or spread over several. An advance covers the plan's last installments, so your regular monthly dues carry on as usual and the plan simply ends sooner. When you've actually paid, **Record as paid** logs it on the Expenses page in one step, without counting it twice.
+- **Pay installments in advance:** plan to pay one or more installments of a plan early, on one date or spread over several. Pay the last ones so the plan ends sooner, or the next ones so those dues just move earlier. When you've actually paid, **Record as paid** logs it on the Expenses page in one step, without counting it twice.
 - **Income from the Income page shows up too:** scheduled pay, venture costs, investment top-ups and logged entries, so you don't have to enter your salary twice. Each projection has its own on/off switch, and you can exclude any single date.
 - **Savings from the Savings page:** money set aside leaves your balance and money taken back to cash returns to it, with its own on/off switch per projection.
+- **Rolling or fixed:** a projection can end on a date, or keep rolling so it always shows the next few months from today. One that has ended (or ends within two weeks) offers **Extend** or **Make it rolling**.
 - **Scenarios:** duplicate a projection, change it, and compare up to three side by side.
+- **Main projection:** star the projection the Dashboard follows.
 
 **Dashboard**
 - Balance today according to your main projection, days to the next payday, and the projected end balance.
+- Income at a glance (expected in the next 30 days, your next pay, earned this month) and savings at a glance (total saved, this month's change, the goal closest to its target).
+- A balance chart over 1 month, 3 months or the whole projection, with paydays, big outflows and the lowest point marked. Hover a day to see what happened on it.
 - Overdue dues and dues in the next 30 days, each with a one-click "Log payment", plus a calendar and recent payments.
+- **+ New** to log a payment, add an income entry or savings deposit, or start a new expense from one place.
+
+**Calendar**
+- A month of everything with a date: dues (paid, due or overdue), paydays, pay and costs from the Income page, savings deposits, and your main projection's own items. Filter by kind, tap a day for its list, and log a payment from there. On phones it's a day-by-day list.
+
+**Review**
+- What actually happened in a month or a year: earned, spent, set aside and what was left over, compared with the period before (for a period still going, with the same days of the one before).
+- By expense, income source and savings goal. A year shows a chart and table of every month. Only what's tracked in Ledgerity counts, and payments made from savings aren't counted twice.
 
 **App**
-- Light/dark theme and a layout that works on phones.
+- **Search everything** with Ctrl+K (⌘K on a Mac): expenses, parts, plans, income sources, savings goals, projections and their items, plus actions such as logging a payment or downloading a backup.
+- **Undo after delete:** deleting anything shows **Undo** for a few seconds, and it can be undone for 10 minutes. Everything that went with it comes back exactly as it was.
+- Light/dark theme and a layout that works on phones, with a five-tab bar and a **More** sheet.
 - Automatic daily backups, one-click restore, JSON export/import and CSV export.
 - Optional access from your phone over your home Wi-Fi.
 
@@ -157,10 +187,12 @@ TypeScript everywhere:
 ```
 client/    View: React app
   src/api/        ApiClient interface: httpApi (real server) and mockApi (demo mode)
-  src/features/   Dashboard, Expenses, Income, Projections, Settings
+  src/features/   Dashboard, Calendar, Review, Expenses, Income, Savings, Projections, Settings
 shared/    Code used by both the client and the server
   domain/         Pure calculation engine: money, recurrence, cutoffs, installments, income, projections
-  queries.ts      Read models (dashboard, expense and income detail, comparisons, CSV)
+  queries.ts      Read models (dashboard, expense, income and savings detail, comparisons, CSV)
+  calendar.ts, review.ts, search.ts   Calendar page, Review page, search index
+  undo.ts         Undo after delete (what a delete changed, and putting it back)
   types/          Domain types
 server/    Model + Controller
   src/db/         SQLite connection and schema migrations

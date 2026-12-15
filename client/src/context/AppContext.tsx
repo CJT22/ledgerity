@@ -10,15 +10,31 @@ import { api, ApiError } from '../api';
 import { SERVER_STATUS_EVENT, ServerStatusDetail } from '../api/errors';
 import { DEFAULT_SETTINGS } from '@shared/defaults';
 import { formatCompactMoney, formatDisplayDate, formatMoney } from '@shared/domain';
-import { ISODate, Money, Settings } from '@shared/types';
+import { ISODate, Money, Settings, UndoHandle } from '@shared/types';
 
 export type ToastVariant = 'success' | 'error' | 'info';
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ToastOptions {
+  /** A button on the toast, e.g. Undo. */
+  action?: ToastAction;
+  /** How long the toast stays (default 3.6 s). */
+  durationMs?: number;
+}
 
 export interface ToastMessage {
   id: string;
   message: string;
   variant: ToastVariant;
+  action?: ToastAction;
 }
+
+/** How long a toast with an Undo button stays. */
+const UNDO_TOAST_MS = 8000;
 
 export interface ConfirmOptions {
   title: string;
@@ -46,8 +62,13 @@ interface AppContextValue {
   formatAmount: (cents: Money, opts?: { showSign?: boolean }) => string;
   formatCompact: (cents: Money) => string;
   formatDate: (iso: ISODate | null | undefined) => string;
-  toast: (message: string, variant?: ToastVariant) => void;
+  toast: (message: string, variant?: ToastVariant, options?: ToastOptions) => void;
+  /** "X deleted" with an Undo button (when the delete can be undone). */
+  toastDeleted: (message: string, undo: UndoHandle | null) => void;
   dismissToast: (id: string) => void;
+  /** Goes up whenever data changed outside the page (undo, quick add): pages reload on it. */
+  dataVersion: number;
+  notifyDataChanged: () => void;
   toasts: ToastMessage[];
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   confirmState: ConfirmState | null;
@@ -77,6 +98,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [initialLoadError, setInitialLoadError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
+  const notifyDataChanged = useCallback(() => setDataVersion((v) => v + 1), []);
 
   const refreshContext = useCallback(async () => {
     setSettings(await api.getSettings());
@@ -138,13 +161,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const toast = useCallback((message: string, variant: ToastVariant = 'success') => {
+  const toast = useCallback((message: string, variant: ToastVariant = 'success', options?: ToastOptions) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev, { id, message, variant }]);
+    setToasts((prev) => [...prev, { id, message, variant, action: options?.action }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
+    }, options?.durationMs ?? 3600);
   }, []);
+
+  const toastDeleted = useCallback(
+    (message: string, undo: UndoHandle | null) => {
+      if (!undo) {
+        toast(message);
+        return;
+      }
+      let used = false;
+      toast(message, 'success', {
+        durationMs: UNDO_TOAST_MS,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            if (used) return;
+            used = true;
+            api
+              .undo(undo.token)
+              .then(() => {
+                notifyDataChanged();
+                toast('Restored');
+              })
+              .catch((err: unknown) => toast(err instanceof Error ? err.message : "Couldn't undo", 'error', { durationMs: 7000 }));
+          },
+        },
+      });
+    },
+    [toast, notifyDataChanged]
+  );
 
   // Pages load data with try/finally; surface any API error they don't catch as a toast.
   useEffect(() => {
@@ -182,7 +233,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     formatCompact,
     formatDate,
     toast,
+    toastDeleted,
     dismissToast,
+    dataVersion,
+    notifyDataChanged,
     toasts,
     confirm,
     confirmState,
@@ -196,4 +250,15 @@ export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp must be used inside AppProvider');
   return ctx;
+}
+
+/**
+ * Loads a page's data on mount, and again whenever data changes outside the page (an undo, or
+ * something added from the quick-add menu or search). `load` should be a stable callback.
+ */
+export function usePageData(load: () => unknown): void {
+  const { dataVersion } = useApp();
+  useEffect(() => {
+    void load();
+  }, [load, dataVersion]);
 }

@@ -7,11 +7,13 @@ import { IncomeService } from './income.service';
 import { ProjectionsService } from './projections.service';
 import { SavingsService } from './savings.service';
 import { SettingsService } from './settings.service';
+import { UndoService } from './undo.service';
 
 export type { ServiceContext } from './context';
 
 export function createServices(ctx: ServiceContext) {
-  const backups = new BackupService(ctx);
+  const undo = new UndoService(ctx);
+  const backups = new BackupService(ctx, undo);
   return {
     settings: new SettingsService(ctx),
     expenses: new ExpensesService(ctx),
@@ -20,7 +22,8 @@ export function createServices(ctx: ServiceContext) {
     savings: new SavingsService(ctx),
     icons: new IconsService(ctx),
     backups,
-    data: new DataService(ctx, backups),
+    undo,
+    data: new DataService(ctx, backups, undo),
   };
 }
 

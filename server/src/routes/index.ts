@@ -8,6 +8,10 @@ export function createApiRouter(services: Services): Router {
   const r = Router();
 
   r.get('/dashboard', c.data.dashboard);
+  r.get('/calendar', c.data.calendar);
+  r.get('/review/:period', c.data.review);
+  r.get('/search-index', c.data.searchIndex);
+  r.post('/undo', c.data.undo);
 
   r.get('/settings', c.settings.get);
   r.patch('/settings', c.settings.update);

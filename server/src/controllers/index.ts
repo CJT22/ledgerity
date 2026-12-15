@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Services } from '../services';
 import {
   affordabilitySchema,
+  calendarQuerySchema,
   chargeCreateSchema,
   checkpointCreateSchema,
   duplicateSchema,
@@ -36,6 +37,7 @@ import {
   planPatchSchema,
   projectionCreateSchema,
   projectionPatchSchema,
+  reviewQuerySchema,
   savingsCloseSchema,
   savingsEntryCreateSchema,
   savingsEntryPatchSchema,
@@ -46,6 +48,7 @@ import {
   savingsScheduleCreateSchema,
   savingsSchedulePatchSchema,
   settingsPatchSchema,
+  undoSchema,
 } from '../validation/schemas';
 
 type Handler = (req: Request, res: Response) => void;
@@ -53,6 +56,9 @@ type Handler = (req: Request, res: Response) => void;
 const parse = <S extends z.ZodType>(schema: S, data: unknown): z.output<S> => schema.parse(data ?? {});
 const param = (req: Request, name: string): string => String(req.params[name]);
 const noContent = (res: Response) => res.status(204).end();
+
+/** Header that carries the token for undoing a delete (see UndoService). */
+export const UNDO_HEADER = 'X-Ledgerity-Undo';
 
 function sendCsv(res: Response, fileName: string, csv: string) {
   res
@@ -63,6 +69,14 @@ function sendCsv(res: Response, fileName: string, csv: string) {
 }
 
 export function createControllers(s: Services) {
+  /** Runs a delete that can be undone: answers 204, or the result as JSON, with the undo token. */
+  const undoable = <T>(res: Response, fn: () => T, sendResult = false) => {
+    const { result, undo } = s.undo.record(fn);
+    if (undo) res.setHeader(UNDO_HEADER, undo.token);
+    if (sendResult) res.json(result);
+    else noContent(res);
+  };
+
   const settings = {
     get: ((_req, res) => res.json(s.settings.get())) as Handler,
     update: ((req, res) => res.json(s.settings.update(parse(settingsPatchSchema, req.body)))) as Handler,
@@ -75,41 +89,29 @@ export function createControllers(s: Services) {
       res.status(201).json(s.expenses.create(parse(expenseCreateSchema, req.body)))) as Handler,
     update: ((req, res) =>
       res.json(s.expenses.update(param(req, 'id'), parse(expensePatchSchema, req.body)))) as Handler,
-    delete: ((req, res) => {
-      s.expenses.delete(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    delete: ((req, res) => undoable(res, () => s.expenses.delete(param(req, 'id')))) as Handler,
 
     createPart: ((req, res) =>
       res.status(201).json(s.expenses.createPart(parse(partCreateSchema, req.body)))) as Handler,
     updatePart: ((req, res) =>
       res.json(s.expenses.updatePart(param(req, 'id'), parse(partPatchSchema, req.body)))) as Handler,
-    deletePart: ((req, res) => {
-      s.expenses.deletePart(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deletePart: ((req, res) => undoable(res, () => s.expenses.deletePart(param(req, 'id')))) as Handler,
 
     createPlan: ((req, res) =>
       res.status(201).json(s.expenses.createPlan(parse(planCreateSchema, req.body)))) as Handler,
     updatePlan: ((req, res) =>
       res.json(s.expenses.updatePlan(param(req, 'id'), parse(planPatchSchema, req.body)))) as Handler,
-    deletePlan: ((req, res) => {
-      s.expenses.deletePlan(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deletePlan: ((req, res) => undoable(res, () => s.expenses.deletePlan(param(req, 'id')))) as Handler,
     addCharge: ((req, res) =>
       res.status(201).json(s.expenses.addCharge(param(req, 'id'), parse(chargeCreateSchema, req.body)))) as Handler,
     deleteCharge: ((req, res) =>
-      res.json(s.expenses.deleteCharge(param(req, 'id'), param(req, 'chargeId')))) as Handler,
+      undoable(res, () => s.expenses.deleteCharge(param(req, 'id'), param(req, 'chargeId')), true)) as Handler,
 
     logPayment: ((req, res) =>
       res.status(201).json(s.expenses.logPayment(parse(paymentCreateSchema, req.body)))) as Handler,
     updatePayment: ((req, res) =>
       res.json(s.expenses.updatePayment(param(req, 'id'), parse(paymentPatchSchema, req.body)))) as Handler,
-    deletePayment: ((req, res) => {
-      s.expenses.deletePayment(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deletePayment: ((req, res) => undoable(res, () => s.expenses.deletePayment(param(req, 'id')))) as Handler,
   };
 
   const projections = {
@@ -128,10 +130,7 @@ export function createControllers(s: Services) {
       res.status(201).json(s.projections.create(parse(projectionCreateSchema, req.body)))) as Handler,
     update: ((req, res) =>
       res.json(s.projections.update(param(req, 'id'), parse(projectionPatchSchema, req.body)))) as Handler,
-    delete: ((req, res) => {
-      s.projections.delete(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    delete: ((req, res) => undoable(res, () => s.projections.delete(param(req, 'id')))) as Handler,
     duplicate: ((req, res) =>
       res
         .status(201)
@@ -143,10 +142,7 @@ export function createControllers(s: Services) {
       res.status(201).json(s.projections.createItem(parse(itemCreateSchema, req.body)))) as Handler,
     updateItem: ((req, res) =>
       res.json(s.projections.updateItem(param(req, 'id'), parse(itemPatchSchema, req.body)))) as Handler,
-    deleteItem: ((req, res) => {
-      s.projections.deleteItem(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteItem: ((req, res) => undoable(res, () => s.projections.deleteItem(param(req, 'id')))) as Handler,
 
     upsertOverride: ((req, res) =>
       res.json(s.projections.upsertOverride(parse(overrideSchema, req.body)))) as Handler,
@@ -160,16 +156,10 @@ export function createControllers(s: Services) {
       res.status(201).json(s.projections.createAdvance(parse(advanceCreateSchema, req.body)))) as Handler,
     updateAdvance: ((req, res) =>
       res.json(s.projections.updateAdvance(param(req, 'id'), parse(advancePatchSchema, req.body)))) as Handler,
-    deleteAdvance: ((req, res) => {
-      s.projections.deleteAdvance(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteAdvance: ((req, res) => undoable(res, () => s.projections.deleteAdvance(param(req, 'id')))) as Handler,
     createCheckpoint: ((req, res) =>
       res.status(201).json(s.projections.createCheckpoint(parse(checkpointCreateSchema, req.body)))) as Handler,
-    deleteCheckpoint: ((req, res) => {
-      s.projections.deleteCheckpoint(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteCheckpoint: ((req, res) => undoable(res, () => s.projections.deleteCheckpoint(param(req, 'id')))) as Handler,
   };
 
   const income = {
@@ -179,19 +169,13 @@ export function createControllers(s: Services) {
       res.status(201).json(s.income.createSource(parse(incomeSourceCreateSchema, req.body)))) as Handler,
     updateSource: ((req, res) =>
       res.json(s.income.updateSource(param(req, 'id'), parse(incomeSourcePatchSchema, req.body)))) as Handler,
-    deleteSource: ((req, res) => {
-      s.income.deleteSource(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteSource: ((req, res) => undoable(res, () => s.income.deleteSource(param(req, 'id')))) as Handler,
 
     createSchedule: ((req, res) =>
       res.status(201).json(s.income.createSchedule(parse(incomeScheduleCreateSchema, req.body)))) as Handler,
     updateSchedule: ((req, res) =>
       res.json(s.income.updateSchedule(param(req, 'id'), parse(incomeSchedulePatchSchema, req.body)))) as Handler,
-    deleteSchedule: ((req, res) => {
-      s.income.deleteSchedule(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteSchedule: ((req, res) => undoable(res, () => s.income.deleteSchedule(param(req, 'id')))) as Handler,
     upsertOverride: ((req, res) =>
       res.json(s.income.upsertOverride(parse(incomeOverrideSchema, req.body)))) as Handler,
     deleteOverride: ((req, res) => {
@@ -203,19 +187,13 @@ export function createControllers(s: Services) {
       res.status(201).json(s.income.createEntry(parse(incomeEntryCreateSchema, req.body)))) as Handler,
     updateEntry: ((req, res) =>
       res.json(s.income.updateEntry(param(req, 'id'), parse(incomeEntryPatchSchema, req.body)))) as Handler,
-    deleteEntry: ((req, res) => {
-      s.income.deleteEntry(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteEntry: ((req, res) => undoable(res, () => s.income.deleteEntry(param(req, 'id')))) as Handler,
 
     createValuation: ((req, res) =>
       res.status(201).json(s.income.createValuation(parse(incomeValuationCreateSchema, req.body)))) as Handler,
     updateValuation: ((req, res) =>
       res.json(s.income.updateValuation(param(req, 'id'), parse(incomeValuationPatchSchema, req.body)))) as Handler,
-    deleteValuation: ((req, res) => {
-      s.income.deleteValuation(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteValuation: ((req, res) => undoable(res, () => s.income.deleteValuation(param(req, 'id')))) as Handler,
   };
 
   const savings = {
@@ -225,10 +203,7 @@ export function createControllers(s: Services) {
       res.status(201).json(s.savings.createGoal(parse(savingsGoalCreateSchema, req.body)))) as Handler,
     updateGoal: ((req, res) =>
       res.json(s.savings.updateGoal(param(req, 'id'), parse(savingsGoalPatchSchema, req.body)))) as Handler,
-    deleteGoal: ((req, res) => {
-      s.savings.deleteGoal(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteGoal: ((req, res) => undoable(res, () => s.savings.deleteGoal(param(req, 'id')))) as Handler,
     closeGoal: ((req, res) =>
       res.json(s.savings.closeGoal(param(req, 'id'), parse(savingsCloseSchema, req.body)))) as Handler,
     reopenGoal: ((req, res) => res.json(s.savings.reopenGoal(param(req, 'id')))) as Handler,
@@ -239,10 +214,7 @@ export function createControllers(s: Services) {
       res.status(201).json(s.savings.createSchedule(parse(savingsScheduleCreateSchema, req.body)))) as Handler,
     updateSchedule: ((req, res) =>
       res.json(s.savings.updateSchedule(param(req, 'id'), parse(savingsSchedulePatchSchema, req.body)))) as Handler,
-    deleteSchedule: ((req, res) => {
-      s.savings.deleteSchedule(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteSchedule: ((req, res) => undoable(res, () => s.savings.deleteSchedule(param(req, 'id')))) as Handler,
     upsertOverride: ((req, res) =>
       res.json(s.savings.upsertOverride(parse(savingsOverrideSchema, req.body)))) as Handler,
     deleteOverride: ((req, res) => {
@@ -254,10 +226,7 @@ export function createControllers(s: Services) {
       res.status(201).json(s.savings.createEntry(parse(savingsEntryCreateSchema, req.body)))) as Handler,
     updateEntry: ((req, res) =>
       res.json(s.savings.updateEntry(param(req, 'id'), parse(savingsEntryPatchSchema, req.body)))) as Handler,
-    deleteEntry: ((req, res) => {
-      s.savings.deleteEntry(param(req, 'id'));
-      noContent(res);
-    }) as Handler,
+    deleteEntry: ((req, res) => undoable(res, () => s.savings.deleteEntry(param(req, 'id')))) as Handler,
   };
 
   const data = {
@@ -270,6 +239,16 @@ export function createControllers(s: Services) {
     resetDemo: ((_req, res) => res.json(s.data.resetDemo())) as Handler,
     clearAll: ((_req, res) => res.json(s.data.clearAll())) as Handler,
     systemInfo: ((_req, res) => res.json(s.data.systemInfo())) as Handler,
+    calendar: ((req, res) => {
+      const q = parse(calendarQuerySchema, req.query);
+      res.json(s.data.calendar(q.from, q.to));
+    }) as Handler,
+    review: ((req, res) => res.json(s.data.review(parse(reviewQuerySchema, req.params).period))) as Handler,
+    searchIndex: ((_req, res) => res.json(s.data.searchIndex())) as Handler,
+    undo: ((req, res) => {
+      s.undo.undo(parse(undoSchema, req.body).token);
+      noContent(res);
+    }) as Handler,
   };
 
   const backups = {

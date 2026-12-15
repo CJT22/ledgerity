@@ -9,7 +9,7 @@ import {
   Scale,
   Trash2,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Bar,
@@ -47,7 +47,7 @@ import {
   isNotFoundError,
   LoadError,
 } from '../../components';
-import { useApp } from '../../context/AppContext';
+import { useApp, usePageData } from '../../context/AppContext';
 import { computePlanDueKey, formatShortDate, todayISODate } from '@shared/domain';
 import {
   ExpenseDetailPayload,
@@ -78,6 +78,7 @@ export const ExpenseDetailPage: React.FC = () => {
     formatDate,
     resolvedTheme,
     toast,
+    toastDeleted,
     confirm,
   } = useApp();
 
@@ -131,9 +132,7 @@ export const ExpenseDetailPage: React.FC = () => {
     }
   }, [id]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  usePageData(load);
 
   const partMap = useMemo(() => {
     const map = new Map<string, Part>();
@@ -187,13 +186,12 @@ export const ExpenseDetailPage: React.FC = () => {
   const handleDeleteExpense = async () => {
     const ok = await confirm({
       title: `Delete "${expense.name}"?`,
-      message: 'This will permanently delete this expense, all its parts, plans, and payment logs.',
+      message: 'This deletes the expense with all its parts, plans and payment logs. You can undo this for a few minutes.',
       confirmLabel: 'Delete Expense',
       destructive: true,
     });
     if (!ok) return;
-    await api.deleteExpense(expense.id);
-    toast('Expense deleted');
+    toastDeleted('Expense deleted', await api.deleteExpense(expense.id));
     navigate('/expenses');
   };
 
@@ -215,26 +213,24 @@ export const ExpenseDetailPage: React.FC = () => {
   const handleDeletePart = async (part: Part) => {
     const ok = await confirm({
       title: `Delete part "${part.name}"?`,
-      message: 'Payments tied directly to this part will also be removed.',
+      message: 'Payments tied directly to this part will also be removed. You can undo this for a few minutes.',
       confirmLabel: 'Delete Part',
       destructive: true,
     });
     if (!ok) return;
-    await api.deletePart(part.id);
-    toast('Part deleted');
+    toastDeleted('Part deleted', await api.deletePart(part.id));
     void load();
   };
 
   const handleDeletePlan = async (plan: InstallmentPlan) => {
     const ok = await confirm({
       title: `Delete plan "${plan.name}"?`,
-      message: 'This removes the installment schedule and its recorded due payments.',
+      message: 'This removes the installment schedule and its recorded due payments. You can undo this for a few minutes.',
       confirmLabel: 'Delete Plan',
       destructive: true,
     });
     if (!ok) return;
-    await api.deleteInstallmentPlan(plan.id);
-    toast('Installment plan deleted');
+    toastDeleted('Installment plan deleted', await api.deleteInstallmentPlan(plan.id));
     void load();
   };
 
@@ -270,15 +266,7 @@ export const ExpenseDetailPage: React.FC = () => {
   };
 
   const handleDeletePayment = async (pay: Payment) => {
-    const ok = await confirm({
-      title: 'Delete payment?',
-      message: `Remove ${formatAmount(pay.amount)} payment logged on ${formatDate(pay.date)}?`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    });
-    if (!ok) return;
-    await api.deletePayment(pay.id);
-    toast('Payment deleted');
+    toastDeleted('Payment deleted', await api.deletePayment(pay.id));
     void load();
   };
 
@@ -1195,18 +1183,7 @@ export const ExpenseDetailPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const ok = await confirm({
-                                      title: `Delete charge "${ch.reason}"?`,
-                                      message:
-                                        chPaid > 0
-                                          ? `The ${formatAmount(chPaid)} logged as paid toward it will be deleted too.`
-                                          : 'It will no longer count toward this plan.',
-                                      confirmLabel: 'Delete charge',
-                                      destructive: true,
-                                    });
-                                    if (!ok) return;
-                                    await api.deletePlanCharge(sched.plan.id, ch.id);
-                                    toast('Charge removed');
+                                    toastDeleted(chPaid > 0 ? 'Charge and its payments removed' : 'Charge removed', await api.deletePlanCharge(sched.plan.id, ch.id));
                                     void load();
                                   }}
                                   className="text-slate-400 hover:text-rose-600"

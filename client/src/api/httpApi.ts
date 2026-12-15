@@ -4,6 +4,7 @@ import {
   AppState,
   BackupInfo,
   BalanceCheckpoint,
+  CalendarData,
   DashboardData,
   Expense,
   ExpenseDetailPayload,
@@ -28,6 +29,7 @@ import {
   ProjectionComparison,
   ProjectionItem,
   ProjectionResult,
+  ReviewData,
   SavingsEntry,
   SavingsGoal,
   SavingsGoalDetailPayload,
@@ -35,13 +37,17 @@ import {
   SavingsPurchaseInput,
   SavingsSchedule,
   SavingsScheduleOverride,
+  SearchEntry,
   Settings,
   SystemInfo,
+  UndoHandle,
 } from '@shared/types';
 import { ApiClient, SavingsGoalCreate } from './client';
 import { ApiError, SERVER_STATUS_EVENT, ServerStatusDetail } from './errors';
 
 const BASE = '/api/v1';
+/** Response header with the token that undoes a delete (server/src/controllers). */
+const UNDO_HEADER = 'X-Ledgerity-Undo';
 
 let lastOnline = true;
 function reportStatus(online: boolean) {
@@ -64,7 +70,8 @@ async function request<T>(
   method: string,
   path: string,
   body?: unknown,
-  responseType: 'json' | 'text' = 'json'
+  responseType: 'json' | 'text' = 'json',
+  onHeaders?: (headers: Headers) => void
 ): Promise<T> {
   let res: Response;
   try {
@@ -82,6 +89,7 @@ async function request<T>(
     throw new ApiError("Can't reach the Ledgerity server. Is it still running?", 0);
   }
   reportStatus(true);
+  onHeaders?.(res.headers);
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
@@ -112,13 +120,31 @@ const get = <T>(path: string) => request<T>('GET', path);
 const post = <T>(path: string, body: unknown = {}) => request<T>('POST', path, body);
 const patch = <T>(path: string, body: unknown) => request<T>('PATCH', path, body);
 const put = <T>(path: string, body: unknown) => request<T>('PUT', path, body);
-const del = (path: string) => request<void>('DELETE', path);
+/** A delete that can be undone: resolves to the undo handle the server sent, if any. */
+const del = async (path: string): Promise<UndoHandle | null> => {
+  let undo: UndoHandle | null = null;
+  await request<unknown>('DELETE', path, undefined, 'json', (h) => {
+    const token = h.get(UNDO_HEADER);
+    if (token) undo = { token };
+  });
+  return undo;
+};
+/** A delete that can't be undone (resetting a date to its schedule). */
+const delPlain = async (path: string): Promise<void> => {
+  await request<void>('DELETE', path);
+};
 
 /** Talks to the local Node/SQLite server. Mirrors the REST routes in server/src/routes. */
 class HttpApiClient implements ApiClient {
   readonly isPersistent = true;
 
   getDashboard = () => get<DashboardData>('/dashboard');
+  getCalendar = (from: ISODate, to: ISODate) => get<CalendarData>(`/calendar?from=${enc(from)}&to=${enc(to)}`);
+  getReview = (period: string) => get<ReviewData>(`/review/${enc(period)}`);
+  getSearchIndex = () => get<SearchEntry[]>('/search-index');
+  undo = async (token: string) => {
+    await post<void>('/undo', { token });
+  };
 
   getSettings = () => get<Settings>('/settings');
   updateSettings = (p: Partial<Settings>) => patch<Settings>('/settings', p);
@@ -141,8 +167,7 @@ class HttpApiClient implements ApiClient {
   deleteInstallmentPlan = (id: string) => del(`/plans/${enc(id)}`);
   addPlanCharge = (planId: string, charge: Omit<PlanCharge, 'id'>) =>
     post<InstallmentPlan>(`/plans/${enc(planId)}/charges`, charge);
-  deletePlanCharge = (planId: string, chargeId: string) =>
-    request<InstallmentPlan>('DELETE', `/plans/${enc(planId)}/charges/${enc(chargeId)}`);
+  deletePlanCharge = (planId: string, chargeId: string) => del(`/plans/${enc(planId)}/charges/${enc(chargeId)}`);
 
   logPayment = (data: Omit<Payment, 'id'>) => post<Payment>('/payments', data);
   updatePayment = (id: string, p: Partial<Payment>) => patch<Payment>(`/payments/${enc(id)}`, p);
@@ -163,7 +188,7 @@ class HttpApiClient implements ApiClient {
   deleteIncomeSchedule = (id: string) => del(`/income/schedules/${enc(id)}`);
   upsertIncomeOverride = (o: IncomeScheduleOverride) => put<IncomeScheduleOverride>('/income/overrides', o);
   deleteIncomeOverride = (scheduleId: string, originalDate: ISODate) =>
-    del(`/income/overrides/${enc(scheduleId)}/${enc(originalDate)}`);
+    delPlain(`/income/overrides/${enc(scheduleId)}/${enc(originalDate)}`);
   createIncomeEntry = (data: Omit<IncomeEntry, 'id'>) => post<IncomeEntry>('/income/entries', data);
   updateIncomeEntry = (id: string, p: Partial<IncomeEntry>) => {
     const { sourceId: _sourceId, ...rest } = stripReadOnly(p);
@@ -196,7 +221,7 @@ class HttpApiClient implements ApiClient {
   deleteSavingsSchedule = (id: string) => del(`/savings/schedules/${enc(id)}`);
   upsertSavingsOverride = (o: SavingsScheduleOverride) => put<SavingsScheduleOverride>('/savings/overrides', o);
   deleteSavingsOverride = (scheduleId: string, originalDate: ISODate) =>
-    del(`/savings/overrides/${enc(scheduleId)}/${enc(originalDate)}`);
+    delPlain(`/savings/overrides/${enc(scheduleId)}/${enc(originalDate)}`);
   createSavingsEntry = (data: Omit<SavingsEntry, 'id'>) => post<SavingsEntry>('/savings/entries', data);
   updateSavingsEntry = (id: string, p: Partial<SavingsEntry>) => {
     const { goalId: _goalId, ...rest } = stripReadOnly(p);
@@ -226,7 +251,7 @@ class HttpApiClient implements ApiClient {
 
   upsertOverride = (o: OccurrenceOverride) => put<OccurrenceOverride>('/overrides', o);
   deleteOverride = (itemId: string, originalDate: ISODate) =>
-    del(`/overrides/${enc(itemId)}/${enc(originalDate)}`);
+    delPlain(`/overrides/${enc(itemId)}/${enc(originalDate)}`);
 
   toggleExclusion = async (e: LinkedExclusion) =>
     (await post<{ excluded: boolean }>('/exclusions/toggle', e)).excluded;

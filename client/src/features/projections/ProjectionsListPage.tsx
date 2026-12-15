@@ -1,15 +1,16 @@
-import { CopyPlus, GitCompare, Plus, Trash2, TrendingUp } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CopyPlus, GitCompare, Plus, Repeat2, Star, Trash2, TrendingUp } from 'lucide-react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
 import { Card, EmptyState, StatCard, CHART_CURVE, LoadError } from '../../components';
-import { useApp } from '../../context/AppContext';
+import { useApp, usePageData } from '../../context/AppContext';
+import { DEFAULT_ROLLING_MONTHS, projectionEndState, todayISODate } from '@shared/domain';
 import { ProjectionResult } from '@shared/types';
 import { ProjectionFormModal } from './ProjectionFormModal';
 
 export const ProjectionsListPage: React.FC = () => {
-  const { formatAmount, formatDate, toast, confirm } = useApp();
+  const { formatAmount, formatDate, toast, toastDeleted, confirm, settings, updateSettings } = useApp();
   const navigate = useNavigate();
 
   const [projections, setProjections] = useState<ProjectionResult[]>([]);
@@ -31,9 +32,7 @@ export const ProjectionsListPage: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  usePageData(load);
 
   const projNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -64,18 +63,27 @@ export const ProjectionsListPage: React.FC = () => {
   const handleDelete = async (p: ProjectionResult) => {
     const ok = await confirm({
       title: `Delete "${p.projection.name}"?`,
-      message: 'This permanently deletes the projection and its scheduled items.',
+      message: 'This deletes the projection and everything in it. You can undo this for a few minutes.',
       confirmLabel: 'Delete',
       destructive: true,
     });
     if (!ok) return;
-    await api.deleteProjection(p.projection.id);
+    const undo = await api.deleteProjection(p.projection.id);
     setSelectedIds((prev) => prev.filter((x) => x !== p.projection.id));
-    toast('Projection deleted');
+    toastDeleted('Projection deleted', undo);
     void load();
   };
 
-  const baseline = projections.find((p) => !p.projection.parentProjectionId) ?? projections[0];
+  // The projection the Dashboard follows (same rule as the server's mainProjectionOf)
+  const pinned = projections.find((p) => p.projection.id === settings.mainProjectionId);
+  const baseline = pinned ?? projections.find((p) => !p.projection.parentProjectionId) ?? projections[0];
+  const today = todayISODate();
+
+  const handleSetMain = async (p: ProjectionResult) => {
+    await updateSettings({ mainProjectionId: p.projection.id });
+    toast(`The Dashboard now follows “${p.projection.name}”`);
+  };
+
   const scenarioCount = projections.filter((p) => Boolean(p.projection.parentProjectionId)).length;
 
 
@@ -132,6 +140,7 @@ export const ProjectionsListPage: React.FC = () => {
         />
         <StatCard
           label={baseline ? `Start (${baseline.projection.name})` : 'Start Balance'}
+          subtext={baseline ? 'Main projection' : undefined}
           value={baseline ? formatAmount(baseline.summary.startTotal) : '—'}
         />
         <StatCard
@@ -140,7 +149,7 @@ export const ProjectionsListPage: React.FC = () => {
           tone={baseline && baseline.summary.endBalance < 0 ? 'negative' : 'positive'}
         />
         <StatCard
-          label="Lowest Point (Baseline)"
+          label="Lowest Point (Main)"
           value={baseline ? formatAmount(baseline.summary.lowestBalance) : '—'}
           tone={baseline && baseline.summary.lowestBalance < 0 ? 'negative' : 'default'}
           subtext={
@@ -177,6 +186,8 @@ export const ProjectionsListPage: React.FC = () => {
           {projections.map((res) => {
             const p = res.projection;
             const isSelected = selectedIds.includes(p.id);
+            const isMain = baseline?.projection.id === p.id;
+            const endState = projectionEndState(p, today);
             const parentName = p.parentProjectionId
               ? projNameMap.get(p.parentProjectionId)
               : null;
@@ -213,9 +224,20 @@ export const ProjectionsListPage: React.FC = () => {
                             Baseline
                           </span>
                         )}
+                        {endState === 'rolling' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                            <Repeat2 className="w-3 h-3" />
+                            Rolling · next {p.rollingMonths ?? DEFAULT_ROLLING_MONTHS} months
+                          </span>
+                        )}
+                        {(endState === 'ended' || endState === 'ending_soon') && (
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            {endState === 'ended' ? 'Ended' : 'Ends soon'}
+                          </span>
+                        )}
                         <span>
-                          {formatDate(p.startDate)} – {formatDate(p.endDate)} · {res.rows.length}{' '}
-                          entries
+                          {formatDate(p.startDate)} – {endState === 'rolling' ? 'rolling' : formatDate(p.endDate)} ·{' '}
+                          {res.rows.length} entries
                         </span>
                       </div>
                     </div>
@@ -283,13 +305,33 @@ export const ProjectionsListPage: React.FC = () => {
                     ({formatDate(res.summary.lowestBalanceDate)})
                   </div>
                   <div className="relative z-10 flex items-center gap-1.5">
+                    {isMain ? (
+                      <span
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        title={settings.mainProjectionId === p.id ? 'The Dashboard follows this projection' : 'The Dashboard follows this projection until you choose another'}
+                      >
+                        <Star className="w-3.5 h-3.5 fill-current" />
+                        Main
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleSetMain(res)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        title="Make this the projection the Dashboard follows"
+                      >
+                        <Star className="w-3.5 h-3.5" />
+                        <span>Set as main</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleDuplicate(res)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <CopyPlus className="w-3.5 h-3.5" />
-                      <span>Duplicate as scenario</span>
+                      <span className="hidden sm:inline">Duplicate as scenario</span>
+                      <span className="sm:hidden">Duplicate</span>
                     </button>
                     <button
                       type="button"

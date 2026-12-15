@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Settings } from '../../../shared/types';
+import { BadRequestError } from '../lib/errors';
 import { settingsPatchSchema } from '../validation/schemas';
 import { ServiceContext } from './context';
 
@@ -13,6 +14,9 @@ export class SettingsService {
   }
 
   update(patch: Input<typeof settingsPatchSchema>): Settings {
+    if (patch.mainProjectionId && !this.ctx.models.projections.get(patch.mainProjectionId)) {
+      throw new BadRequestError('That projection does not exist');
+    }
     if (patch.cutoffDays) {
       patch = { ...patch, cutoffDays: [...new Set(patch.cutoffDays)].sort((a, b) => a - b) };
     }

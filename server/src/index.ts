@@ -24,6 +24,17 @@ const host = lanAccess ? '0.0.0.0' : '127.0.0.1';
 
 const { app, services } = createApp({ db, models, config, today: todayISODate });
 
+// Deletes past their undo window are forgotten on start and every few minutes
+const UNDO_PRUNE_INTERVAL_MS = 5 * 60 * 1000;
+services.undo.prune();
+setInterval(() => {
+  try {
+    services.undo.prune();
+  } catch (err) {
+    console.warn('[ledgerity] Clearing old undo entries failed:', err);
+  }
+}, UNDO_PRUNE_INTERVAL_MS).unref();
+
 try {
   const auto = services.backups.autoDaily();
   if (auto) console.log(`[ledgerity] Daily backup saved: ${auto.fileName}`);

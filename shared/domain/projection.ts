@@ -17,12 +17,13 @@ import {
   ProjectionItem,
   ProjectionResult,
   ProjectionRow,
+  ProjectionEndState,
   ProjectionTimelinePoint,
   Settings,
 } from '../types';
 import { allocateAdvances } from './advance';
 import { getCutoffPeriods } from './cutoff';
-import { addDaysISO, formatDisplayDate, todayISODate } from './date';
+import { addDaysISO, addMonthsISO, formatDisplayDate, maxISO, todayISODate } from './date';
 import { formatMoney } from './money';
 import { getExpenseRelatedPayments } from './expense';
 import { expandIncomeSchedule, IncomeContext, incomeFlowSign } from './income';
@@ -77,6 +78,30 @@ export function releaseSeriesValues(
     plannedAmount: releaseAmount ? undefined : ov.plannedAmount,
     note: releaseNote ? undefined : ov.note,
   };
+}
+
+/** Months a rolling projection reaches ahead when none is set. */
+export const DEFAULT_ROLLING_MONTHS = 4;
+/** A fixed projection ending this many days from today (or fewer) is "ending soon". */
+export const ENDING_SOON_DAYS = 14;
+
+/**
+ * The projection with the end date it runs to today: a rolling one always reaches
+ * `rollingMonths` months past today (and at least a day past its start); a fixed one is unchanged.
+ */
+export function effectiveProjection(projection: Projection, today: ISODate): Projection {
+  if (!projection.rolling) return projection;
+  const months = Math.min(60, Math.max(1, projection.rollingMonths ?? DEFAULT_ROLLING_MONTHS));
+  const endDate = maxISO(addMonthsISO(today, months), addDaysISO(projection.startDate, 1));
+  return endDate === projection.endDate ? projection : { ...projection, endDate };
+}
+
+/** Where a projection stands against today (see ProjectionEndState). */
+export function projectionEndState(projection: Projection, today: ISODate): ProjectionEndState {
+  if (projection.rolling) return 'rolling';
+  if (projection.endDate < today) return 'ended';
+  if (projection.endDate <= addDaysISO(today, ENDING_SOON_DAYS)) return 'ending_soon';
+  return 'ok';
 }
 
 /** Starting balance of a projection: the sum of its start sources. */

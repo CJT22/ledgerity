@@ -1,5 +1,5 @@
 import { Plus, Receipt, Search } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import {
@@ -12,7 +12,7 @@ import {
   StatusBadge,
   LoadError,
 } from '../../components';
-import { useApp } from '../../context/AppContext';
+import { useApp, usePageData } from '../../context/AppContext';
 import { todayISODate } from '@shared/domain';
 import { ExpenseStatus, ExpenseSummary } from '@shared/types';
 import { ExpenseFormModal } from './ExpenseFormModal';
@@ -42,9 +42,7 @@ export const ExpensesListPage: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  usePageData(load);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

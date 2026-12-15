@@ -8,8 +8,10 @@ import {
   getNextPaydayInfo,
   todayISODate,
 } from './domain';
+import { EXPORT_VERSION } from './defaults';
 import {
   AppState,
+  BalanceCheckpoint,
   Expense,
   IncomeEntry,
   IncomeSchedule,
@@ -38,6 +40,8 @@ export function createSeedState(today = todayISODate()): AppState {
     upcomingHorizonMonths: 12,
     lanAccess: false,
     setupComplete: true,
+    // The Dashboard follows the rolling "Next 4 months" projection
+    mainProjectionId: 'proj_main',
   };
 
   // Expenses
@@ -474,6 +478,10 @@ export function createSeedState(today = todayISODate()): AppState {
   const projStart = currentPeriod ? currentPeriod.startDate : addDaysISO(today, -7);
   const projEnd = addMonthsISO(today, 4);
 
+  // An older projection that has already ended, to show the "Extend" banner
+  const lastQuarterStart = addMonthsISO(projStart, -3);
+  const lastQuarterEnd = addDaysISO(today, -14);
+
   const projections: Projection[] = [
     {
       id: 'proj_main',
@@ -490,7 +498,22 @@ export function createSeedState(today = todayISODate()): AppState {
         { label: 'E-wallet', amount: 300000 },
       ],
       startNote: 'Payroll bank, cash on hand and e-wallet combined',
-      endNote: 'Target minimum buffer: ₱20,000',
+      endNote: 'Rolling: always shows the next 4 months',
+      rolling: true,
+      rollingMonths: 4,
+    },
+    {
+      id: 'proj_last_quarter',
+      name: 'Last quarter',
+      startDate: lastQuarterStart,
+      endDate: lastQuarterEnd,
+      parentProjectionId: null,
+      includeExpenseDues: true,
+      includeIncome: true,
+      includeSavings: true,
+      startSources: [{ label: 'Payroll bank', amount: 3800000 }],
+      startNote: 'Planned before the current one',
+      rolling: false,
     },
     {
       id: 'proj_scenario_console',
@@ -508,6 +531,7 @@ export function createSeedState(today = todayISODate()): AppState {
       ],
       startNote: 'Starting sources copied from Next 4 months',
       endNote: 'Includes ₱36,000 Console + Extra Controller purchase in 2 months',
+      rolling: false,
     },
   ];
 
@@ -576,7 +600,23 @@ export function createSeedState(today = todayISODate()): AppState {
     },
   });
 
-  const projectionItems: ProjectionItem[] = [...mainItems, ...scenItems];
+  const lastQuarterItems = buildBaseItems('proj_last_quarter', 'item_lq').map((it) => ({
+    ...it,
+    recurrence: { ...it.recurrence, startDate: lastQuarterStart },
+  }));
+
+  const projectionItems: ProjectionItem[] = [...mainItems, ...scenItems, ...lastQuarterItems];
+
+  // The ended projection was checked against the bank once along the way
+  const checkpoints: BalanceCheckpoint[] = [
+    {
+      id: 'cp_last_quarter',
+      projectionId: 'proj_last_quarter',
+      date: addMonthsISO(lastQuarterStart, 1),
+      actualBalance: 4650000,
+      note: 'Checked the banking app',
+    },
+  ];
 
   // Demo of a one-off edit: the first past expense in the current cutoff cost more than planned
   const overrides: OccurrenceOverride[] = [];
@@ -643,6 +683,11 @@ export function createSeedState(today = todayISODate()): AppState {
     { id: 'ient_sponsor', sourceId: 'inc_content', type: 'income', date: addMonthsISO(today, -2), amount: 1500000, name: 'Brand sponsorship' },
     { id: 'ient_tax', sourceId: 'inc_content', type: 'cost', category: 'tax', date: addMonthsISO(today, -1), amount: 180000, name: 'Quarterly income tax' },
     { id: 'ient_fund_initial', sourceId: 'inc_fund', type: 'contribution', date: addDaysISO(elevenMonthsAgo, -3), amount: 2000000, name: 'Initial investment' },
+    // Some months stand out on the Review page: a bonus, an extra sale, and a payout still to come
+    { id: 'ient_bonus', sourceId: 'inc_job', type: 'income', date: addDaysISO(fourMonthsAgo, 5), amount: 4200000, name: 'Performance bonus' },
+    { id: 'ient_merch', sourceId: 'inc_content', type: 'income', date: addDaysISO(nineMonthsAgo, 12), amount: 280000, name: 'Merch sales' },
+    { id: 'ient_fund_out', sourceId: 'inc_fund', type: 'withdrawal', date: addDaysISO(sixMonthsAgo, 18), amount: 1000000, name: 'Took some out for the car repair' },
+    { id: 'ient_freelance', sourceId: 'inc_content', type: 'income', date: addDaysISO(today, 9), amount: 650000, name: 'Freelance video edit' },
   ];
   const incomeValuations: IncomeValuation[] = [
     { id: 'ival_1', sourceId: 'inc_fund', date: addMonthsISO(today, -5), value: 5050000, note: 'From the broker app' },
@@ -714,6 +759,7 @@ export function createSeedState(today = todayISODate()): AppState {
     { id: 'sent_emergency_start', goalId: 'sav_emergency', type: 'deposit', date: sixMonthsAgo, amount: 2000000, name: 'Starting balance' },
     { id: 'sent_emergency_dental', goalId: 'sav_emergency', type: 'spend', date: addMonthsISO(today, -2), amount: 450000, name: 'Dental emergency' },
     { id: 'sent_trip_spend', goalId: 'sav_trip', type: 'spend', date: sixMonthsAgo, amount: 2400000, name: 'Trip: bus, hotel and food' },
+    { id: 'sent_emergency_back', goalId: 'sav_emergency', type: 'withdrawal', date: addMonthsISO(today, -3), amount: 300000, name: 'Back to cash for a short month' },
   ];
 
   // Also ensure at least one past occurrence on projStart is present if today == projStart
@@ -721,7 +767,7 @@ export function createSeedState(today = todayISODate()): AppState {
   void elevenMonthsAgo;
 
   return {
-    version: 8,
+    version: EXPORT_VERSION,
     settings,
     expenses,
     parts,
@@ -731,7 +777,7 @@ export function createSeedState(today = todayISODate()): AppState {
     projectionItems,
     overrides,
     exclusions: [],
-    checkpoints: [],
+    checkpoints,
     advances: [],
     incomeSources,
     incomeSchedules,

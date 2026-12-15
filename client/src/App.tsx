@@ -1,7 +1,10 @@
 import React from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ConfirmDialog, Layout, StartupGate, ToastContainer } from './components';
+import { CommandPaletteProvider } from './components/CommandPalette';
+import { QuickActionsProvider } from './components/QuickActions';
 import { AppProvider } from './context/AppContext';
+import { CalendarPage } from './features/calendar/CalendarPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { ExpenseDetailPage } from './features/expenses/ExpenseDetailPage';
 import { ExpensesListPage } from './features/expenses/ExpensesListPage';
@@ -12,6 +15,7 @@ import { SavingsListPage } from './features/savings/SavingsListPage';
 import { ProjectionDetailPage } from './features/projections/ProjectionDetailPage';
 import { ProjectionsListPage } from './features/projections/ProjectionsListPage';
 import { ScenarioComparePage } from './features/projections/ScenarioComparePage';
+import { ReviewPage } from './features/review/ReviewPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 
 export default function App() {
@@ -19,9 +23,14 @@ export default function App() {
     <AppProvider>
       <HashRouter>
         <StartupGate>
+        <QuickActionsProvider>
+        <CommandPaletteProvider>
         <Layout>
           <Routes>
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/review" element={<ReviewPage />} />
+            <Route path="/review/:period" element={<ReviewPage />} />
             <Route path="/expenses" element={<ExpensesListPage />} />
             <Route path="/expenses/:id" element={<ExpenseDetailPage />} />
             <Route path="/income" element={<IncomeListPage />} />
@@ -35,6 +44,8 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>
+        </CommandPaletteProvider>
+        </QuickActionsProvider>
         </StartupGate>
         <ToastContainer />
         <ConfirmDialog />

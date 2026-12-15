@@ -58,7 +58,7 @@ export const SavingsGoalDetailPage: React.FC = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const app = useApp();
-  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast, confirm } = app;
+  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast, toastDeleted, confirm, dataVersion } = app;
 
   const [data, setData] = useState<SavingsGoalDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,7 +94,7 @@ export const SavingsGoalDetailPage: React.FC = () => {
   useEffect(() => {
     setLoading(true);
     void load();
-  }, [load]);
+  }, [load, dataVersion]);
 
   const today = todayISODate();
   const isDark = resolvedTheme === 'dark';
@@ -168,13 +168,12 @@ export const SavingsGoalDetailPage: React.FC = () => {
     const ok = await confirm({
       title: `Delete "${goal.name}"?`,
       message:
-        'This deletes its automatic deposits and entries. Expense payments made from it are kept, but count as paid in cash. This cannot be undone.',
+        'This deletes its automatic deposits and entries. Expense payments made from it are kept, but count as paid in cash. You can undo this for a few minutes.',
       confirmLabel: 'Delete',
       destructive: true,
     });
     if (!ok) return;
-    await api.deleteSavingsGoal(goal.id);
-    toast('Savings goal deleted');
+    toastDeleted('Savings goal deleted', await api.deleteSavingsGoal(goal.id));
     navigate('/savings');
   };
 
@@ -193,26 +192,17 @@ export const SavingsGoalDetailPage: React.FC = () => {
   const handleDeleteSchedule = async (s: SavingsSchedule) => {
     const ok = await confirm({
       title: `Delete "${s.name}"?`,
-      message: 'All of its dates, past and upcoming, stop counting here and in projections.',
+      message: 'All of its dates, past and upcoming, stop counting here and in projections. You can undo this for a few minutes.',
       confirmLabel: 'Delete',
       destructive: true,
     });
     if (!ok) return;
-    await api.deleteSavingsSchedule(s.id);
-    toast('Automatic deposit deleted');
+    toastDeleted('Automatic deposit deleted', await api.deleteSavingsSchedule(s.id));
     void load();
   };
 
   const handleDeleteEntry = async (entry: SavingsEntry) => {
-    const ok = await confirm({
-      title: `Delete "${entry.name}"?`,
-      message: `${formatAmount(entry.amount)} on ${formatDate(entry.date)} will no longer count.`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    });
-    if (!ok) return;
-    await api.deleteSavingsEntry(entry.id);
-    toast('Entry deleted');
+    toastDeleted('Entry deleted', await api.deleteSavingsEntry(entry.id));
     void load();
   };
 

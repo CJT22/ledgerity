@@ -1,10 +1,10 @@
 import { Check, ChevronDown, ChevronRight, PiggyBank, Plus, Trophy } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
 import { accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE, LoadError } from '../../components';
-import { useApp } from '../../context/AppContext';
+import { useApp, usePageData } from '../../context/AppContext';
 import { SavingsGoalSummary } from '@shared/types';
 import { primaryBtn } from '../income/incomeLabels';
 import { GoalBadge, GoalRing } from './GoalVisuals';
@@ -35,9 +35,7 @@ export const SavingsListPage: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  usePageData(load);
 
   const groups = useMemo(() => {
     const running = summaries.filter((s) => s.status !== 'completed');

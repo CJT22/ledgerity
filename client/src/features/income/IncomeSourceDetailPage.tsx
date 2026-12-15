@@ -61,7 +61,7 @@ const iconBtn =
 export const IncomeSourceDetailPage: React.FC = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast, confirm } = useApp();
+  const { formatAmount, formatCompact, formatDate, resolvedTheme, toast, toastDeleted, confirm, dataVersion } = useApp();
 
   const [data, setData] = useState<IncomeSourceDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,7 +105,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
   useEffect(() => {
     setLoading(true);
     void load();
-  }, [load]);
+  }, [load, dataVersion]);
 
   const today = todayISODate();
   const isDark = resolvedTheme === 'dark';
@@ -177,52 +177,34 @@ export const IncomeSourceDetailPage: React.FC = () => {
     const ok = await confirm({
       title: `Delete "${source.name}"?`,
       message:
-        'This deletes its schedules, logged entries and value updates. Linked expenses are kept, just unlinked. This cannot be undone.',
+        'This deletes its schedules, logged entries and value updates. Linked expenses are kept, just unlinked. You can undo this for a few minutes.',
       confirmLabel: 'Delete',
       destructive: true,
     });
     if (!ok) return;
-    await api.deleteIncomeSource(source.id);
-    toast('Income source deleted');
+    toastDeleted('Income source deleted', await api.deleteIncomeSource(source.id));
     navigate('/income');
   };
 
   const handleDeleteSchedule = async (s: IncomeSchedule) => {
     const ok = await confirm({
       title: `Delete "${s.name}"?`,
-      message: 'All of its dates, past and upcoming, stop counting here and in projections.',
+      message: 'All of its dates, past and upcoming, stop counting here and in projections. You can undo this for a few minutes.',
       confirmLabel: 'Delete',
       destructive: true,
     });
     if (!ok) return;
-    await api.deleteIncomeSchedule(s.id);
-    toast('Schedule deleted');
+    toastDeleted('Schedule deleted', await api.deleteIncomeSchedule(s.id));
     void load();
   };
 
   const handleDeleteEntry = async (entry: IncomeEntry) => {
-    const ok = await confirm({
-      title: `Delete "${entry.name}"?`,
-      message: `${formatAmount(entry.amount)} on ${formatDate(entry.date)} will no longer count.`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    });
-    if (!ok) return;
-    await api.deleteIncomeEntry(entry.id);
-    toast('Entry deleted');
+    toastDeleted('Entry deleted', await api.deleteIncomeEntry(entry.id));
     void load();
   };
 
   const handleDeleteValuation = async (v: IncomeValuation) => {
-    const ok = await confirm({
-      title: 'Delete this value update?',
-      message: `${formatAmount(v.value)} as of ${formatDate(v.date)}`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    });
-    if (!ok) return;
-    await api.deleteIncomeValuation(v.id);
-    toast('Value update deleted');
+    toastDeleted('Value update deleted', await api.deleteIncomeValuation(v.id));
     void load();
   };
 

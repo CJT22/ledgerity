@@ -89,6 +89,7 @@ const settingsBase = z.object({
   upcomingHorizonMonths: z.number().int().min(1).max(120),
   lanAccess: z.boolean(),
   setupComplete: z.boolean(),
+  mainProjectionId: id.nullable(),
 });
 // NOTE: never put .default() in a *Base schema: zod v4 applies defaults inside .partial(),
 // which would silently overwrite fields on every PATCH.
@@ -101,6 +102,8 @@ const settingsInBackupSchema = settingsBase.extend({
   theme: z.enum(['light', 'dark', 'system']).transform((t) => (t === 'light' ? 'light' : 'dark')),
   lanAccess: z.boolean().default(false),
   setupComplete: z.boolean().default(true),
+  // Added in export version 9; older backups follow the first projection that isn't a scenario
+  mainProjectionId: id.nullish().transform((v) => v ?? null),
 });
 
 
@@ -188,13 +191,19 @@ const projectionBase = z.object({
   startSources: z.array(startSourceSchema).max(100),
   startNote: optText(),
   endNote: optText(),
+  rolling: z.boolean(),
+  rollingMonths: z.number().int().min(1, 'Show at least 1 month').max(60, 'Show at most 60 months').nullish(),
 });
 const dateOrder = (p: { startDate?: string; endDate?: string }) =>
   !p.startDate || !p.endDate || p.endDate >= p.startDate;
 const dateOrderMsg = { message: 'End date must be on or after the start date', path: ['endDate'] };
 // New projections include the Income page unless told otherwise
 export const projectionCreateSchema = projectionBase
-  .extend({ includeIncome: z.boolean().default(true), includeSavings: z.boolean().default(true) })
+  .extend({
+    includeIncome: z.boolean().default(true),
+    includeSavings: z.boolean().default(true),
+    rolling: z.boolean().default(false),
+  })
   .refine(dateOrder, dateOrderMsg);
 export const projectionPatchSchema = projectionBase.partial().refine(dateOrder, dateOrderMsg);
 export const duplicateSchema = z.object({ name: optText(150) });
@@ -418,6 +427,12 @@ export const affordabilitySchema = z
       p.purchases ?? [{ label: p.label || 'Planned purchase', date: p.date!, amount: p.amount!, partId: null }],
   }));
 
+export const calendarQuerySchema = z.object({ from: isoDate, to: isoDate });
+export const reviewQuerySchema = z.object({
+  period: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'Use a month like 2026-12 or a year like 2026'),
+});
+export const undoSchema = z.object({ token: z.string().min(1).max(100) });
+
 export const iconUploadSchema = z.object({ dataUrl: iconImageDataUrl });
 
 const iconImageSchema = z.object({ id: z.string().regex(ICON_IMAGE_ID_RE), dataUrl: iconImageDataUrl });
@@ -432,8 +447,14 @@ export const appStateSchema = z.object({
   payments: z.array(paymentBase.extend({ id })),
   // includeIncome added in export version 5: older projections keep their balances
   // includeSavings added in export version 6: older projections keep their balances
+  // rolling added in export version 9: older projections keep their fixed dates
   projections: z.array(
-    projectionBase.extend({ id, includeIncome: z.boolean().default(false), includeSavings: z.boolean().default(false) })
+    projectionBase.extend({
+      id,
+      includeIncome: z.boolean().default(false),
+      includeSavings: z.boolean().default(false),
+      rolling: z.boolean().default(false),
+    })
   ),
   projectionItems: z.array(itemBase.extend({ id })),
   overrides: z.array(overrideSchema).default([]),

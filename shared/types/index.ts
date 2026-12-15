@@ -34,6 +34,11 @@ export interface Settings {
   lanAccess: boolean;
   /** False until the first-run welcome screen has been completed. */
   setupComplete: boolean;
+  /**
+   * The projection the Dashboard follows. null (or a projection that no longer exists) means
+   * the first projection that isn't a scenario.
+   */
+  mainProjectionId: string | null;
 }
 
 export interface Expense {
@@ -136,7 +141,22 @@ export interface Projection {
   startSources: StartSource[];
   startNote?: string;
   endNote?: string;
+  /**
+   * A rolling projection always runs to `rollingMonths` months after today: its stored endDate is
+   * ignored (see effectiveProjection). Added in export version 9; older projections are fixed.
+   */
+  rolling?: boolean;
+  rollingMonths?: number | null;
 }
+
+/**
+ * Where a projection stands against today:
+ *  - rolling: always reaches ahead, never ends
+ *  - ended: its end date has passed
+ *  - ending_soon: it ends within the next 14 days
+ *  - ok: it runs well past today
+ */
+export type ProjectionEndState = 'rolling' | 'ended' | 'ending_soon' | 'ok';
 
 export interface StartSource {
   label: string;
@@ -809,6 +829,45 @@ export interface DashboardData {
     targetLabel: string;
   })[];
   paydayDatesInRange: ISODate[];
+  /** True when the main projection was chosen in Projections (not picked automatically). */
+  mainProjectionPinned: boolean;
+  /** How the main projection stands against today (null without one). */
+  mainProjectionEndState: ProjectionEndState | null;
+  /** Totals from the Income page (null when there are no active income sources). */
+  income: DashboardIncome | null;
+  /** Totals from the Savings page (null when there are no running savings goals). */
+  savings: DashboardSavings | null;
+  /** Income and savings dates around today, for the calendar. */
+  calendarMarks: { date: ISODate; kind: 'income' | 'savings' }[];
+}
+
+export interface DashboardIncome {
+  sourceCount: number;
+  expectedNext30Days: Money;
+  nextIncomeDate: ISODate | null;
+  nextIncomeAmount: Money;
+  nextIncomeName: string | null;
+  nextIncomeSourceId: string | null;
+  /** Earned from the 1st of this month to today. */
+  earnedThisMonth: Money;
+}
+
+export interface DashboardSavings {
+  goalCount: number;
+  /** What running goals hold today. */
+  totalSaved: Money;
+  /** Net change this calendar month. */
+  thisMonth: Money;
+  /** The running target goal closest to its target (not yet reached). */
+  closest: {
+    id: string;
+    name: string;
+    icon: string;
+    color: string;
+    progress: number;
+    saved: Money;
+    target: Money;
+  } | null;
 }
 
 export interface ProjectionComparison {
@@ -882,4 +941,116 @@ export interface SystemInfo {
   lanAccessActive: boolean;
   lanUrls: string[];
   localUrl: string;
+}
+
+// ---- Calendar -------------------------------------------------------------
+
+export type CalendarEventKind = 'due' | 'payday' | 'income' | 'cost' | 'savings' | 'projection';
+
+/** One dated thing on the Calendar page. */
+export interface CalendarEvent {
+  key: string;
+  date: ISODate;
+  kind: CalendarEventKind;
+  title: string;
+  subtitle?: string;
+  amount: Money;
+  /** in: money comes to you; out: money leaves; none: neither (e.g. paid from savings). */
+  direction: 'in' | 'out' | 'none';
+  /** Dues: their status; other kinds: 'skipped' for a missed or skipped date. */
+  status?: DueStatus | 'skipped';
+  icon?: string;
+  color?: string;
+  /** Where tapping it goes (a route such as /expenses/exp_1). */
+  link?: string;
+  /** Dues that still have something to pay: what "Log payment" needs. */
+  due?: UpcomingDueItem;
+}
+
+export interface CalendarData {
+  from: ISODate;
+  to: ISODate;
+  today: ISODate;
+  /** Name of the projection whose own items are included (null without one). */
+  projectionName: string | null;
+  projectionId: string | null;
+  events: CalendarEvent[];
+}
+
+// ---- Monthly review -------------------------------------------------------
+
+export interface ReviewTotals {
+  /** Income earned. */
+  earned: Money;
+  /** Paid in cash: expense payments and income-source costs. */
+  spent: Money;
+  /** Put into savings and investments, minus what was taken back out. */
+  setAside: Money;
+  /** earned − spent − setAside */
+  leftOver: Money;
+  /** Paid straight from savings (not from cash): shown, not counted in spent. */
+  paidFromSavings: Money;
+}
+
+export interface ReviewMonth extends ReviewTotals {
+  period: string; // 'YYYY-MM'
+  label: string;
+  /** Month not over yet (or still to come). */
+  partial: boolean;
+  future: boolean;
+}
+
+export interface ReviewData {
+  /** 'YYYY-MM' (a month) or 'YYYY' (a year). */
+  period: string;
+  kind: 'month' | 'year';
+  label: string;
+  from: ISODate;
+  to: ISODate;
+  today: ISODate;
+  /** The period includes today, so it only counts up to today. */
+  partial: boolean;
+  /** The period starts after today: nothing has happened yet. */
+  future: boolean;
+  totals: ReviewTotals;
+  previous: ReviewTotals & { period: string; label: string };
+  expenses: { id: string; name: string; icon: string; color: string; cash: Money; fromSavings: Money; count: number }[];
+  income: { id: string; name: string; icon: string; color: string; kind: IncomeSourceKind; earned: Money; costs: Money; setAside: Money }[];
+  savings: { id: string; name: string; icon: string; color: string; deposited: Money; withdrawn: Money; spent: Money }[];
+  /** Year view: one entry per month. */
+  months: ReviewMonth[];
+  /** Earliest dated activity anywhere (null with no data), to limit going back. */
+  firstActivityDate: ISODate | null;
+}
+
+// ---- Search ---------------------------------------------------------------
+
+export type SearchEntryKind =
+  | 'expense'
+  | 'part'
+  | 'plan'
+  | 'income'
+  | 'income_schedule'
+  | 'goal'
+  | 'savings_schedule'
+  | 'projection'
+  | 'projection_item';
+
+export interface SearchEntry {
+  key: string;
+  kind: SearchEntryKind;
+  title: string;
+  subtitle: string;
+  /** Route to open, e.g. /expenses/exp_1. */
+  to: string;
+  icon?: string;
+  color?: string;
+  archived?: boolean;
+}
+
+// ---- Undo -----------------------------------------------------------------
+
+/** Returned by a delete that can be undone for a few minutes. */
+export interface UndoHandle {
+  token: string;
 }

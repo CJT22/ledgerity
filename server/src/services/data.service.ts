@@ -1,15 +1,20 @@
 import os from 'node:os';
 import { createEmptyState } from '../../../shared/defaults';
+import { buildCalendar, MAX_CALENDAR_DAYS } from '../../../shared/calendar';
+import { diffDaysISO } from '../../../shared/domain';
 import { buildDashboard, buildExpensesCsv, buildProjectionCsv, NotFoundError } from '../../../shared/queries';
+import { buildReview } from '../../../shared/review';
+import { buildSearchIndex } from '../../../shared/search';
 import { imageIcon, parseIcon, parseIconImageDataUrl } from '../../../shared/icons';
 import { createSeedState } from '../../../shared/seed';
-import { AppState, DashboardData, Settings, SystemInfo } from '../../../shared/types';
+import { AppState, CalendarData, DashboardData, ISODate, ReviewData, SearchEntry, Settings, SystemInfo } from '../../../shared/types';
 import { schemaVersion } from '../db/connection';
 import { BadRequestError } from '../lib/errors';
 import { appStateSchema } from '../validation/schemas';
 import { BackupService } from './backup.service';
 import { iconImageId } from './icons.service';
 import { ServiceContext } from './context';
+import { UndoService } from './undo.service';
 
 /** Display/behaviour preferences kept when data is reset or erased. */
 const PRESERVED_SETTINGS: (keyof Settings)[] = [
@@ -62,7 +67,8 @@ function withContentImageIds(state: AppState): AppState {
 export class DataService {
   constructor(
     private readonly ctx: ServiceContext,
-    private readonly backups: BackupService
+    private readonly backups: BackupService,
+    private readonly undo: UndoService
   ) {}
 
   private get m() {
@@ -71,6 +77,20 @@ export class DataService {
 
   dashboard(): DashboardData {
     return buildDashboard(this.m.loadState(), this.ctx.today());
+  }
+
+  calendar(from: ISODate, to: ISODate): CalendarData {
+    if (to < from) throw new BadRequestError('The end date must be on or after the start date');
+    if (diffDaysISO(to, from) > MAX_CALENDAR_DAYS) throw new BadRequestError(`Ask for at most ${MAX_CALENDAR_DAYS} days at a time`);
+    return buildCalendar(this.m.loadState(), from, to, this.ctx.today());
+  }
+
+  review(period: string): ReviewData {
+    return buildReview(this.m.loadState(), period, this.ctx.today());
+  }
+
+  searchIndex(): SearchEntry[] {
+    return buildSearchIndex(this.m.loadState());
   }
 
   exportJson(): string {
@@ -116,6 +136,8 @@ export class DataService {
       current.savingsGoals.length > 0;
     if (hasData) this.backups.create('pre-restore');
     this.m.replaceState(state);
+    // Undoing a delete made before this would mix the old data into the new
+    this.undo.clear();
     return this.m.loadState();
   }
 

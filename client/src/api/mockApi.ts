@@ -3,6 +3,7 @@ import {
   closeGoalOutcome,
   computePlanDueKey,
   detachedGoalTarget,
+  diffDaysISO,
   goalTarget,
   partKindChangeProblem,
   planSavingsPurchase,
@@ -11,8 +12,12 @@ import {
   savingsBalanceOn,
   todayISODate,
 } from '@shared/domain';
-import { createEmptyState } from '@shared/defaults';
+import { buildCalendar, MAX_CALENDAR_DAYS } from '@shared/calendar';
+import { createEmptyState, EXPORT_VERSION } from '@shared/defaults';
 import { parseIconImageDataUrl, referencedImageIds } from '@shared/icons';
+import { buildReview } from '@shared/review';
+import { buildSearchIndex } from '@shared/search';
+import { applyUndo, diffStates, iconsInPatch, UNDO_WINDOW_MS, UndoPatch } from '@shared/undo';
 import {
   buildDashboard,
   buildExpensesCsv,
@@ -33,6 +38,7 @@ import {
   AppState,
   BackupInfo,
   BalanceCheckpoint,
+  CalendarData,
   DashboardData,
   Expense,
   ExpenseDetailPayload,
@@ -57,6 +63,7 @@ import {
   ProjectionComparison,
   ProjectionItem,
   ProjectionResult,
+  ReviewData,
   SavingsEntry,
   SavingsGoal,
   SavingsGoalDetailPayload,
@@ -64,8 +71,10 @@ import {
   SavingsPurchaseInput,
   SavingsSchedule,
   SavingsScheduleOverride,
+  SearchEntry,
   Settings,
   SystemInfo,
+  UndoHandle,
 } from '@shared/types';
 import { ApiClient, SavingsGoalCreate } from './client';
 import { createSeedState } from '@shared/seed';
@@ -125,7 +134,7 @@ class MockApiClient implements ApiClient {
         const parsed = JSON.parse(raw) as AppState;
         // Version 1 (with accounts) is not compatible: re-seed instead.
         // Version 2 still had "done" tracking: fold actual amounts/dates into the occurrence.
-        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= 8) {
+        if (parsed && parsed.settings && parsed.version >= 2 && parsed.version <= EXPORT_VERSION) {
           return {
             ...withIncomeDefaults(parsed),
             settings: {
@@ -133,6 +142,7 @@ class MockApiClient implements ApiClient {
               theme: parsed.settings.theme === 'light' ? 'light' : 'dark',
               lanAccess: parsed.settings.lanAccess ?? false,
               setupComplete: parsed.settings.setupComplete ?? true,
+              mainProjectionId: parsed.settings.mainProjectionId ?? null,
             },
           };
         }
@@ -158,6 +168,54 @@ class MockApiClient implements ApiClient {
     await sleep(DELAY_MS);
   }
 
+  /** Recent deletes that can still be undone (this tab only, like the server's undo log). */
+  private undoLog = new Map<string, { patch: UndoPatch; at: number }>();
+
+  /** Runs a delete and returns a handle to undo it, if it changed anything. */
+  private undoable(fn: () => void): UndoHandle | null {
+    const before = this.state;
+    fn();
+    const patch = diffStates(before, this.state);
+    if (!patch) return null;
+    const ids = referencedImageIds(iconsInPatch(patch));
+    const images = (before.iconImages ?? []).filter((img) => ids.has(img.id));
+    if (images.length) patch.images = images;
+    const now = Date.now();
+    for (const [token, entry] of this.undoLog) if (now - entry.at > UNDO_WINDOW_MS) this.undoLog.delete(token);
+    const token = uid('undo');
+    this.undoLog.set(token, { patch: deepClone(patch), at: now });
+    return { token };
+  }
+
+  async undo(token: string): Promise<void> {
+    await this.delay();
+    const entry = this.undoLog.get(token);
+    if (!entry || Date.now() - entry.at > UNDO_WINDOW_MS) {
+      throw new Error('This can no longer be undone. Deletes can be undone for 10 minutes.');
+    }
+    const restored = applyUndo(this.state, entry.patch);
+    const have = new Set((restored.iconImages ?? []).map((img) => img.id));
+    const iconImages = [...(restored.iconImages ?? []), ...(entry.patch.images ?? []).filter((img) => !have.has(img.id))];
+    this.saveState({ ...restored, iconImages });
+    this.undoLog.delete(token);
+  }
+
+  async getCalendar(from: ISODate, to: ISODate): Promise<CalendarData> {
+    await this.delay();
+    if (to < from || diffDaysISO(to, from) > MAX_CALENDAR_DAYS) throw new Error('Pick a shorter range');
+    return deepClone(buildCalendar(this.state, from, to, todayISODate()));
+  }
+
+  async getReview(period: string): Promise<ReviewData> {
+    await this.delay();
+    return deepClone(buildReview(this.state, period, todayISODate()));
+  }
+
+  async getSearchIndex(): Promise<SearchEntry[]> {
+    await this.delay();
+    return deepClone(buildSearchIndex(this.state));
+  }
+
   async getSettings(): Promise<Settings> {
     await this.delay();
     return deepClone(this.state.settings);
@@ -165,6 +223,9 @@ class MockApiClient implements ApiClient {
 
   async updateSettings(patch: Partial<Settings>): Promise<Settings> {
     await this.delay();
+    if (patch.mainProjectionId && !this.state.projections.some((p) => p.id === patch.mainProjectionId)) {
+      throw new Error('That projection does not exist');
+    }
     const updated = { ...this.state.settings, ...patch };
     this.saveState({ ...this.state, settings: updated });
     return deepClone(updated);
@@ -205,48 +266,50 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteExpense(id: string): Promise<void> {
+  async deleteExpense(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    const partsToDelete = new Set(
-      this.state.parts.filter((p) => p.expenseId === id).map((p) => p.id)
-    );
-    const plansToDelete = this.state.plans.filter((pl) => pl.expenseId === id);
-    const planIds = new Set(plansToDelete.map((pl) => pl.id));
-    const chargeIds = new Set<string>();
-    const dueKeys = new Set<string>();
-    for (const pl of plansToDelete) {
-      for (const ch of pl.charges) chargeIds.add(ch.id);
-      for (let seq = 0; seq <= pl.termCount; seq++) {
-        dueKeys.add(computePlanDueKey(pl.id, seq));
+    return this.undoable(() => {
+      const partsToDelete = new Set(
+        this.state.parts.filter((p) => p.expenseId === id).map((p) => p.id)
+      );
+      const plansToDelete = this.state.plans.filter((pl) => pl.expenseId === id);
+      const planIds = new Set(plansToDelete.map((pl) => pl.id));
+      const chargeIds = new Set<string>();
+      const dueKeys = new Set<string>();
+      for (const pl of plansToDelete) {
+        for (const ch of pl.charges) chargeIds.add(ch.id);
+        for (let seq = 0; seq <= pl.termCount; seq++) {
+          dueKeys.add(computePlanDueKey(pl.id, seq));
+        }
       }
-    }
 
-    const payments = this.state.payments.filter((p) => {
-      if (p.targetType === 'part' || p.targetType === 'recurring_occurrence') {
-        return !partsToDelete.has(p.targetId);
-      }
-      if (p.targetType === 'plan_due') {
-        return !dueKeys.has(p.targetId) && !planIds.has(p.targetId);
-      }
-      if (p.targetType === 'plan_charge') {
-        return !chargeIds.has(p.targetId);
-      }
-      return true;
-    });
+      const payments = this.state.payments.filter((p) => {
+        if (p.targetType === 'part' || p.targetType === 'recurring_occurrence') {
+          return !partsToDelete.has(p.targetId);
+        }
+        if (p.targetType === 'plan_due') {
+          return !dueKeys.has(p.targetId) && !planIds.has(p.targetId);
+        }
+        if (p.targetType === 'plan_charge') {
+          return !chargeIds.has(p.targetId);
+        }
+        return true;
+      });
 
-    this.saveState({
-      ...this.state,
-      expenses: this.state.expenses.filter((e) => e.id !== id),
-      parts: this.state.parts.filter((p) => p.expenseId !== id),
-      plans: this.state.plans.filter((pl) => pl.expenseId !== id),
-      advances: this.state.advances.filter((a) => !planIds.has(a.planId)),
-      payments,
-      // Goals saving for it keep their savings, with the target they had
-      savingsGoals: this.state.savingsGoals.map((g) =>
-        g.expenseId === id
-          ? { ...g, ...detachedGoalTarget(g, this.state.parts), expenseId: null, partIds: [] }
-          : g
-      ),
+      this.saveState({
+        ...this.state,
+        expenses: this.state.expenses.filter((e) => e.id !== id),
+        parts: this.state.parts.filter((p) => p.expenseId !== id),
+        plans: this.state.plans.filter((pl) => pl.expenseId !== id),
+        advances: this.state.advances.filter((a) => !planIds.has(a.planId)),
+        payments,
+        // Goals saving for it keep their savings, with the target they had
+        savingsGoals: this.state.savingsGoals.map((g) =>
+          g.expenseId === id
+            ? { ...g, ...detachedGoalTarget(g, this.state.parts), expenseId: null, partIds: [] }
+            : g
+        ),
+      });
     });
   }
 
@@ -272,26 +335,28 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deletePart(id: string): Promise<void> {
+  async deletePart(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    const plans = this.state.plans.map((pl) => ({
-      ...pl,
-      partAllocations: pl.partAllocations.filter((a) => a.partId !== id),
-    }));
-    const payments = this.state.payments.filter(
-      (p) => !((p.targetType === 'part' || p.targetType === 'recurring_occurrence') && p.targetId === id)
-    );
-    const savingsGoals = this.state.savingsGoals.map((g) => {
-      if (!g.partIds.includes(id)) return g;
-      const partIds = g.partIds.filter((pid) => pid !== id);
-      return { ...g, ...(partIds.length === 0 ? detachedGoalTarget(g, this.state.parts) : {}), partIds };
-    });
-    this.saveState({
-      ...this.state,
-      parts: this.state.parts.filter((p) => p.id !== id),
-      plans,
-      payments,
-      savingsGoals,
+    return this.undoable(() => {
+      const plans = this.state.plans.map((pl) => ({
+        ...pl,
+        partAllocations: pl.partAllocations.filter((a) => a.partId !== id),
+      }));
+      const payments = this.state.payments.filter(
+        (p) => !((p.targetType === 'part' || p.targetType === 'recurring_occurrence') && p.targetId === id)
+      );
+      const savingsGoals = this.state.savingsGoals.map((g) => {
+        if (!g.partIds.includes(id)) return g;
+        const partIds = g.partIds.filter((pid) => pid !== id);
+        return { ...g, ...(partIds.length === 0 ? detachedGoalTarget(g, this.state.parts) : {}), partIds };
+      });
+      this.saveState({
+        ...this.state,
+        parts: this.state.parts.filter((p) => p.id !== id),
+        plans,
+        payments,
+        savingsGoals,
+      });
     });
   }
 
@@ -328,24 +393,26 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteInstallmentPlan(id: string): Promise<void> {
+  async deleteInstallmentPlan(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    const plan = this.state.plans.find((pl) => pl.id === id);
-    const dueKeys = new Set<string>();
-    const chargeIds = new Set<string>();
-    if (plan) {
-      for (let seq = 0; seq <= plan.termCount; seq++) dueKeys.add(computePlanDueKey(plan.id, seq));
-      for (const ch of plan.charges) chargeIds.add(ch.id);
-    }
-    this.saveState({
-      ...this.state,
-      plans: this.state.plans.filter((pl) => pl.id !== id),
-      advances: this.state.advances.filter((a) => a.planId !== id),
-      payments: this.state.payments.filter(
-        (p) =>
-          !(p.targetType === 'plan_due' && (dueKeys.has(p.targetId) || p.targetId === id)) &&
-          !(p.targetType === 'plan_charge' && chargeIds.has(p.targetId))
-      ),
+    return this.undoable(() => {
+      const plan = this.state.plans.find((pl) => pl.id === id);
+      const dueKeys = new Set<string>();
+      const chargeIds = new Set<string>();
+      if (plan) {
+        for (let seq = 0; seq <= plan.termCount; seq++) dueKeys.add(computePlanDueKey(plan.id, seq));
+        for (const ch of plan.charges) chargeIds.add(ch.id);
+      }
+      this.saveState({
+        ...this.state,
+        plans: this.state.plans.filter((pl) => pl.id !== id),
+        advances: this.state.advances.filter((a) => a.planId !== id),
+        payments: this.state.payments.filter(
+          (p) =>
+            !(p.targetType === 'plan_due' && (dueKeys.has(p.targetId) || p.targetId === id)) &&
+            !(p.targetType === 'plan_charge' && chargeIds.has(p.targetId))
+        ),
+      });
     });
   }
 
@@ -365,25 +432,26 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deletePlanCharge(planId: string, chargeId: string): Promise<InstallmentPlan> {
+  async deletePlanCharge(planId: string, chargeId: string): Promise<UndoHandle | null> {
     await this.delay();
-    let updated: InstallmentPlan | null = null;
-    const plans = this.state.plans.map((pl) => {
-      if (pl.id === planId) {
-        updated = { ...pl, charges: pl.charges.filter((c) => c.id !== chargeId) };
-        return updated;
-      }
-      return pl;
+    return this.undoable(() => {
+      let updated: InstallmentPlan | null = null;
+      const plans = this.state.plans.map((pl) => {
+        if (pl.id === planId) {
+          updated = { ...pl, charges: pl.charges.filter((c) => c.id !== chargeId) };
+          return updated;
+        }
+        return pl;
+      });
+      if (!updated) throw new Error('Plan not found');
+      this.saveState({
+        ...this.state,
+        plans,
+        payments: this.state.payments.filter(
+          (p) => !(p.targetType === 'plan_charge' && p.targetId === chargeId)
+        ),
+      });
     });
-    if (!updated) throw new Error('Plan not found');
-    this.saveState({
-      ...this.state,
-      plans,
-      payments: this.state.payments.filter(
-        (p) => !(p.targetType === 'plan_charge' && p.targetId === chargeId)
-      ),
-    });
-    return deepClone(updated);
   }
 
   async logPayment(data: Omit<Payment, 'id'>): Promise<Payment> {
@@ -411,11 +479,13 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deletePayment(id: string): Promise<void> {
+  async deletePayment(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({
-      ...this.state,
-      payments: this.state.payments.filter((p) => p.id !== id),
+    return this.undoable(() => {
+      this.saveState({
+        ...this.state,
+        payments: this.state.payments.filter((p) => p.id !== id),
+      });
     });
   }
 
@@ -454,23 +524,25 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteIncomeSource(id: string): Promise<void> {
+  async deleteIncomeSource(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    const scheduleIds = new Set(this.state.incomeSchedules.filter((s) => s.sourceId === id).map((s) => s.id));
-    const entryIds = new Set(this.state.incomeEntries.filter((e) => e.sourceId === id).map((e) => e.id));
-    this.saveState({
-      ...this.state,
-      incomeSources: this.state.incomeSources.filter((s) => s.id !== id),
-      incomeSchedules: this.state.incomeSchedules.filter((s) => s.sourceId !== id),
-      incomeOverrides: this.state.incomeOverrides.filter((o) => !scheduleIds.has(o.scheduleId)),
-      incomeEntries: this.state.incomeEntries.filter((e) => e.sourceId !== id),
-      incomeValuations: this.state.incomeValuations.filter((v) => v.sourceId !== id),
-      expenses: this.state.expenses.map((e) => (e.incomeSourceId === id ? { ...e, incomeSourceId: null } : e)),
-      exclusions: this.state.exclusions.filter(
-        (x) =>
-          !(x.sourceType === 'income_schedule' && scheduleIds.has(x.sourceId)) &&
-          !(x.sourceType === 'income_entry' && entryIds.has(x.sourceId))
-      ),
+    return this.undoable(() => {
+      const scheduleIds = new Set(this.state.incomeSchedules.filter((s) => s.sourceId === id).map((s) => s.id));
+      const entryIds = new Set(this.state.incomeEntries.filter((e) => e.sourceId === id).map((e) => e.id));
+      this.saveState({
+        ...this.state,
+        incomeSources: this.state.incomeSources.filter((s) => s.id !== id),
+        incomeSchedules: this.state.incomeSchedules.filter((s) => s.sourceId !== id),
+        incomeOverrides: this.state.incomeOverrides.filter((o) => !scheduleIds.has(o.scheduleId)),
+        incomeEntries: this.state.incomeEntries.filter((e) => e.sourceId !== id),
+        incomeValuations: this.state.incomeValuations.filter((v) => v.sourceId !== id),
+        expenses: this.state.expenses.map((e) => (e.incomeSourceId === id ? { ...e, incomeSourceId: null } : e)),
+        exclusions: this.state.exclusions.filter(
+          (x) =>
+            !(x.sourceType === 'income_schedule' && scheduleIds.has(x.sourceId)) &&
+            !(x.sourceType === 'income_entry' && entryIds.has(x.sourceId))
+        ),
+      });
     });
   }
 
@@ -493,13 +565,15 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteIncomeSchedule(id: string): Promise<void> {
+  async deleteIncomeSchedule(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({
-      ...this.state,
-      incomeSchedules: this.state.incomeSchedules.filter((s) => s.id !== id),
-      incomeOverrides: this.state.incomeOverrides.filter((o) => o.scheduleId !== id),
-      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'income_schedule' && x.sourceId === id)),
+    return this.undoable(() => {
+      this.saveState({
+        ...this.state,
+        incomeSchedules: this.state.incomeSchedules.filter((s) => s.id !== id),
+        incomeOverrides: this.state.incomeOverrides.filter((o) => o.scheduleId !== id),
+        exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'income_schedule' && x.sourceId === id)),
+      });
     });
   }
 
@@ -541,12 +615,14 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteIncomeEntry(id: string): Promise<void> {
+  async deleteIncomeEntry(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({
-      ...this.state,
-      incomeEntries: this.state.incomeEntries.filter((e) => e.id !== id),
-      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'income_entry' && x.sourceId === id)),
+    return this.undoable(() => {
+      this.saveState({
+        ...this.state,
+        incomeEntries: this.state.incomeEntries.filter((e) => e.id !== id),
+        exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'income_entry' && x.sourceId === id)),
+      });
     });
   }
 
@@ -569,9 +645,11 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteIncomeValuation(id: string): Promise<void> {
+  async deleteIncomeValuation(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({ ...this.state, incomeValuations: this.state.incomeValuations.filter((v) => v.id !== id) });
+    return this.undoable(() => {
+      this.saveState({ ...this.state, incomeValuations: this.state.incomeValuations.filter((v) => v.id !== id) });
+    });
   }
 
   // ---- Savings --------------------------------------------------------------
@@ -633,22 +711,24 @@ class MockApiClient implements ApiClient {
     return this.replaceGoal(this.normalizeGoal({ ...this.requireGoal(id), ...patch, id }));
   }
 
-  async deleteSavingsGoal(id: string): Promise<void> {
+  async deleteSavingsGoal(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    const scheduleIds = new Set(this.state.savingsSchedules.filter((s) => s.goalId === id).map((s) => s.id));
-    const entryIds = new Set(this.state.savingsEntries.filter((e) => e.goalId === id).map((e) => e.id));
-    this.saveState({
-      ...this.state,
-      savingsGoals: this.state.savingsGoals.filter((g) => g.id !== id),
-      savingsSchedules: this.state.savingsSchedules.filter((s) => s.goalId !== id),
-      savingsOverrides: this.state.savingsOverrides.filter((o) => !scheduleIds.has(o.scheduleId)),
-      savingsEntries: this.state.savingsEntries.filter((e) => e.goalId !== id),
-      payments: this.state.payments.map((p) => (p.savingsGoalId === id ? { ...p, savingsGoalId: null } : p)),
-      exclusions: this.state.exclusions.filter(
-        (x) =>
-          !(x.sourceType === 'savings_schedule' && scheduleIds.has(x.sourceId)) &&
-          !(x.sourceType === 'savings_entry' && entryIds.has(x.sourceId))
-      ),
+    return this.undoable(() => {
+      const scheduleIds = new Set(this.state.savingsSchedules.filter((s) => s.goalId === id).map((s) => s.id));
+      const entryIds = new Set(this.state.savingsEntries.filter((e) => e.goalId === id).map((e) => e.id));
+      this.saveState({
+        ...this.state,
+        savingsGoals: this.state.savingsGoals.filter((g) => g.id !== id),
+        savingsSchedules: this.state.savingsSchedules.filter((s) => s.goalId !== id),
+        savingsOverrides: this.state.savingsOverrides.filter((o) => !scheduleIds.has(o.scheduleId)),
+        savingsEntries: this.state.savingsEntries.filter((e) => e.goalId !== id),
+        payments: this.state.payments.map((p) => (p.savingsGoalId === id ? { ...p, savingsGoalId: null } : p)),
+        exclusions: this.state.exclusions.filter(
+          (x) =>
+            !(x.sourceType === 'savings_schedule' && scheduleIds.has(x.sourceId)) &&
+            !(x.sourceType === 'savings_entry' && entryIds.has(x.sourceId))
+        ),
+      });
     });
   }
 
@@ -722,13 +802,15 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteSavingsSchedule(id: string): Promise<void> {
+  async deleteSavingsSchedule(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({
-      ...this.state,
-      savingsSchedules: this.state.savingsSchedules.filter((s) => s.id !== id),
-      savingsOverrides: this.state.savingsOverrides.filter((o) => o.scheduleId !== id),
-      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'savings_schedule' && x.sourceId === id)),
+    return this.undoable(() => {
+      this.saveState({
+        ...this.state,
+        savingsSchedules: this.state.savingsSchedules.filter((s) => s.id !== id),
+        savingsOverrides: this.state.savingsOverrides.filter((o) => o.scheduleId !== id),
+        exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'savings_schedule' && x.sourceId === id)),
+      });
     });
   }
 
@@ -768,12 +850,14 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteSavingsEntry(id: string): Promise<void> {
+  async deleteSavingsEntry(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({
-      ...this.state,
-      savingsEntries: this.state.savingsEntries.filter((e) => e.id !== id),
-      exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'savings_entry' && x.sourceId === id)),
+    return this.undoable(() => {
+      this.saveState({
+        ...this.state,
+        savingsEntries: this.state.savingsEntries.filter((e) => e.id !== id),
+        exclusions: this.state.exclusions.filter((x) => !(x.sourceType === 'savings_entry' && x.sourceId === id)),
+      });
     });
   }
 
@@ -819,21 +903,23 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteProjection(id: string): Promise<void> {
+  async deleteProjection(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    const itemIds = new Set(
-      this.state.projectionItems.filter((it) => it.projectionId === id).map((it) => it.id)
-    );
-    this.saveState({
-      ...this.state,
-      projections: this.state.projections
-        .filter((p) => p.id !== id)
-        .map((p) => (p.parentProjectionId === id ? { ...p, parentProjectionId: null } : p)),
-      projectionItems: this.state.projectionItems.filter((it) => it.projectionId !== id),
-      overrides: this.state.overrides.filter((ov) => !itemIds.has(ov.itemId)),
-      exclusions: this.state.exclusions.filter((ex) => ex.projectionId !== id),
-      checkpoints: this.state.checkpoints.filter((cp) => cp.projectionId !== id),
-      advances: this.state.advances.filter((a) => a.projectionId !== id),
+    return this.undoable(() => {
+      const itemIds = new Set(
+        this.state.projectionItems.filter((it) => it.projectionId === id).map((it) => it.id)
+      );
+      this.saveState({
+        ...this.state,
+        projections: this.state.projections
+          .filter((p) => p.id !== id)
+          .map((p) => (p.parentProjectionId === id ? { ...p, parentProjectionId: null } : p)),
+        projectionItems: this.state.projectionItems.filter((it) => it.projectionId !== id),
+        overrides: this.state.overrides.filter((ov) => !itemIds.has(ov.itemId)),
+        exclusions: this.state.exclusions.filter((ex) => ex.projectionId !== id),
+        checkpoints: this.state.checkpoints.filter((cp) => cp.projectionId !== id),
+        advances: this.state.advances.filter((a) => a.projectionId !== id),
+      });
     });
   }
 
@@ -946,12 +1032,14 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteProjectionItem(id: string): Promise<void> {
+  async deleteProjectionItem(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({
-      ...this.state,
-      projectionItems: this.state.projectionItems.filter((it) => it.id !== id),
-      overrides: this.state.overrides.filter((ov) => ov.itemId !== id),
+    return this.undoable(() => {
+      this.saveState({
+        ...this.state,
+        projectionItems: this.state.projectionItems.filter((it) => it.id !== id),
+        overrides: this.state.overrides.filter((ov) => ov.itemId !== id),
+      });
     });
   }
 
@@ -1032,9 +1120,11 @@ class MockApiClient implements ApiClient {
     return deepClone(updated);
   }
 
-  async deleteAdvance(id: string): Promise<void> {
+  async deleteAdvance(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({ ...this.state, advances: this.state.advances.filter((a) => a.id !== id) });
+    return this.undoable(() => {
+      this.saveState({ ...this.state, advances: this.state.advances.filter((a) => a.id !== id) });
+    });
   }
 
   async createCheckpoint(data: Omit<BalanceCheckpoint, 'id'>): Promise<BalanceCheckpoint> {
@@ -1047,11 +1137,13 @@ class MockApiClient implements ApiClient {
     return deepClone(created);
   }
 
-  async deleteCheckpoint(id: string): Promise<void> {
+  async deleteCheckpoint(id: string): Promise<UndoHandle | null> {
     await this.delay();
-    this.saveState({
-      ...this.state,
-      checkpoints: this.state.checkpoints.filter((cp) => cp.id !== id),
+    return this.undoable(() => {
+      this.saveState({
+        ...this.state,
+        checkpoints: this.state.checkpoints.filter((cp) => cp.id !== id),
+      });
     });
   }
 
@@ -1101,6 +1193,7 @@ class MockApiClient implements ApiClient {
 
   async importBackup(jsonString: string): Promise<AppState> {
     await this.delay();
+    this.undoLog.clear();
     const parsed = JSON.parse(jsonString) as AppState;
     if (
       !parsed ||
@@ -1129,6 +1222,7 @@ class MockApiClient implements ApiClient {
 
   async resetDemoData(): Promise<AppState> {
     await this.delay();
+    this.undoLog.clear();
     const fresh = createSeedState();
     this.saveState(fresh);
     return deepClone(fresh);
@@ -1136,6 +1230,7 @@ class MockApiClient implements ApiClient {
 
   async clearAllData(): Promise<AppState> {
     await this.delay();
+    this.undoLog.clear();
     const { settings } = this.state;
     const fresh = createEmptyState({
       currencyCode: settings.currencyCode,
@@ -1183,7 +1278,8 @@ function withIncomeDefaults(parsed: AppState): AppState {
   const hadSavings = parsed.version >= 6;
   return {
     ...parsed,
-    version: 8,
+    version: EXPORT_VERSION,
+    settings: { ...parsed.settings, mainProjectionId: parsed.settings?.mainProjectionId ?? null },
     advances: parsed.advances ?? [],
     overrides: migrateLegacyOverrides(parsed.overrides),
     // Projections saved before the Income page keep their balances
@@ -1191,6 +1287,8 @@ function withIncomeDefaults(parsed: AppState): AppState {
       ...p,
       includeIncome: hadIncome ? (p.includeIncome ?? false) : false,
       includeSavings: hadSavings ? (p.includeSavings ?? false) : false,
+      // Rolling projections arrived in version 9; older ones keep their fixed dates
+      rolling: p.rolling ?? false,
     })),
     incomeSources: parsed.incomeSources ?? [],
     incomeSchedules: parsed.incomeSchedules ?? [],

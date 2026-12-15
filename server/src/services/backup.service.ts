@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { BackupInfo } from '../../../shared/types';
 import { BadRequestError, NotFoundError } from '../lib/errors';
 import { ServiceContext } from './context';
+import type { UndoService } from './undo.service';
 
 const FILE_RE = /^ledgerity-(auto|manual|pre-restore)-(\d{8}-\d{6})(?:-\d+)?\.sqlite$/;
 const PRE_RESTORE_KEEP = 10;
@@ -20,7 +21,10 @@ function stamp(d = new Date()): string {
  *  - pre-restore: taken automatically before any restore/import/reset/erase
  */
 export class BackupService {
-  constructor(private readonly ctx: ServiceContext) {}
+  constructor(
+    private readonly ctx: ServiceContext,
+    private readonly undo?: UndoService
+  ) {}
 
   private get dir() {
     return this.ctx.config.backupsDir;
@@ -51,6 +55,8 @@ export class BackupService {
   create(kind: BackupInfo['kind'] = 'manual'): BackupInfo | null {
     if (!this.supported) return null;
     fs.mkdirSync(this.dir, { recursive: true });
+    // Deletes past their undo window shouldn't be carried into the copy
+    this.undo?.prune();
     const base = `ledgerity-${kind}-${stamp()}`;
     let fileName = `${base}.sqlite`;
     for (let n = 2; fs.existsSync(path.join(this.dir, fileName)); n++) fileName = `${base}-${n}.sqlite`;
@@ -99,6 +105,8 @@ export class BackupService {
       for (const suffix of ['-wal', '-shm']) fs.rmSync(dbFile + suffix, { force: true });
       fs.copyFileSync(source, dbFile);
     });
+    // Deletes recorded in the backup (or before the restore) no longer apply
+    this.undo?.clear();
   }
 }
 

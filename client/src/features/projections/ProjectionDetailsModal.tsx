@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { DateInput, Modal } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { ISODate, Projection } from '@shared/types';
+import { endFieldFor, EndFieldValue, parseRollingMonths, ProjectionEndField } from './ProjectionEnd';
 
 interface ProjectionDetailsModalProps {
   open: boolean;
@@ -21,7 +22,7 @@ export const ProjectionDetailsModal: React.FC<ProjectionDetailsModalProps> = ({
   const { toast } = useApp();
   const [name, setName] = useState(projection.name);
   const [startDate, setStartDate] = useState<ISODate>(projection.startDate);
-  const [endDate, setEndDate] = useState<ISODate>(projection.endDate);
+  const [end, setEnd] = useState<EndFieldValue>(() => endFieldFor(projection));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -29,11 +30,11 @@ export const ProjectionDetailsModal: React.FC<ProjectionDetailsModalProps> = ({
     if (!open) return;
     setName(projection.name);
     setStartDate(projection.startDate);
-    setEndDate(projection.endDate);
+    setEnd(endFieldFor(projection));
     setError('');
   }, [open, projection]);
 
-  const narrowed = startDate > projection.startDate || endDate < projection.endDate;
+  const narrowed = startDate > projection.startDate || (!end.rolling && end.endDate < projection.endDate);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,13 +42,27 @@ export const ProjectionDetailsModal: React.FC<ProjectionDetailsModalProps> = ({
       setError('Projection name is required.');
       return;
     }
-    if (!startDate || !endDate || endDate <= startDate) {
+    const rollingMonths = end.rolling ? parseRollingMonths(end.rollingMonths) : null;
+    if (end.rolling && rollingMonths === null) {
+      setError('Show between 1 and 60 months ahead.');
+      return;
+    }
+    // Switching back to a date: start from the end it runs to today
+    const endDate = end.endDate;
+    if (!startDate || (!end.rolling && (!endDate || endDate <= startDate))) {
       setError('End date must be after start date.');
       return;
     }
     setSaving(true);
     try {
-      await api.updateProjection(projection.id, { name: name.trim(), startDate, endDate });
+      await api.updateProjection(projection.id, {
+        name: name.trim(),
+        startDate,
+        // Kept valid for a rolling projection too (its end moves with today anyway)
+        endDate: endDate > startDate ? endDate : projection.endDate > startDate ? projection.endDate : startDate,
+        rolling: end.rolling,
+        rollingMonths: end.rolling ? rollingMonths : projection.rollingMonths ?? null,
+      });
       toast('Projection updated');
       onSaved();
       onClose();
@@ -59,7 +74,7 @@ export const ProjectionDetailsModal: React.FC<ProjectionDetailsModalProps> = ({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Edit Projection" subtitle="Rename it or change its date range.">
+    <Modal open={open} onClose={onClose} title="Edit Projection" subtitle="Rename it, or change when it starts and how far ahead it goes.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -77,27 +92,23 @@ export const ProjectionDetailsModal: React.FC<ProjectionDetailsModalProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <DateInput
-            label="Start Date"
-            value={startDate}
-            onChange={(d) => {
-              setStartDate(d);
-              setError('');
-            }}
-            required
-          />
-          <DateInput
-            label="End Date"
-            value={endDate}
-            min={startDate}
-            onChange={(d) => {
-              setEndDate(d);
-              setError('');
-            }}
-            required
-          />
-        </div>
+        <DateInput
+          label="Start Date"
+          value={startDate}
+          onChange={(d) => {
+            setStartDate(d);
+            setError('');
+          }}
+          required
+        />
+        <ProjectionEndField
+          value={end}
+          startDate={startDate}
+          onChange={(next) => {
+            setEnd(next);
+            setError('');
+          }}
+        />
 
         {narrowed && (
           <p className="text-[11px] text-slate-500 dark:text-slate-400">

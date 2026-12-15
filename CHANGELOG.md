@@ -3,6 +3,33 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.18.0] - 2026-12-15
+
+### Added
+- **Calendar.** A new page with everything that has a date, in one month: dues from Expenses (paid, due or overdue), paydays, pay and costs from the Income page, savings deposits, and your main projection's own items. Turn each kind on or off, tap a day to see its list, and log a payment straight from it. Above the grid are the totals of what's shown for the month: money in, money out, and how many dues are still to pay. On phones it becomes a day-by-day list that opens at today.
+- **Review.** A new page showing what actually happened in a month or a year: what you **earned**, **spent** (expense payments and income-source costs), **set aside** (savings and investments, minus what you took back out) and what was **left over**. Each total is compared with the period before. For a month or year that isn't over yet, it's compared with the same days of the one before, so December 1–15 is set against November 1–15. Below that, it breaks down by expense, income source and savings goal. A year adds a chart and a table of every month; select a month to open it. Only what already happened counts, and payments made from savings aren't counted twice.
+- **Search everything with Ctrl+K** (⌘K on a Mac), or the search button in the sidebar or phone header. It finds expenses, parts, installment plans, income sources and their schedules, savings goals and automatic deposits, projections and their items, plus pages and actions: log a payment, add an income entry or savings deposit, start an expense, switch theme, or download a backup. It forgives small typos and remembers your recent picks.
+- **Undo after delete.** Deleting a payment, entry, value update, charge, projection item, checkpoint, advance payment, part, plan, schedule, expense, income source, savings goal or projection now shows **Undo** on the message that confirms it. Everything that went with it comes back exactly as it was: deleting an expense, for example, also brings back its parts, plans and payments, and re-links the savings goal that was saving for it. A delete can be undone for 10 minutes; after that, what was deleted is cleared from the database for good (it isn't kept in backups either). If something it depended on has changed since, Ledgerity says so and changes nothing.
+- **Choose the projection the Dashboard follows.** Use **Set as main** on the Projections list or on a projection's page; the main one shows a star. Until you choose one, the Dashboard follows the first projection that isn't a scenario, as before, and it falls back to that again if the main one is deleted.
+- **Rolling projections.** A projection can now **keep rolling**: instead of an end date, it always shows the next few months from today (4 by default), so it never runs out. Choose this when you create a projection or in **Edit projection**. Earlier cutoff periods are folded away behind **Show earlier periods**, so a rolling projection opens near today. If you haven't set your actual balance in over 30 days, it reminds you to.
+- **Extend a projection that has ended.** When a projection has ended, or ends within two weeks, its page shows a banner with **Extend by 1, 3 or 6 months** and **Make it rolling**. The Dashboard shows the same banner when it's the main projection. The Projections list marks projections that have ended, end soon or are rolling.
+- **Income and Savings on the Dashboard.** An **Income** card shows what's expected in the next 30 days, your next pay and what you've earned this month. A **Savings** card shows what your goals hold, this month's change, and the goal closest to its target. The Dashboard's calendar also marks income and savings dates, and links to the full Calendar.
+- **+ New on the Dashboard**, in place of **View Expenses**: log a payment (pick from overdue dues and dues in the next 30 days), add an income entry, add a savings deposit, or start a new expense.
+
+### Changed
+- **The Dashboard chart is easier to read.** Choose **1M**, **3M** or **All** to see the next month, the next three months or the whole projection. Paydays, big outflows and the lowest point in view are marked, and hovering a day shows its closing balance and what happened that day.
+- **The phone layout has five roomier tabs:** Home, Expenses, Projections, Calendar and **More**. More opens a sheet with Income, Savings, Review and Settings. Labels and icons are bigger, and the current tab is highlighted. Search is in the phone header.
+- **The sidebar is grouped** (Dashboard, Calendar and Review; then Expenses, Income, Savings and Projections; then Settings) and has a search box at the top.
+- **Deleting a single payment, entry, value update, charge, projection item or balance checkpoint no longer asks first**, since you can now undo it. Larger deletes (expenses, income sources, savings goals, projections, parts, plans, schedules and advance payments) still ask, and now say you can undo them.
+- When the Upcoming Dues card has more than six dues, it links to the Calendar to see them all.
+- **Can I afford it?** now starts on the projection the Dashboard follows.
+- The demo data has a rolling main projection, an older projection that has ended, and a little more history (a bonus, extra sales and money moved back to cash), so the new pages have something to show.
+
+### Upgrading
+- **The database updates itself on first start** (schema version 10). It adds the rolling setting to projections and a small table for undo. Nothing existing changes: all your projections keep their fixed dates.
+- **JSON backups are now export version 9**, which saves which projection the Dashboard follows and whether each projection is rolling. Backups from earlier versions still import: their projections keep fixed dates, and the Dashboard follows the first projection that isn't a scenario.
+- Undo is cleared when you restore a backup, import a JSON backup, reset the demo or erase your data.
+
 ## [2.17.0] - 2026-12-15
 
 ### Fixed

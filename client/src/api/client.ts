@@ -4,6 +4,7 @@ import {
   AppState,
   BackupInfo,
   BalanceCheckpoint,
+  CalendarData,
   DashboardData,
   Expense,
   ExpenseDetailPayload,
@@ -28,6 +29,7 @@ import {
   ProjectionComparison,
   ProjectionItem,
   ProjectionResult,
+  ReviewData,
   SavingsEntry,
   SavingsGoal,
   SavingsGoalDetailPayload,
@@ -35,15 +37,26 @@ import {
   SavingsPurchaseInput,
   SavingsSchedule,
   SavingsScheduleOverride,
+  SearchEntry,
   Settings,
   SystemInfo,
+  UndoHandle,
 } from '@shared/types';
 
 /** A new goal, with an optional starting balance (logged as a deposit today). */
 export type SavingsGoalCreate = Omit<SavingsGoal, 'id'> & { startingAmount?: Money };
 
+/**
+ * Deletes that can be undone resolve to an UndoHandle (null if nothing was deleted); pass it to
+ * undo() within a few minutes to put everything back.
+ */
 export interface ApiClient {
   getDashboard(): Promise<DashboardData>;
+  getCalendar(from: ISODate, to: ISODate): Promise<CalendarData>;
+  /** A month ('2026-12') or a year ('2026'). */
+  getReview(period: string): Promise<ReviewData>;
+  getSearchIndex(): Promise<SearchEntry[]>;
+  undo(token: string): Promise<void>;
 
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
@@ -53,62 +66,62 @@ export interface ApiClient {
   getExpense(id: string): Promise<ExpenseDetailPayload>;
   createExpense(data: Omit<Expense, 'id'>): Promise<Expense>;
   updateExpense(id: string, patch: Partial<Expense>): Promise<Expense>;
-  deleteExpense(id: string): Promise<void>;
+  deleteExpense(id: string): Promise<UndoHandle | null>;
 
   createPart(data: Omit<Part, 'id'>): Promise<Part>;
   updatePart(id: string, patch: Partial<Part>): Promise<Part>;
-  deletePart(id: string): Promise<void>;
+  deletePart(id: string): Promise<UndoHandle | null>;
 
   createInstallmentPlan(data: Omit<InstallmentPlan, 'id' | 'charges'>): Promise<InstallmentPlan>;
   updateInstallmentPlan(id: string, patch: Partial<InstallmentPlan>): Promise<InstallmentPlan>;
-  deleteInstallmentPlan(id: string): Promise<void>;
+  deleteInstallmentPlan(id: string): Promise<UndoHandle | null>;
   addPlanCharge(planId: string, charge: Omit<PlanCharge, 'id'>): Promise<InstallmentPlan>;
-  deletePlanCharge(planId: string, chargeId: string): Promise<InstallmentPlan>;
+  deletePlanCharge(planId: string, chargeId: string): Promise<UndoHandle | null>;
 
   logPayment(data: Omit<Payment, 'id'>): Promise<Payment>;
   updatePayment(id: string, patch: Partial<Payment>): Promise<Payment>;
-  deletePayment(id: string): Promise<void>;
+  deletePayment(id: string): Promise<UndoHandle | null>;
 
   getIncomeSources(): Promise<IncomeSourceSummary[]>;
   getIncomeSource(id: string): Promise<IncomeSourceDetailPayload>;
   createIncomeSource(data: Omit<IncomeSource, 'id'>): Promise<IncomeSource>;
   updateIncomeSource(id: string, patch: Partial<IncomeSource>): Promise<IncomeSource>;
-  deleteIncomeSource(id: string): Promise<void>;
+  deleteIncomeSource(id: string): Promise<UndoHandle | null>;
   createIncomeSchedule(data: Omit<IncomeSchedule, 'id'>): Promise<IncomeSchedule>;
   updateIncomeSchedule(id: string, patch: Partial<IncomeSchedule>): Promise<IncomeSchedule>;
-  deleteIncomeSchedule(id: string): Promise<void>;
+  deleteIncomeSchedule(id: string): Promise<UndoHandle | null>;
   upsertIncomeOverride(override: IncomeScheduleOverride): Promise<IncomeScheduleOverride>;
   deleteIncomeOverride(scheduleId: string, originalDate: ISODate): Promise<void>;
   createIncomeEntry(data: Omit<IncomeEntry, 'id'>): Promise<IncomeEntry>;
   updateIncomeEntry(id: string, patch: Partial<IncomeEntry>): Promise<IncomeEntry>;
-  deleteIncomeEntry(id: string): Promise<void>;
+  deleteIncomeEntry(id: string): Promise<UndoHandle | null>;
   createIncomeValuation(data: Omit<IncomeValuation, 'id'>): Promise<IncomeValuation>;
   updateIncomeValuation(id: string, patch: Partial<IncomeValuation>): Promise<IncomeValuation>;
-  deleteIncomeValuation(id: string): Promise<void>;
+  deleteIncomeValuation(id: string): Promise<UndoHandle | null>;
 
   getSavingsGoals(): Promise<SavingsGoalSummary[]>;
   getSavingsGoal(id: string): Promise<SavingsGoalDetailPayload>;
   createSavingsGoal(data: SavingsGoalCreate): Promise<SavingsGoal>;
   updateSavingsGoal(id: string, patch: Partial<SavingsGoal>): Promise<SavingsGoal>;
-  deleteSavingsGoal(id: string): Promise<void>;
+  deleteSavingsGoal(id: string): Promise<UndoHandle | null>;
   closeSavingsGoal(id: string, date: ISODate): Promise<SavingsGoal>;
   reopenSavingsGoal(id: string): Promise<SavingsGoal>;
   purchaseWithSavings(id: string, input: SavingsPurchaseInput): Promise<SavingsGoal>;
   createSavingsSchedule(data: Omit<SavingsSchedule, 'id'>): Promise<SavingsSchedule>;
   updateSavingsSchedule(id: string, patch: Partial<SavingsSchedule>): Promise<SavingsSchedule>;
-  deleteSavingsSchedule(id: string): Promise<void>;
+  deleteSavingsSchedule(id: string): Promise<UndoHandle | null>;
   upsertSavingsOverride(override: SavingsScheduleOverride): Promise<SavingsScheduleOverride>;
   deleteSavingsOverride(scheduleId: string, originalDate: ISODate): Promise<void>;
   createSavingsEntry(data: Omit<SavingsEntry, 'id'>): Promise<SavingsEntry>;
   updateSavingsEntry(id: string, patch: Partial<SavingsEntry>): Promise<SavingsEntry>;
-  deleteSavingsEntry(id: string): Promise<void>;
+  deleteSavingsEntry(id: string): Promise<UndoHandle | null>;
 
   getProjections(): Promise<ProjectionResult[]>;
   getProjection(id: string): Promise<Projection>;
   runProjection(id: string): Promise<ProjectionResult>;
   createProjection(data: Omit<Projection, 'id'>): Promise<Projection>;
   updateProjection(id: string, patch: Partial<Projection>): Promise<Projection>;
-  deleteProjection(id: string): Promise<void>;
+  deleteProjection(id: string): Promise<UndoHandle | null>;
   duplicateProjection(id: string, newName?: string): Promise<Projection>;
   compareProjections(ids: string[]): Promise<ProjectionComparison>;
 
@@ -116,7 +129,7 @@ export interface ApiClient {
 
   createProjectionItem(data: Omit<ProjectionItem, 'id'>): Promise<ProjectionItem>;
   updateProjectionItem(id: string, patch: Partial<ProjectionItem>): Promise<ProjectionItem>;
-  deleteProjectionItem(id: string): Promise<void>;
+  deleteProjectionItem(id: string): Promise<UndoHandle | null>;
 
   upsertOverride(override: OccurrenceOverride): Promise<OccurrenceOverride>;
   deleteOverride(itemId: string, originalDate: ISODate): Promise<void>;
@@ -125,10 +138,10 @@ export interface ApiClient {
 
   createAdvance(data: Omit<InstallmentAdvance, 'id'>): Promise<InstallmentAdvance>;
   updateAdvance(id: string, patch: Partial<InstallmentAdvance>): Promise<InstallmentAdvance>;
-  deleteAdvance(id: string): Promise<void>;
+  deleteAdvance(id: string): Promise<UndoHandle | null>;
 
   createCheckpoint(data: Omit<BalanceCheckpoint, 'id'>): Promise<BalanceCheckpoint>;
-  deleteCheckpoint(id: string): Promise<void>;
+  deleteCheckpoint(id: string): Promise<UndoHandle | null>;
 
   exportBackup(): Promise<string>;
   importBackup(jsonString: string): Promise<AppState>;

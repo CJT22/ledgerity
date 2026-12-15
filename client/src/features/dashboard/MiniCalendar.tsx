@@ -8,8 +8,9 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { InlineIcon } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { parseISODate, toISODate } from '@shared/domain';
@@ -19,18 +20,23 @@ interface MiniCalendarProps {
   today: ISODate;
   paydayDates: ISODate[];
   dues: UpcomingDueItem[];
+  /** Income and savings dates (from the Income and Savings pages). */
+  marks?: { date: ISODate; kind: 'income' | 'savings' }[];
 }
 
 export const MiniCalendar: React.FC<MiniCalendarProps> = ({
   today,
   paydayDates,
   dues,
+  marks = [],
 }) => {
   const { formatAmount, formatDate } = useApp();
   const [cursorMonth, setCursorMonth] = useState<Date>(() => startOfMonth(parseISODate(today)));
   const [selectedDate, setSelectedDate] = useState<ISODate | null>(today);
 
   const paydaySet = useMemo(() => new Set(paydayDates), [paydayDates]);
+  const incomeSet = useMemo(() => new Set(marks.filter((m) => m.kind === 'income').map((m) => m.date)), [marks]);
+  const savingsSet = useMemo(() => new Set(marks.filter((m) => m.kind === 'savings').map((m) => m.date)), [marks]);
   const duesByDate = useMemo(() => {
     const map = new Map<ISODate, UpcomingDueItem[]>();
     for (const d of dues) {
@@ -52,6 +58,8 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
 
   const selectedDues = selectedDate ? (duesByDate.get(selectedDate) ?? []) : [];
   const selectedIsPayday = selectedDate ? paydaySet.has(selectedDate) : false;
+  const selectedIncome = selectedDate ? incomeSet.has(selectedDate) : false;
+  const selectedSavings = selectedDate ? savingsSet.has(selectedDate) : false;
 
   return (
     <div className="space-y-3">
@@ -107,6 +115,9 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
           const dayDues = duesByDate.get(iso) ?? [];
           const hasOverdue = dayDues.some((it) => it.status === 'overdue');
           const hasDue = dayDues.length > 0;
+          // A payday dot already says money comes in, so income only adds its own dot on other days
+          const hasIncome = incomeSet.has(iso) && !isPayday;
+          const hasSavings = savingsSet.has(iso);
 
           return (
             <button
@@ -124,7 +135,7 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
               }`}
             >
               <span>{d.getDate()}</span>
-              {(isPayday || hasDue) && (
+              {(isPayday || hasDue || hasIncome || hasSavings) && (
                 // Absolutely positioned so dates with markers stay aligned with the rest
                 <span className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center gap-0.5">
                   {isPayday && (
@@ -133,6 +144,7 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
                       title="Payday"
                     />
                   )}
+                  {hasIncome && <span className="w-1.5 h-1.5 rounded-full bg-sky-500" title="Income" />}
                   {hasDue && (
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
@@ -141,6 +153,7 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
                       title={hasOverdue ? 'Overdue due' : 'Expense due'}
                     />
                   )}
+                  {hasSavings && <span className="w-1.5 h-1.5 rounded-full bg-violet-500" title="Savings deposit" />}
                 </span>
               )}
             </button>
@@ -148,7 +161,7 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
         })}
       </div>
 
-      <div className="flex items-center gap-4 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-emerald-500" />
           Payday
@@ -161,6 +174,18 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
           <span className="w-2 h-2 rounded-full bg-rose-500" />
           Overdue
         </span>
+        {marks.length > 0 && (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-sky-500" />
+              Income
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-violet-500" />
+              Savings
+            </span>
+          </>
+        )}
       </div>
 
       {selectedDate && (
@@ -168,9 +193,9 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
           <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
             {formatDate(selectedDate)}
           </div>
-          {!selectedIsPayday && selectedDues.length === 0 ? (
+          {!selectedIsPayday && !selectedIncome && !selectedSavings && selectedDues.length === 0 ? (
             <p className="text-xs text-slate-400 dark:text-slate-500">
-              No paydays or dues on this date.
+              Nothing scheduled on this date.
             </p>
           ) : (
             <div className="space-y-1">
@@ -178,6 +203,12 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
                 <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
                   Payday inflow scheduled
                 </div>
+              )}
+              {selectedIncome && !selectedIsPayday && (
+                <div className="text-xs text-sky-700 dark:text-sky-400 font-medium">Income expected</div>
+              )}
+              {selectedSavings && (
+                <div className="text-xs text-violet-700 dark:text-violet-400 font-medium">Savings deposit</div>
               )}
               {selectedDues.map((d) => (
                 <div
@@ -200,6 +231,13 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
               ))}
             </div>
           )}
+          <Link
+            to="/calendar"
+            className="inline-flex items-center gap-1 pt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+          >
+            Open full calendar
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       )}
     </div>
