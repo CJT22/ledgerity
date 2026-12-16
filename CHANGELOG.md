@@ -3,6 +3,25 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.20.0] - 2026-12-16
+
+### Added
+- **A day-by-day chart for a month in Review.** It shows Earned, Spent and Set aside as running totals through the month, so paydays and big payments show as steps. For the current month the lines stop at a **Today** marker. Hovering a day shows the totals so far and what happened that day, largest first. If a day has more than five items, the rest show as "+N more", so the tooltip stays small.
+- **Compare with last month.** The month chart shows last month's running totals as faint dashed lines, and the tooltip shows its numbers next to this month's. Turn it on or off with **Compare with …** above the chart; Ledgerity remembers your choice on this device.
+- **Where the money went.** The new Breakdown card starts with a bar showing what share of what you earned was spent, set aside and left over. If more went out than came in, it says by how much.
+- Each row in the Breakdown card shows its **share of the list's total** (for example 62%).
+
+### Changed
+- **Review's three lists are now one Breakdown card next to the chart,** for both months and years, so the cards no longer end at different heights. **All** summarizes what you earned, spent and set aside in one row each. Select a row, or the **Earned**, **Spent** or **Set aside** tab, to see that list in full. A long list scrolls inside the card, with a slim scrollbar; the All view fits without scrolling. On narrower screens the card sits below the chart.
+- While a list is open, the chart highlights its line or bars and fades the other two.
+- In a year's review, the table of every month now has its own card below the chart.
+
+### Fixed
+- **Review's lists now add up to the totals above them.** Before, the lists left some things out, so their totals didn't match the Spent and Set aside totals. For example, Spent showed ₱5,200.00 while the expenses list showed ₱4,000.00.
+  - **Spent** now also lists costs you logged on an income source. Money paid straight from savings is still noted on the expense, but isn't added to the list, just as it isn't counted in Spent.
+  - **Set aside** now also lists money put into or taken out of an income source, such as an investment, next to your savings goals.
+  - **Earned** lists only the income sources that earned something in the period.
+
 ## [2.19.1] - 2026-12-16
 
 ### Changed

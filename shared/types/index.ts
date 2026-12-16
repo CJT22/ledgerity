@@ -1000,6 +1000,31 @@ export interface ReviewMonth extends ReviewTotals {
   future: boolean;
 }
 
+/** Something that happened on a day, for the month chart's tooltip. */
+export interface ReviewDayItem {
+  name: string;
+  /** paidFromSavings: paid straight from savings, not counted as spent cash. */
+  bucket: 'earned' | 'spent' | 'setAside' | 'paidFromSavings';
+  /** Signed for setAside (money taken back out is negative); positive otherwise. */
+  amount: Money;
+}
+
+export interface ReviewDay {
+  date: ISODate;
+  /** Day of the month, 1–31. */
+  day: number;
+  /** Running totals from the 1st through this day; null for days after today. */
+  earned: Money | null;
+  spent: Money | null;
+  setAside: Money | null;
+  /** The month before's running totals through the same day (its last day when it's shorter, and on this month's last day). */
+  prevEarned: Money;
+  prevSpent: Money;
+  prevSetAside: Money;
+  /** What happened that day, largest first. */
+  items: ReviewDayItem[];
+}
+
 export interface ReviewData {
   /** 'YYYY-MM' (a month) or 'YYYY' (a year). */
   period: string;
@@ -1019,6 +1044,8 @@ export interface ReviewData {
   savings: { id: string; name: string; icon: string; color: string; deposited: Money; withdrawn: Money; spent: Money }[];
   /** Year view: one entry per month. */
   months: ReviewMonth[];
+  /** Month view: one entry per day of the month, with running totals. */
+  days: ReviewDay[];
   /** Earliest dated activity anywhere (null with no data), to limit going back. */
   firstActivityDate: ISODate | null;
 }

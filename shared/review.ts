@@ -4,7 +4,7 @@
  */
 import { addMonthsISO, clampDayInMonth, endOfMonthISO, formatDisplayDate } from './domain';
 import { BadRequestError, describePayment, incomeSourceData, savingsContext, savingsGoalFlows } from './queries';
-import { AppState, ISODate, Money, ReviewData, ReviewMonth, ReviewTotals } from './types';
+import { AppState, ISODate, Money, ReviewData, ReviewDay, ReviewDayItem, ReviewMonth, ReviewTotals } from './types';
 
 type Bucket = 'earned' | 'spent' | 'setAside' | 'paidFromSavings';
 
@@ -86,6 +86,75 @@ function periodRange(period: string): { kind: 'month' | 'year'; from: ISODate; t
     return { kind: 'month', from, to: endOfMonthISO(from) };
   }
   return { kind: 'year', from: `${m[1]}-01-01`, to: `${m[1]}-12-31` };
+}
+
+type Running = { earned: Money; spent: Money; setAside: Money };
+
+/** Running totals for each day of the month starting at `monthFrom` (`length` days). */
+function runningTotals(lines: Line[], monthFrom: ISODate, length: number): Running[] {
+  const prefix = monthFrom.slice(0, 7);
+  const daily: Running[] = Array.from({ length }, () => ({ earned: 0, spent: 0, setAside: 0 }));
+  for (const l of lines) {
+    if (!l.date.startsWith(prefix)) continue;
+    if (l.bucket === 'earned' || l.bucket === 'spent' || l.bucket === 'setAside') daily[Number(l.date.slice(8, 10)) - 1][l.bucket] += l.amount;
+  }
+  const run = { earned: 0, spent: 0, setAside: 0 };
+  return daily.map((d) => ({
+    earned: (run.earned += d.earned),
+    spent: (run.spent += d.spent),
+    setAside: (run.setAside += d.setAside),
+  }));
+}
+
+/** What a line is called in the month chart's tooltip. */
+function lineName(state: AppState, l: Line): string {
+  if (l.expense) return state.expenses.find((e) => e.id === l.expense!.id)?.name ?? 'Payment';
+  if (l.income) {
+    const name = (state.incomeSources ?? []).find((s) => s.id === l.income!.id)?.name ?? 'Income';
+    return l.income.part === 'costs' ? `${name} (costs)` : name;
+  }
+  if (l.goal) return (state.savingsGoals ?? []).find((g) => g.id === l.goal!.id)?.name ?? 'Savings';
+  return 'Other';
+}
+
+/** One entry per day of a month: running totals, the month before's, and what happened that day. */
+function buildDays(state: AppState, lines: Line[], from: ISODate, to: ISODate, prevFrom: ISODate, prevTo: ISODate, today: ISODate): ReviewDay[] {
+  const length = Number(to.slice(8, 10));
+  const prevLength = Number(prevTo.slice(8, 10));
+  const run = runningTotals(lines, from, length);
+  const prevRun = runningTotals(lines, prevFrom, prevLength);
+
+  // That day's items, added up per expense, income source or goal (two payments on one expense show once)
+  const items = new Map<ISODate, Map<string, ReviewDayItem>>();
+  for (const l of lines) {
+    if (!l.bucket || l.date < from || l.date > to) continue;
+    const name = lineName(state, l);
+    const owner = l.expense ? `e:${l.expense.id}` : l.income ? `i:${l.income.id}` : l.goal ? `g:${l.goal.id}` : '';
+    const key = `${l.bucket}|${owner}|${l.amount < 0 ? '-' : '+'}`;
+    const day = items.get(l.date) ?? new Map<string, ReviewDayItem>();
+    const item = day.get(key) ?? { name, bucket: l.bucket, amount: 0 };
+    item.amount += l.amount;
+    day.set(key, item);
+    items.set(l.date, day);
+  }
+
+  return run.map((r, i) => {
+    const date = `${from.slice(0, 8)}${String(i + 1).padStart(2, '0')}`;
+    // Same day of the month before; on the last day, its last day (so Oct 31 isn't left out next to Nov 30)
+    const p = prevRun[i === length - 1 ? prevLength - 1 : Math.min(i, prevLength - 1)];
+    const past = date <= today;
+    return {
+      date,
+      day: i + 1,
+      earned: past ? r.earned : null,
+      spent: past ? r.spent : null,
+      setAside: past ? r.setAside : null,
+      prevEarned: p.earned,
+      prevSpent: p.spent,
+      prevSetAside: p.setAside,
+      items: [...(items.get(date)?.values() ?? [])].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
+    };
+  });
 }
 
 const monthLabel = (from: ISODate) => formatDisplayDate(from, 'MMMM yyyy');
@@ -209,6 +278,7 @@ export function buildReview(state: AppState, period: string, today: ISODate): Re
       (r) => r.deposited + r.withdrawn + r.spent
     ),
     months,
+    days: kind === 'month' ? buildDays(state, lines, from, to, prevRange.from, prevRange.to, today) : [],
     firstActivityDate: dates[0] ?? null,
   };
 }

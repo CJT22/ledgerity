@@ -48,6 +48,45 @@ select:disabled {
   cursor: not-allowed;
 }
 
+/*
+ * A slim scrollbar for panels that scroll inside a card: no arrow buttons, no track, a rounded
+ * thumb that darkens on hover. Chromium and Safari use the ::-webkit-scrollbar rules (setting the
+ * standard properties there would switch these off); Firefox uses the standard ones.
+ */
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-track,
+.scroll-thin::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.scroll-thin::-webkit-scrollbar-button {
+  display: none;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+.scroll-thin:hover::-webkit-scrollbar-thumb {
+  background-color: #94a3b8;
+}
+.dark .scroll-thin::-webkit-scrollbar-thumb {
+  background-color: #334155;
+}
+.dark .scroll-thin:hover::-webkit-scrollbar-thumb {
+  background-color: #475569;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+  .dark .scroll-thin {
+    scrollbar-color: #334155 transparent;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

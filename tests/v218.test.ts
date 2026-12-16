@@ -167,6 +167,64 @@ describe('Review', () => {
     expect(buildReview(state(), '2025', '2025-12-15').previous.label).toBe('2024 (to Dec 15)');
   });
 
+  it('gives a month day-by-day running totals, last month alongside, and each day’s items', () => {
+    const r = buildReview(state(), '2026-11', TODAY);
+    expect(r.days).toHaveLength(30);
+    const day = (d: number) => r.days[d - 1];
+    expect(day(9)).toMatchObject({ earned: 0, spent: 0, setAside: 0, items: [] });
+    // Nov 10: pay and a deposit; the running totals carry on from there
+    expect(day(10)).toMatchObject({ date: '2026-11-10', earned: 3000000, setAside: 800000 });
+    expect(day(10).items.map((i) => i.bucket).sort()).toEqual(['earned', 'setAside']);
+    expect(day(11).spent).toBe(1000000);
+    expect(day(12).spent).toBe(1200000);
+    expect(day(12).items[0]).toMatchObject({ bucket: 'spent', amount: 200000 });
+    expect(day(12).items[0].name).toMatch(/\(costs\)$/);
+    // Paid from savings shows that day but isn't counted as spent
+    expect(day(15).spent).toBe(1200000);
+    expect(day(15).items.some((i) => i.bucket === 'paidFromSavings' && i.amount === 400000)).toBe(true);
+    // After today: nothing yet
+    expect(r.days.find((d) => d.date > TODAY)?.earned ?? null).toBeNull();
+    // The last day matches the month's totals (when the month is over)
+    const done = buildReview(state(), '2026-11', '2027-01-05');
+    const last = done.days[done.days.length - 1];
+    expect([last.earned, last.spent, last.setAside]).toEqual([done.totals.earned, done.totals.spent, done.totals.setAside]);
+    // October (31 days) as last month: its pay on the 10th
+    expect(day(9).prevEarned).toBe(0);
+    expect(day(10).prevEarned).toBe(2500000);
+    // A year has no days
+    expect(buildReview(state(), '2026', TODAY).days).toEqual([]);
+  });
+
+  it('breaks each total down into parts that add up to it, and each day into its items', () => {
+    const seedToday = '2026-12-16';
+    const seed = createSeedState(seedToday);
+    const periods = ['2026', '2025', ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)];
+    for (const [s, today, period] of [
+      ...periods.map((p) => [seed, seedToday, p] as const),
+      [state(), TODAY, '2026-11'] as const,
+    ]) {
+      const r = buildReview(s, period, today);
+      const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((n, x) => n + f(x), 0);
+      // Earned: income sources. Spent: expense payments in cash plus income-source costs.
+      // Set aside: savings goals (in minus taken back) plus contributions to income sources.
+      expect(sum(r.income, (i) => i.earned), `${period} earned`).toBe(r.totals.earned);
+      expect(sum(r.expenses, (e) => e.cash) + sum(r.income, (i) => i.costs), `${period} spent`).toBe(r.totals.spent);
+      expect(sum(r.savings, (g) => g.deposited - g.withdrawn) + sum(r.income, (i) => i.setAside), `${period} set aside`).toBe(
+        r.totals.setAside
+      );
+      // Each day's items are exactly the change in the running totals that day
+      let before = { earned: 0, spent: 0, setAside: 0 };
+      for (const d of r.days) {
+        if (d.earned === null) break;
+        for (const k of ['earned', 'spent', 'setAside'] as const) {
+          expect(sum(d.items.filter((i) => i.bucket === k), (i) => i.amount), `${d.date} ${k}`).toBe(d[k]! - before[k]);
+        }
+        before = { earned: d.earned, spent: d.spent!, setAside: d.setAside! };
+      }
+      if (r.kind === 'month' && !r.future) expect(before).toEqual({ earned: r.totals.earned, spent: r.totals.spent, setAside: r.totals.setAside });
+    }
+  });
+
   it('builds a year with twelve months', () => {
     const r = buildReview(state(), '2026', TODAY);
     expect(r.months).toHaveLength(12);
