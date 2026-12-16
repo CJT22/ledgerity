@@ -34,7 +34,10 @@ import {
   QuickPaymentModal,
   StatCard,
   StatusBadge,
+  areaWithMarkers,
   CHART_CURVE,
+  ChartMarkerSettings,
+  singlePointMarkers,
   LoadError,
 } from '../../components';
 import { QuickAddMenu } from '../../components/QuickActions';
@@ -42,7 +45,6 @@ import { useApp, usePageData } from '../../context/AppContext';
 import { addDaysISO, addMonthsISO, diffDaysISO, formatShortDate } from '@shared/domain';
 import { DashboardData, DashboardIncome, DashboardSavings, ProjectionRow, UpcomingDueItem } from '@shared/types';
 import { ProjectionEndBanner } from '../projections/ProjectionEnd';
-import { BalanceMarkers, BalancePoint, balanceShape } from './BalanceMarkers';
 import { MiniCalendar } from './MiniCalendar';
 
 type ChartRange = '1m' | '3m' | 'all';
@@ -139,19 +141,28 @@ export const DashboardPage: React.FC = () => {
   const rangeFrom = range === 'all' ? '' : addDaysISO(data.today, -7);
   const rangeTo = range === 'all' ? '9999-12-31' : addMonthsISO(data.today, range === '1m' ? 1 : 3);
   const visible = timeline.filter((pt) => pt.date >= rangeFrom && pt.date <= rangeTo);
-  const chartData: BalancePoint[] = visible.map((pt) => ({
-    date: pt.date,
-    balance: pt.total / 100,
-    hasPayday: pt.hasPayday,
-    hasBigMinus: pt.hasBigMinus,
-  }));
+  const chartData = visible.map((pt) => ({ date: pt.date, balance: pt.total / 100 }));
   const low = visible.reduce<(typeof visible)[number] | null>((m, pt) => (!m || pt.total < m.total ? pt : m), null);
-  const markers = {
-    today: data.today,
-    lowDate: low?.date ?? null,
-    lowLabel: low ? `Low ${formatCompact(low.total)}` : '',
-    isDark,
+  const dotRing = isDark ? '#0f172a' : '#ffffff';
+  const markers: ChartMarkerSettings = {
     settledDates,
+    lines: [{ date: data.today, label: 'Today', color: isDark ? '#38bdf8' : '#0284c7' }],
+    dots: [
+      ...visible.filter((pt) => pt.hasPayday).map((pt) => ({ date: pt.date, r: 3.5, fill: '#10b981', ring: dotRing })),
+      ...visible.filter((pt) => pt.hasBigMinus).map((pt) => ({ date: pt.date, r: 4, fill: '#ef4444', ring: dotRing })),
+      ...(low
+        ? [
+            {
+              date: low.date,
+              r: 5,
+              fill: '#f59e0b',
+              ring: dotRing,
+              ringWidth: 2,
+              label: { text: `Low ${formatCompact(low.total)}`, color: isDark ? '#fbbf24' : '#b45309' },
+            },
+          ]
+        : []),
+    ],
   };
 
   // With no expenses there is nothing to be "caught up" on, so the card stays neutral.
@@ -377,20 +388,8 @@ export const DashboardPage: React.FC = () => {
                     strokeWidth={2}
                     fill="url(#dashBalGrad)"
                     animationDuration={800}
-                    shape={balanceShape(markers)}
-                    // A single day has no line to draw, so Recharts skips the shape above
-                    dot={
-                      chartData.length === 1 &&
-                      (({ cx, cy, payload }) => (
-                        <BalanceMarkers
-                          key="markers"
-                          {...markers}
-                          points={[{ x: cx ?? null, y: cy ?? null, payload }]}
-                          progress={1}
-                          isEntrance={false}
-                        />
-                      ))
-                    }
+                    shape={areaWithMarkers(markers)}
+                    dot={singlePointMarkers(chartData.length, markers)}
                   />
                 </AreaChart>
               </ResponsiveContainer>

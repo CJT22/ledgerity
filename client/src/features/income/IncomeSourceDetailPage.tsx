@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Unlink,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   CartesianGrid,
@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
+import { ChartMarkerSettings, lineWithMarkers, renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -111,6 +111,11 @@ export const IncomeSourceDetailPage: React.FC = () => {
   const isDark = resolvedTheme === 'dark';
   const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
   const axisTickColor = isDark ? '#94a3b8' : '#64748b';
+  const settledDates = useRef<string | null>(null);
+  const markers: ChartMarkerSettings = {
+    settledDates,
+    lines: [{ date: today, label: 'Today', color: axisTickColor, dash: '2 4', fontSize: 10 }],
+  };
 
   const chartData = useMemo(() => {
     if (!data) return [];
@@ -425,12 +430,11 @@ export const IncomeSourceDetailPage: React.FC = () => {
                   formatter={(v) => (v !== null ? formatAmount(Math.round(Number(v) * 100)) : '—')}
                 />
                 <Legend content={renderChartLegend} wrapperStyle={{ fontSize: '11px' }} />
-                <ReferenceLine x={today} stroke={axisTickColor} strokeDasharray="2 4" label={{ value: 'Today', fontSize: 10, fill: axisTickColor, position: 'top' }} />
                 {isInvestment ? (
                   <>
                     <ReferenceLine y={0} stroke={gridStroke} />
                     <Line type={CHART_CURVE} dataKey="Value" stroke="#0ea5e9" strokeWidth={2.5} dot={false} connectNulls />
-                    <Line type={CHART_CURVE} dataKey="Put in" stroke="#64748b" strokeWidth={2} dot={false} connectNulls />
+                    <Line type={CHART_CURVE} dataKey="Put in" stroke="#64748b" strokeWidth={2} dot={false} connectNulls shape={lineWithMarkers(markers)} />
                     <Line
                       type={CHART_CURVE}
                       dataKey="Put in (expected)"
@@ -446,7 +450,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
                     <ReferenceLine y={0} stroke={axisTickColor} />
                     <Line type={CHART_CURVE} dataKey="Earned" stroke="#10b981" strokeWidth={2} dot={false} connectNulls />
                     <Line type={CHART_CURVE} dataKey="Costs" stroke="#f43f5e" strokeWidth={2} dot={false} connectNulls />
-                    <Line type={CHART_CURVE} dataKey="Net" stroke="#6366f1" strokeWidth={2.5} dot={false} connectNulls />
+                    <Line type={CHART_CURVE} dataKey="Net" stroke="#6366f1" strokeWidth={2.5} dot={false} connectNulls shape={lineWithMarkers(markers)} />
                     <Line
                       type={CHART_CURVE}
                       dataKey="Net (expected)"

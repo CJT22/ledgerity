@@ -3,6 +3,12 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.20.2] - 2026-12-16
+
+### Fixed
+- **Dots and the Today line no longer show up before the line does on other charts.** They now fade in one by one as the line reaches them, and stay on it when it moves. This covers the balance chart on a projection's page, an income source's chart, and the month chart in Review.
+- **On the Dashboard chart, the dots and the Today line now fade in smoothly** when the chart first loads, instead of popping in as the line passes them.
+
 ## [2.20.1] - 2026-12-16
 
 ### Changed

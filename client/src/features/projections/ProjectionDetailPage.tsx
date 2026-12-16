@@ -9,7 +9,7 @@ import {
   Repeat2,
   Star,
 } from 'lucide-react';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Area,
@@ -17,7 +17,6 @@ import {
   ComposedChart,
   Legend,
   ReferenceArea,
-  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -33,7 +32,10 @@ import {
   Modal,
   MoneyInput,
   StatCard,
+  areaWithMarkers,
   CHART_CURVE,
+  ChartMarkerSettings,
+  singlePointMarkers,
   isNotFoundError,
   LoadError,
 } from '../../components';
@@ -105,6 +107,8 @@ export const ProjectionDetailPage: React.FC = () => {
   const [startNoteDraft, setStartNoteDraft] = useState('');
   const [editingEndNote, setEditingEndNote] = useState(false);
   const [endNoteDraft, setEndNoteDraft] = useState('');
+
+  const settledDates = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -329,8 +333,14 @@ export const ProjectionDetailPage: React.FC = () => {
     return row;
   });
 
-  const paydayMarkers = timeline.filter((pt) => pt.hasPayday);
-  const bigMinusMarkers = timeline.filter((pt) => pt.hasBigMinus);
+  const markers: ChartMarkerSettings = {
+    settledDates,
+    lines: [{ date: today, label: 'Today', color: isDark ? '#38bdf8' : '#0284c7' }],
+    dots: [
+      ...timeline.filter((pt) => pt.hasPayday).map((pt) => ({ date: pt.date, r: 4, fill: '#10b981', ring: '#ffffff' })),
+      ...timeline.filter((pt) => pt.hasBigMinus).map((pt) => ({ date: pt.date, r: 4.5, fill: '#ef4444', ring: '#ffffff' })),
+    ],
+  };
 
   const rowHandlers: RowHandlers = {
     onEditOccurrence: openEditOccurrence,
@@ -677,20 +687,6 @@ export const ProjectionDetailPage: React.FC = () => {
 
               <ReferenceLine y={0} stroke="#ef4444" strokeOpacity={0.5} />
 
-              {today >= projection.startDate && today <= projection.endDate && (
-                <ReferenceLine
-                  x={today}
-                  stroke={isDark ? '#38bdf8' : '#0284c7'}
-                  strokeDasharray="4 4"
-                  label={{
-                    value: 'Today',
-                    position: 'top',
-                    fill: isDark ? '#38bdf8' : '#0284c7',
-                    fontSize: 11,
-                  }}
-                />
-              )}
-
               <Area
                 type={CHART_CURVE}
                 dataKey="Total"
@@ -698,31 +694,9 @@ export const ProjectionDetailPage: React.FC = () => {
                 stroke={totalColor}
                 strokeWidth={2.5}
                 fill="url(#projTotalGrad)"
+                shape={areaWithMarkers(markers)}
+                dot={singlePointMarkers(chartData.length, markers)}
               />
-
-              {paydayMarkers.map((pt) => (
-                <ReferenceDot
-                  key={`pd_${pt.date}`}
-                  x={pt.date}
-                  y={pt.total / 100}
-                  r={4}
-                  fill="#10b981"
-                  stroke="#ffffff"
-                  strokeWidth={1.5}
-                />
-              ))}
-
-              {bigMinusMarkers.map((pt) => (
-                <ReferenceDot
-                  key={`bm_${pt.date}`}
-                  x={pt.date}
-                  y={pt.total / 100}
-                  r={4.5}
-                  fill="#ef4444"
-                  stroke="#ffffff"
-                  strokeWidth={1.5}
-                />
-              ))}
             </ComposedChart>
           </ResponsiveContainer>
         </div>

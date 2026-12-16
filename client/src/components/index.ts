@@ -24,4 +24,5 @@ export * from './IconPicker';
 export * from './IconSelect';
 export { rememberIcon } from './icons/recentIcons';
 export * from './ChartLegend';
+export * from './ChartMarkers';
 export * from './LoadError';

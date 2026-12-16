@@ -19,14 +19,13 @@ import {
   Legend,
   Line,
   LineChart,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, EmptyState, IconTile, LoadError, renderChartLegend } from '../../components';
+import { Card, ChartMarkerSettings, EmptyState, IconTile, lineWithMarkers, LoadError, renderChartLegend } from '../../components';
 import { useApp, usePageData } from '../../context/AppContext';
 import { formatDisplayDate, todayISODate } from '@shared/domain';
 import { nextPeriod, previousPeriod } from '@shared/review';
@@ -341,7 +340,11 @@ const MonthChart: React.FC<{
   };
   const chartData = [start, ...points];
   const lastDay = data.days.length;
-  const todayDay = data.partial ? Number(data.today.slice(8, 10)) : null;
+  const settledDates = useRef<string | null>(null);
+  const markers: ChartMarkerSettings = {
+    settledDates,
+    lines: data.partial ? [{ date: data.today, label: 'Today', color: axisTick, opacity: 0.7 }] : [],
+  };
   const prevMonth = formatDisplayDate(`${data.previous.period}-01`, 'MMMM');
   const ticks = [1, 8, 15, 22, 29].filter((d) => d <= lastDay);
 
@@ -414,15 +417,6 @@ const MonthChart: React.FC<{
                 );
               }}
             />
-            {todayDay !== null && (
-              <ReferenceLine
-                x={todayDay}
-                stroke={axisTick}
-                strokeOpacity={0.7}
-                strokeDasharray="4 4"
-                label={{ value: 'Today', position: 'top', fill: axisTick, fontSize: 11 }}
-              />
-            )}
             {compare &&
               series.map((s) => (
                 <Line
@@ -451,6 +445,8 @@ const MonthChart: React.FC<{
                 dot={false}
                 activeDot={focusSeries && focusSeries !== s.key ? false : { r: 3.5, strokeWidth: 0 }}
                 connectNulls={false}
+                // The lines all end at Today together, so any one of them can carry the marker
+                shape={s.key === 'earned' ? lineWithMarkers(markers) : undefined}
               />
             ))}
             <Legend
