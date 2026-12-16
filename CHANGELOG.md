@@ -3,6 +3,14 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.20.1] - 2026-12-16
+
+### Changed
+- The Dashboard chart's line takes about half as long to move when you switch periods.
+
+### Fixed
+- **The Dashboard chart's dots and Today line now stay with the balance line.** When you switched between **1M**, **3M** and **All**, they jumped to their new places while the line was still moving, so they floated away from it for a moment. Now they fade in on the line as it settles. When the chart first loads, they appear as the line is drawn past them.
+
 ## [2.20.0] - 2026-12-16
 
 ### Added

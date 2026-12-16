@@ -9,13 +9,12 @@ import {
   PiggyBank,
   Star,
 } from 'lucide-react';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Area,
   AreaChart,
   CartesianGrid,
-  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -43,6 +42,7 @@ import { useApp, usePageData } from '../../context/AppContext';
 import { addDaysISO, addMonthsISO, diffDaysISO, formatShortDate } from '@shared/domain';
 import { DashboardData, DashboardIncome, DashboardSavings, ProjectionRow, UpcomingDueItem } from '@shared/types';
 import { ProjectionEndBanner } from '../projections/ProjectionEnd';
+import { BalanceMarkers, BalancePoint, balanceShape } from './BalanceMarkers';
 import { MiniCalendar } from './MiniCalendar';
 
 type ChartRange = '1m' | '3m' | 'all';
@@ -64,6 +64,7 @@ export const DashboardPage: React.FC = () => {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [payTarget, setPayTarget] = useState<PaymentDraftTarget | null>(null);
   const [range, setRange] = useState<ChartRange>('3m');
+  const settledDates = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -131,7 +132,6 @@ export const DashboardPage: React.FC = () => {
   const isDark = resolvedTheme === 'dark';
   const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
   const axisTickColor = isDark ? '#94a3b8' : '#64748b';
-  const dotRing = isDark ? '#0f172a' : '#ffffff';
   const main = data.activeProjection;
 
   // Chart: from a few days before today to the chosen range (or the whole projection)
@@ -139,9 +139,20 @@ export const DashboardPage: React.FC = () => {
   const rangeFrom = range === 'all' ? '' : addDaysISO(data.today, -7);
   const rangeTo = range === 'all' ? '9999-12-31' : addMonthsISO(data.today, range === '1m' ? 1 : 3);
   const visible = timeline.filter((pt) => pt.date >= rangeFrom && pt.date <= rangeTo);
-  const chartData = visible.map((pt) => ({ date: pt.date, balance: pt.total / 100 }));
+  const chartData: BalancePoint[] = visible.map((pt) => ({
+    date: pt.date,
+    balance: pt.total / 100,
+    hasPayday: pt.hasPayday,
+    hasBigMinus: pt.hasBigMinus,
+  }));
   const low = visible.reduce<(typeof visible)[number] | null>((m, pt) => (!m || pt.total < m.total ? pt : m), null);
-  const todayInChart = visible.some((pt) => pt.date === data.today);
+  const markers = {
+    today: data.today,
+    lowDate: low?.date ?? null,
+    lowLabel: low ? `Low ${formatCompact(low.total)}` : '',
+    isDark,
+    settledDates,
+  };
 
   // With no expenses there is nothing to be "caught up" on, so the card stays neutral.
   const allCaughtUp = data.overdueDues.length === 0 && data.expenseSummaries.length > 0;
@@ -358,19 +369,6 @@ export const DashboardPage: React.FC = () => {
                     }
                   />
                   {visible.some((pt) => pt.total < 0) && <ReferenceLine y={0} stroke="#ef4444" strokeOpacity={0.5} />}
-                  {todayInChart && (
-                    <ReferenceLine
-                      x={data.today}
-                      stroke={isDark ? '#38bdf8' : '#0284c7'}
-                      strokeDasharray="4 4"
-                      label={{
-                        value: 'Today',
-                        position: 'top',
-                        fill: isDark ? '#38bdf8' : '#0284c7',
-                        fontSize: 11,
-                      }}
-                    />
-                  )}
                   <Area
                     type={CHART_CURVE}
                     dataKey="balance"
@@ -378,50 +376,22 @@ export const DashboardPage: React.FC = () => {
                     stroke="#10b981"
                     strokeWidth={2}
                     fill="url(#dashBalGrad)"
+                    animationDuration={800}
+                    shape={balanceShape(markers)}
+                    // A single day has no line to draw, so Recharts skips the shape above
+                    dot={
+                      chartData.length === 1 &&
+                      (({ cx, cy, payload }) => (
+                        <BalanceMarkers
+                          key="markers"
+                          {...markers}
+                          points={[{ x: cx ?? null, y: cy ?? null, payload }]}
+                          progress={1}
+                          isEntrance={false}
+                        />
+                      ))
+                    }
                   />
-                  {visible
-                    .filter((pt) => pt.hasPayday)
-                    .map((pt) => (
-                      <ReferenceDot
-                        key={`pd_${pt.date}`}
-                        x={pt.date}
-                        y={pt.total / 100}
-                        r={3.5}
-                        fill="#10b981"
-                        stroke={dotRing}
-                        strokeWidth={1.5}
-                      />
-                    ))}
-                  {visible
-                    .filter((pt) => pt.hasBigMinus)
-                    .map((pt) => (
-                      <ReferenceDot
-                        key={`bm_${pt.date}`}
-                        x={pt.date}
-                        y={pt.total / 100}
-                        r={4}
-                        fill="#ef4444"
-                        stroke={dotRing}
-                        strokeWidth={1.5}
-                      />
-                    ))}
-                  {low && (
-                    <ReferenceDot
-                      x={low.date}
-                      y={low.total / 100}
-                      r={5}
-                      fill="#f59e0b"
-                      stroke={dotRing}
-                      strokeWidth={2}
-                      label={{
-                        value: `Low ${formatCompact(low.total)}`,
-                        position: 'bottom',
-                        fill: isDark ? '#fbbf24' : '#b45309',
-                        fontSize: 11,
-                        fontWeight: 600,
-                      }}
-                    />
-                  )}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
