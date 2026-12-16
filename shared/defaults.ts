@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: Settings = {
   locale: 'en-PH',
   dateFormat: 'MMM d, yyyy',
   theme: 'dark',
-  cutoffDays: [10, 25],
+  cutoffDays: [15, 30],
   defaultWeekendRule: 'none',
   upcomingHorizonMonths: 12,
   // Off by default: no login, so other devices on the network are opt-in.

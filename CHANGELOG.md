@@ -3,6 +3,15 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.19.0] - 2026-12-16
+
+### Changed
+- **Cutoff paydays now default to the 15th and 30th**, the common standard, instead of the 10th and 25th. This applies to new workspaces and to the demo data, whose salary is now paid on the 15th and 30th too. In February, the 30th falls on the last day of the month.
+- **New semi-monthly schedules start on the 15th and 30th.** When you switch a repeat to "Semi-monthly", the days are now pre-filled as 15 and 30. You can still change them.
+
+### Upgrading
+- Nothing changes for existing data. Your saved cutoff days, schedules and backups stay exactly as they are. If you want the new paydays, set **Settings → Cutoff Days** to `15, 30`. Choosing **Explore with demo data** again uses the new days.
+
 ## [2.18.0] - 2026-12-15
 
 ### Added

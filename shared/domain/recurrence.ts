@@ -128,6 +128,8 @@ export function expand(
   }
 
   if (rule.freq === 'semi_monthly') {
+    // Fallback for saved rules with no days: stays 10 & 25 (the old default) so existing
+    // schedules keep their dates. New semi-monthly rules are given days when created.
     const days = (rule.byMonthDays && rule.byMonthDays.length > 0 ? rule.byMonthDays : [10, 25])
       .slice()
       .sort((a, b) => {

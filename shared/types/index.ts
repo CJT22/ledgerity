@@ -15,7 +15,7 @@ export interface RecurrenceRule {
   startDate: ISODate;
   endDate?: ISODate | null;
   count?: number | null;
-  byMonthDays?: number[]; // e.g., [10, 25]; -1 = last day of month
+  byMonthDays?: number[]; // e.g., [15, 30]; -1 = last day of month
   byWeekday?: number[]; // 0=Sun..6=Sat
   /** Only for freq 'custom': the exact dates, sorted ascending. startDate mirrors the first. */
   dates?: ISODate[];
@@ -27,7 +27,7 @@ export interface Settings {
   locale: string;
   dateFormat: string;
   theme: 'light' | 'dark';
-  cutoffDays: number[]; // default [10, 25]
+  cutoffDays: number[]; // default [15, 30]
   defaultWeekendRule: WeekendRule; // default 'none'
   upcomingHorizonMonths: number; // default 12
   /** Allow other devices on the same network (e.g. your phone) to open the app. Requires restart. */

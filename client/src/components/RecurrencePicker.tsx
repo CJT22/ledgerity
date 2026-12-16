@@ -102,7 +102,7 @@ export const RecurrencePicker: React.FC<RecurrencePickerProps> = ({
       // Leaving Custom: start from the first picked date.
       startDate: value.freq === 'custom' && value.dates?.[0] ? value.dates[0] : value.startDate,
     };
-    if (freq === 'semi_monthly') base.byMonthDays = [10, 25];
+    if (freq === 'semi_monthly') base.byMonthDays = [15, 30];
     else if (freq === 'monthly') base.byMonthDays = [Number(base.startDate.split('-')[2] || 1)];
     else if (freq === 'custom') {
       // Dates are picked by hand, so no end rule and no weekend shifting.

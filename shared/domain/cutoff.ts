@@ -16,7 +16,7 @@ export interface CutoffPeriodDef {
 }
 
 /**
- * Generates cutoff periods covering [from, to] based on cutoffDays (e.g., [10, 25]).
+ * Generates cutoff periods covering [from, to] based on cutoffDays (e.g., [15, 30]).
  * Each payday is adjusted by weekendRule; the period starts on the adjusted payday
  * and ends the day before the next adjusted payday.
  */
@@ -26,7 +26,7 @@ export function getCutoffPeriods(
   cutoffDays: number[],
   weekendRule: WeekendRule
 ): CutoffPeriodDef[] {
-  const days = (cutoffDays.length > 0 ? [...cutoffDays] : [10, 25]).sort((a, b) => a - b);
+  const days = (cutoffDays.length > 0 ? [...cutoffDays] : [15, 30]).sort((a, b) => a - b);
   const startD = parseISODate(from);
   // Look back 2 months so the period containing `from` is always included
   let year = startD.getFullYear();

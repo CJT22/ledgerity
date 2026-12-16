@@ -166,7 +166,7 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="e.g., Full-time, paid every 10th and 25th"
+            placeholder="e.g., Full-time, paid every 15th and 30th"
             className={inputClass}
           />
         </div>

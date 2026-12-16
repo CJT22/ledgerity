@@ -75,7 +75,7 @@ const ordinal = (n: number) => {
 };
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** "Every 10th & 25th", "Monthly on the 5th", "Every 2 weeks on Fri", "12 picked dates". */
+/** "Every 15th & 30th", "Monthly on the 5th", "Every 2 weeks on Fri", "12 picked dates". */
 export function describeRecurrence(rule: RecurrenceRule): string {
   const every = (unit: string) => (rule.interval > 1 ? `Every ${rule.interval} ${unit}s` : `Every ${unit}`);
   switch (rule.freq) {

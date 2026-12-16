@@ -350,7 +350,7 @@ export const SettingsPage: React.FC = () => {
                 type="text"
                 value={cutoffInput}
                 onChange={(e) => setCutoffInput(e.target.value)}
-                placeholder="10, 25"
+                placeholder="15, 30"
                 className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
               />
               <button
