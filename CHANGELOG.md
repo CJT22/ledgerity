@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.19.1] - 2026-12-16
+
+### Changed
+- **Settings → Upcoming Horizon now shows the date it reaches.** A line under the box says which day repeating items, like a monthly subscription or your salary, are counted through (for example, Dec 16, 2027 at 12 months), updating as you type. It also notes that the date moves forward daily and that one-time expenses and anything you've already logged aren't affected. The Upcoming Horizon card at the top of Settings shows the same date.
+
 ## [2.19.0] - 2026-12-16
 
 ### Changed

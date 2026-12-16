@@ -15,7 +15,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { Card, StatCard, ThemeToggle } from '../../components';
 import { useApp } from '../../context/AppContext';
-import { formatDisplayDate, formatMoney, todayISODate } from '@shared/domain';
+import { addMonthsISO, formatDisplayDate, formatMoney, todayISODate } from '@shared/domain';
 import { BackupInfo, SystemInfo, WeekendRule } from '@shared/types';
 
 const CURRENCIES = [
@@ -89,6 +89,11 @@ export const SettingsPage: React.FC = () => {
       toast('Upcoming horizon saved');
     }
   };
+  // The last day repeats are counted to, previewed from what's typed (saved value if it's not a number)
+  const typedHorizon = Number.parseInt(horizonInput, 10);
+  const previewHorizon =
+    Number.isFinite(typedHorizon) && typedHorizon >= 1 ? Math.min(60, typedHorizon) : settings.upcomingHorizonMonths;
+  const horizonEndLabel = (months: number) => formatDisplayDate(addMonthsISO(today, months), settings.dateFormat);
 
   const loadDataInfo = useCallback(async () => {
     if (!persistent) return;
@@ -268,7 +273,7 @@ export const SettingsPage: React.FC = () => {
         <StatCard
           label="Upcoming Horizon"
           value={`${settings.upcomingHorizonMonths} mo`}
-          subtext="Used for open-ended recurring parts"
+          subtext={`Repeats counted to ${horizonEndLabel(settings.upcomingHorizonMonths)}`}
         />
       </div>
 
@@ -401,7 +406,14 @@ export const SettingsPage: React.FC = () => {
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-num tabular-nums text-slate-900 dark:text-slate-100"
               />
             </div>
-
+            <p className="sm:col-span-2 -mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+              Repeating items, like a monthly subscription or your salary, are counted through{' '}
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                {horizonEndLabel(previewHorizon)}
+              </span>
+              . This date moves forward daily. One-time expenses and anything you&apos;ve already logged
+              aren&apos;t affected.
+            </p>
           </div>
         </Card>
       </div>
