@@ -81,9 +81,9 @@ export const ReviewPage: React.FC = () => {
   const [focus, setFocus] = useState<Focus>('all');
   const [compare, setCompareState] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(COMPARE_KEY) !== 'off';
+      return window.localStorage.getItem(COMPARE_KEY) === 'on';
     } catch {
-      return true;
+      return false;
     }
   });
   const setCompare = (on: boolean) => {
@@ -375,7 +375,7 @@ const MonthChart: React.FC<{
           <svg width="18" height="6" viewBox="0 0 18 6" aria-hidden="true" className="shrink-0">
             <line x1="1" y1="3" x2="17" y2="3" stroke="currentColor" strokeWidth={2} strokeDasharray="3 3" opacity={compare ? 0.8 : 0.5} />
           </svg>
-          Compare with {prevMonth}
+          Compare with last month
         </button>
       </div>
       <div className="h-72 w-full">

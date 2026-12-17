@@ -3,6 +3,15 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.21.0] - 2026-12-17
+
+### Changed
+- **Review's day-by-day chart now starts without last month's lines.** It opens with just this month's Earned, Spent and Set aside, so it's easier to read at a glance. The cards above the chart still compare each total with last month.
+- The button above the chart now reads **Compare with last month**. Hover over it to see which month that is.
+
+### Upgrading
+- If you never used the compare button, the chart now opens without last month's lines. Select **Compare with last month** to show them; Ledgerity remembers your choice on this device. If you had already turned comparison on or off, your choice is kept.
+
 ## [2.20.3] - 2026-12-17
 
 ### Changed
