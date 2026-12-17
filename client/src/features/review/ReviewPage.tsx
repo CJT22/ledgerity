@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { Card, ChartMarkerSettings, EmptyState, IconTile, lineWithMarkers, LoadError, renderChartLegend } from '../../components';
+import { Card, CHART_CURVE, ChartMarkerSettings, EmptyState, IconTile, lineWithMarkers, LoadError, renderChartLegend } from '../../components';
 import { useApp, usePageData } from '../../context/AppContext';
 import { formatDisplayDate, todayISODate } from '@shared/domain';
 import { nextPeriod, previousPeriod } from '@shared/review';
@@ -320,7 +320,7 @@ const MonthChart: React.FC<{
     prevSpentV: d.prevSpent / 100,
     prevSetAsideV: d.prevSetAside / 100,
   }));
-  // A starting point at zero, so the lines step up on the day money moved (a payday on the 1st included)
+  // A starting point at zero, so the lines rise from the start of the month (a payday on the 1st included)
   const start: DayPoint = {
     date: data.from,
     day: 0,
@@ -421,7 +421,7 @@ const MonthChart: React.FC<{
               series.map((s) => (
                 <Line
                   key={`prev-${s.key}`}
-                  type="stepAfter"
+                  type={CHART_CURVE}
                   dataKey={`prev${s.key[0].toUpperCase()}${s.key.slice(1)}V`}
                   name={`${s.name} (${prevMonth})`}
                   stroke={colors[s.key]}
@@ -436,7 +436,7 @@ const MonthChart: React.FC<{
             {series.map((s) => (
               <Line
                 key={s.key}
-                type="stepAfter"
+                type={CHART_CURVE}
                 dataKey={`${s.key}V`}
                 name={s.name}
                 stroke={colors[s.key]}

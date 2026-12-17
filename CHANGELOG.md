@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.20.3] - 2026-12-17
+
+### Changed
+- **The day-by-day chart in Review now draws smooth lines,** like the other charts in Ledgerity, instead of jagged steps. This applies to last month's faint dashed lines too. The totals on each day and in the tooltip are unchanged.
+
 ## [2.20.2] - 2026-12-16
 
 ### Fixed
