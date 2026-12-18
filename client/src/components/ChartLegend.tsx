@@ -24,10 +24,13 @@ export const ChartLegend: React.FC<{ payload?: readonly LegendPayload[] }> = ({ 
         const color = entry.inactive ? '#94a3b8' : (entry.color ?? style.stroke ?? '#64748b');
         const dashed = style.strokeDasharray !== undefined && String(style.strokeDasharray).trim() !== '';
         return (
+          // The sample carries the series colour; the label stays a readable neutral, since many
+          // series colours (light greys, mid greens) are too faint for small text on white
           <li
             key={`${String(entry.dataKey ?? entry.value)}-${i}`}
-            className="inline-flex items-center gap-1.5"
-            style={{ color }}
+            className={`inline-flex items-center gap-1.5 ${
+              entry.inactive ? 'text-slate-600 dark:text-slate-300 opacity-50' : 'text-slate-600 dark:text-slate-300'
+            }`}
           >
             <svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true" className="shrink-0">
               {entry.type === 'rect' || entry.type === 'square' ? (

@@ -107,7 +107,11 @@ export class DataService {
         `Invalid Ledgerity backup file${first ? ` (${first.path.join('.')}: ${first.message})` : ''}`
       );
     }
-    return this.replaceAll(withContentImageIds(parsed.data as unknown as AppState));
+    const state = withContentImageIds(parsed.data as unknown as AppState);
+    // Phone access opens this computer to the network: a backup file (maybe from someone else, or
+    // another computer) must never switch it on. It stays as this machine has it.
+    const lanAccess = this.m.settings.get().lanAccess;
+    return this.replaceAll({ ...state, settings: { ...state.settings, lanAccess } });
   }
 
   resetDemo(): AppState {

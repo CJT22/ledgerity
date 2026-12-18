@@ -491,9 +491,9 @@ const DayTooltip: React.FC<{
       <div className={`grid gap-x-3 gap-y-0.5 items-center ${compare ? 'grid-cols-[1fr_auto_auto]' : 'grid-cols-[1fr_auto]'}`}>
         {compare && (
           <>
-            <span className="text-[10px] uppercase tracking-wide text-slate-400">So far</span>
-            <span className="text-[10px] uppercase tracking-wide text-slate-400 text-right">{monthShort}</span>
-            <span className="text-[10px] uppercase tracking-wide text-slate-400 text-right">{prevShort}</span>
+            <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">So far</span>
+            <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 text-right">{monthShort}</span>
+            <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 text-right">{prevShort}</span>
           </>
         )}
         {rows.map(([label, value, prevValue, c]) => (
@@ -504,14 +504,14 @@ const DayTooltip: React.FC<{
             </span>
             <span className="font-mono-num tabular-nums text-right text-slate-900 dark:text-slate-100">{formatAmount(value)}</span>
             {compare && (
-              <span className="font-mono-num tabular-nums text-right text-slate-400 dark:text-slate-500">{formatAmount(prevValue)}</span>
+              <span className="font-mono-num tabular-nums text-right text-slate-500 dark:text-slate-400">{formatAmount(prevValue)}</span>
             )}
           </React.Fragment>
         ))}
       </div>
       <div className="mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800">
         {shown.length === 0 ? (
-          <div className="text-slate-400 dark:text-slate-500">Nothing happened this day</div>
+          <div className="text-slate-500 dark:text-slate-400">Nothing happened this day</div>
         ) : (
           <div className="space-y-0.5">
             {shown.map((it, i) => (
@@ -520,8 +520,8 @@ const DayTooltip: React.FC<{
                   <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: itemColor(it.bucket) }} />
                   <span className="truncate">
                     {it.name}
-                    {it.bucket === 'setAside' && it.amount < 0 && <span className="text-slate-400"> · taken out</span>}
-                    {it.bucket === 'paidFromSavings' && <span className="text-slate-400"> · from savings</span>}
+                    {it.bucket === 'setAside' && it.amount < 0 && <span className="text-slate-500 dark:text-slate-400"> · taken out</span>}
+                    {it.bucket === 'paidFromSavings' && <span className="text-slate-500 dark:text-slate-400"> · from savings</span>}
                   </span>
                 </span>
                 <span className="shrink-0 font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
@@ -530,7 +530,7 @@ const DayTooltip: React.FC<{
               </div>
             ))}
             {more > 0 && (
-              <div className="text-slate-400 dark:text-slate-500">
+              <div className="text-slate-500 dark:text-slate-400">
                 +{more} more
               </div>
             )}
@@ -577,7 +577,7 @@ const DayList: React.FC<{
           <li key={d.date} className="py-2 grid grid-cols-1 sm:grid-cols-[7rem_1fr] gap-x-4 gap-y-1">
             <div className="text-xs">
               <span className="font-medium text-slate-900 dark:text-slate-100">{formatDisplayDate(d.date, 'MMM d')}</span>
-              <span className="text-slate-400 dark:text-slate-500"> · {formatDisplayDate(d.date, 'EEE')}</span>
+              <span className="text-slate-500 dark:text-slate-400"> · {formatDisplayDate(d.date, 'EEE')}</span>
             </div>
             <ul className="space-y-1 min-w-0">
               {d.items.map((it, i) => (
@@ -589,7 +589,7 @@ const DayList: React.FC<{
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: itemColor(it) }} aria-hidden="true" />
                     <span className="truncate text-slate-700 dark:text-slate-200">{it.name}</span>
-                    <span className="shrink-0 text-slate-400 dark:text-slate-500">· {itemKind(it)}</span>
+                    <span className="shrink-0 text-slate-500 dark:text-slate-400">· {itemKind(it)}</span>
                   </span>
                   <span className="shrink-0 font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
                     {formatAmount(Math.abs(it.amount))}
@@ -728,7 +728,7 @@ const YearTable: React.FC<{ data: ReviewData; formatAmount: Fmt }> = ({ data, fo
                   <Link to={`/review/${m.period}`} className="font-medium text-slate-900 dark:text-slate-100 hover:underline">
                     {m.label}
                   </Link>
-                  {m.partial && <span className="text-slate-400"> · so far</span>}
+                  {m.partial && <span className="text-slate-500 dark:text-slate-400"> · so far</span>}
                 </td>
                 <td className="px-1 py-1.5 text-right">{formatAmount(m.earned)}</td>
                 <td className="px-1 py-1.5 text-right">{formatAmount(m.spent)}</td>

@@ -215,7 +215,7 @@ const SourceCard: React.FC<{
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{s.source.name}</h2>
                   {s.source.archived && (
-                    <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">· Archived</span>
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">· Archived</span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">

@@ -101,7 +101,7 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((wd, i) => (
           <div
             key={`${wd}-${i}`}
-            className="text-[11px] font-medium text-slate-400 dark:text-slate-500 py-1"
+            className="text-[11px] font-medium text-slate-500 dark:text-slate-400 py-1"
           >
             {wd}
           </div>
@@ -194,7 +194,7 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
             {formatDate(selectedDate)}
           </div>
           {!selectedIsPayday && !selectedIncome && !selectedSavings && selectedDues.length === 0 ? (
-            <p className="text-xs text-slate-400 dark:text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Nothing scheduled on this date.
             </p>
           ) : (

@@ -225,7 +225,7 @@ export const CustomDatesCalendar: React.FC<CustomDatesCalendarProps> = ({
                 className={`text-[10px] font-medium uppercase py-0.5 rounded-md transition-colors disabled:cursor-default disabled:hover:bg-transparent ${
                   allPicked
                     ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400'
                 } hover:bg-slate-100 dark:hover:bg-slate-800`}
               >
                 {w}

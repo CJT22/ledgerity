@@ -106,7 +106,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           >
             <Search className="w-4 h-4 shrink-0" />
             <span className="flex-1 text-left">Search…</span>
-            <kbd className="text-[10px] font-medium font-sans text-slate-400 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 bg-white dark:bg-slate-900">
+            <kbd className="text-[10px] font-medium font-sans text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 bg-white dark:bg-slate-900">
               {SEARCH_SHORTCUT}
             </kbd>
           </button>
@@ -286,7 +286,7 @@ const TabIcon: React.FC<{ icon: React.ElementType; active: boolean }> = ({ icon:
 /** App version (from package.json at build time). */
 export const VersionTag: React.FC = () => (
   <span
-    className="text-[10px] font-medium font-mono-num text-slate-400 dark:text-slate-500"
+    className="text-[10px] font-medium font-mono-num text-slate-500 dark:text-slate-400"
     title={`Ledgerity version ${__APP_VERSION__}`}
   >
     v{__APP_VERSION__}

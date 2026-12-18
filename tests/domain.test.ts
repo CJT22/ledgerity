@@ -267,6 +267,31 @@ describe('expense summary', () => {
     expect(after.remainingCommitted).toBe(60_000);
     expect(after.trueTotal).toBe(100_000);
   });
+
+  it('cumulative chart: overdue dues, a due today and plan charges are all still owed', () => {
+    const exp: Expense = { id: 'e', name: 'Laptop', icon: 'i:laptop', color: '#000', archived: false };
+    const part: Part = { id: 'lp', expenseId: 'e', name: 'Laptop', kind: 'one_time', isPlanned: false, price: 30_000, paymentMode: 'installment' };
+    // Dues on Nov 1 (paid), Dec 1 (overdue), Jan 1 (today), Feb 1 (later); a charge on Dec 5
+    const plan = basePlan({
+      id: 'pl',
+      expenseId: 'e',
+      principal: 40_000,
+      termCount: 4,
+      firstDueDate: '2026-11-01',
+      partAllocations: [{ partId: 'lp', amount: 30_000 }],
+      charges: [{ id: 'ch', date: '2026-12-05', amount: 2_500, reason: 'Late fee' }],
+    });
+    const paid: Payment = { id: 'p1', date: '2026-11-01', amount: 10_000, targetType: 'plan_due', targetId: 'pl:1' };
+    const s = summarizeExpense(exp, [part], [plan], [paid], { upcomingHorizonMonths: 12 }, '2027-01-01');
+
+    const today = s.cumulativeSeries.find((pt) => pt.date === '2027-01-01')!;
+    expect(today.paidCumulative).toBe(10_000);
+    // Paid 10,000 + overdue Dec 1 (10,000) + late fee (2,500) + due today (10,000)
+    expect(today.projectedCumulative).toBe(32_500);
+    const last = s.cumulativeSeries[s.cumulativeSeries.length - 1];
+    expect(last.projectedCumulative).toBe(s.paidSoFar + s.remainingCommitted);
+    expect(last.projectedCumulative).toBe(42_500);
+  });
 });
 
 describe('expense edit guards', () => {

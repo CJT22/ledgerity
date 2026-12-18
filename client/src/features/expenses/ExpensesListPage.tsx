@@ -214,7 +214,7 @@ export const ExpensesListPage: React.FC = () => {
                               {es.expense.name}
                             </h2>
                             {es.expense.archived && (
-                              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                                 · Archived
                               </span>
                             )}

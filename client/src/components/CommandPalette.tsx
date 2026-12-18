@@ -350,7 +350,7 @@ export const CommandPaletteProvider: React.FC<{ children: React.ReactNode }> = (
                 aria-controls="command-results"
                 aria-activedescendant={results[active] ? `cmd-${active}` : undefined}
               />
-              <kbd className="hidden sm:inline text-[10px] font-medium text-slate-400 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5">Esc</kbd>
+              <kbd className="hidden sm:inline text-[10px] font-medium text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5">Esc</kbd>
             </div>
             <div ref={listRef} id="command-results" role="listbox" className="flex-1 overflow-y-auto p-2">
               {entries === null && query.trim() ? (
@@ -364,7 +364,7 @@ export const CommandPaletteProvider: React.FC<{ children: React.ReactNode }> = (
                   return (
                     <React.Fragment key={`${c.group}:${c.key}`}>
                       {header && (
-                        <div className="px-3 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                        <div className="px-3 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           {header}
                         </div>
                       )}
@@ -402,7 +402,7 @@ export const CommandPaletteProvider: React.FC<{ children: React.ReactNode }> = (
                 })
               )}
             </div>
-            <div className="hidden sm:flex items-center gap-4 px-4 py-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400">
+            <div className="hidden sm:flex items-center gap-4 px-4 py-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
               <span>↑↓ to move</span>
               <span>Enter to open</span>
               <span>Esc to close</span>

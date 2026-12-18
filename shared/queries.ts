@@ -287,23 +287,16 @@ export function compareProjections(
   const lookupByProj = results.map((r) => {
     const map = new Map<ISODate, Money>();
     for (const pt of r.timeline) map.set(pt.date, pt.total);
-    return { id: r.projection.id, map, start: r.summary.startTotal };
+    return { id: r.projection.id, map };
   });
 
+  // A projection has a value only on the dates it covers: before its start or after its end it
+  // says nothing, so its line stops there instead of running flat across the other ranges
   const mergedTimeline = sortedDates.map((date) => {
     const values: Record<string, Money> = {};
     for (const entry of lookupByProj) {
-      if (entry.map.has(date)) {
-        values[entry.id] = entry.map.get(date)!;
-      } else {
-        // Carry forward the nearest prior value (timeline entries are in date order)
-        let nearest = entry.start;
-        for (const [d, v] of entry.map.entries()) {
-          if (d <= date) nearest = v;
-          else break;
-        }
-        values[entry.id] = nearest;
-      }
+      const v = entry.map.get(date);
+      if (v !== undefined) values[entry.id] = v;
     }
     return { date, values };
   });

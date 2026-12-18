@@ -40,7 +40,7 @@ export const WelcomeScreen: React.FC = () => {
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Welcome to Ledgerity
             </h1>
-            <span className="text-xs font-mono-num text-slate-400">v{__APP_VERSION__}</span>
+            <span className="text-xs font-mono-num text-slate-500 dark:text-slate-400">v{__APP_VERSION__}</span>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-lg mx-auto">
             Track what your big purchases really cost, and see where your money will be by next

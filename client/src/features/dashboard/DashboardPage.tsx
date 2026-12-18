@@ -537,7 +537,7 @@ export const DashboardPage: React.FC = () => {
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                       {formatAmount(es.paidSoFar)}
                     </span>
-                    <span className="text-slate-400 dark:text-slate-500"> paid</span>
+                    <span className="text-slate-500 dark:text-slate-400"> paid</span>
                     {es.remainingCommitted > 0 && (
                       <span className="text-slate-500 dark:text-slate-400">
                         {' '}
@@ -675,7 +675,7 @@ const DayTooltip: React.FC<{
             </div>
           ))}
           {rows.length > shown.length && (
-            <div className="text-slate-400 dark:text-slate-500">and {rows.length - shown.length} more</div>
+            <div className="text-slate-500 dark:text-slate-400">and {rows.length - shown.length} more</div>
           )}
         </div>
       )}

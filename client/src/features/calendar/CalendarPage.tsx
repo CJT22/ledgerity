@@ -245,7 +245,7 @@ export const CalendarPage: React.FC = () => {
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
                   on
                     ? 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
-                    : 'border-dashed border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500'
+                    : 'border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                 }`}
               >
                 <span className={`w-2 h-2 rounded-full ${on ? k.dot : 'bg-slate-300 dark:bg-slate-600'}`} />
@@ -282,7 +282,7 @@ export const CalendarPage: React.FC = () => {
         <Card padding="none" className="overflow-hidden">
           <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} className="px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+              <div key={d} className="px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {d}
               </div>
             ))}
@@ -353,7 +353,7 @@ export const CalendarPage: React.FC = () => {
             {selected === today ? 'Today' : selectedEvents.length === 0 ? 'Nothing on this day' : `${selectedEvents.length} item${selectedEvents.length === 1 ? '' : 's'}`}
           </p>
           {selectedEvents.length === 0 ? (
-            <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">Nothing scheduled.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">Nothing scheduled.</p>
           ) : (
             <div className="space-y-1">
               {selectedEvents.map((e) => (
@@ -399,7 +399,7 @@ export const CalendarPage: React.FC = () => {
                   </div>
                   <Card padding="sm" className={isToday ? 'border-emerald-300 dark:border-emerald-800' : ''}>
                     {list.length === 0 ? (
-                      <p className="text-xs text-slate-400 dark:text-slate-500">Nothing scheduled today.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Nothing scheduled today.</p>
                     ) : (
                       <div className="space-y-1 -mx-1">
                         {list.map((e) => (

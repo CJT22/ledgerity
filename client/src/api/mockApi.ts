@@ -1205,7 +1205,9 @@ class MockApiClient implements ApiClient {
     ) {
       throw new Error('Invalid Ledgerity backup file.');
     }
-    const state: AppState = withIncomeDefaults(parsed);
+    const imported = withIncomeDefaults(parsed);
+    // Phone access belongs to this computer, not to the backup (as on the server)
+    const state: AppState = { ...imported, settings: { ...imported.settings, lanAccess: this.state.settings.lanAccess } };
     this.saveState(state);
     return deepClone(state);
   }

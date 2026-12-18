@@ -3,6 +3,24 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.23.0] - 2026-12-18
+
+### Security
+- **Importing a JSON file or restoring a backup no longer changes Phone access.** Phone access lets other devices on your network open Ledgerity without a password, so a file should never be able to turn it on. Before, importing a file saved with Phone access on (for example, one someone else sent you) quietly switched it on for the next time Ledgerity started. Now Phone access stays the way you set it on this computer, whatever the file or backup says.
+
+### Fixed
+- **Scenario Comparison no longer draws a projection outside its own dates.** A projection that ended early used to carry on as a flat line at its last balance, and one that started later was drawn at its starting balance before it began. Each line now starts and stops with its projection.
+- **An expense's Cumulative Paid & Future Dues chart now includes everything still owed.** Its dashed line left out late payments, anything due today, and extra charges on installment plans, so it ended below what you owe. Now it rises to that amount today and finishes at what you've paid plus what's still left to pay. The totals in the cards above the chart were already correct.
+- **Chart tooltips on an expense's page show exact amounts.** Cost Breakdown and Paid vs. Remaining rounded each amount to the nearest peso before showing it, so ₱3,771.43 showed as ₱3,771.00.
+- **The Cost Breakdown ring no longer runs into its legend** when the legend wraps onto several lines. The ring now resizes to fit the space it has.
+
+### Changed
+- **Small grey text is easier to read in both Light and Dark mode.** Hints, empty-list messages, "· Archived" labels, table headings, the shortcut keys in search, and Review's comparison figures were too faint, especially on a white background. They now use a darker grey in Light mode and a lighter one in Dark mode.
+- **Chart legends are easier to read.** Each legend entry used to be written in its series colour, which made some labels hard to read (for example, the pale grey "Remaining"). The colour now stays on the line or square next to the label, and the label itself is plain text.
+
+### Upgrading
+- Nothing to do. If you import a file or restore a backup and want Phone access on, switch it on in **Settings → Phone access** and restart Ledgerity, as before.
+
 ## [2.22.0] - 2026-12-18
 
 ### Added

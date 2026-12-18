@@ -276,14 +276,15 @@ export const ExpenseDetailPage: React.FC = () => {
       .filter((ps) => !ps.part.isPlanned && ps.part.price > 0)
       .map((ps, idx) => ({
         name: ps.part.name,
-        value: Math.round((ps.part.kind === 'recurring' ? ps.paid + ps.remaining : ps.part.price) / 100),
+        // Exact amounts (not rounded to whole units): the tooltip shows them as they are
+        value: (ps.part.kind === 'recurring' ? ps.paid + ps.remaining : ps.part.price) / 100,
         color: PIE_COLORS[idx % PIE_COLORS.length],
       })),
     ...(summary.costOfFinancing > 0
       ? [
           {
             name: 'Interest & Fees',
-            value: Math.round(summary.costOfFinancing / 100),
+            value: summary.costOfFinancing / 100,
             color: '#f59e0b',
           },
         ]
@@ -295,8 +296,8 @@ export const ExpenseDetailPage: React.FC = () => {
     .filter((ps) => !ps.part.isPlanned)
     .map((ps) => ({
       name: ps.part.name.length > 18 ? `${ps.part.name.slice(0, 17)}…` : ps.part.name,
-      Paid: Math.round(ps.paid / 100),
-      Remaining: Math.round(ps.remaining / 100),
+      Paid: ps.paid / 100,
+      Remaining: ps.remaining / 100,
     }));
 
   // Chart 3: Cumulative paid over time + dashed projected future dues
@@ -374,7 +375,7 @@ export const ExpenseDetailPage: React.FC = () => {
                 </h1>
                 <StatusBadge status={summary.status} />
                 {expense.archived && (
-                  <span className="text-xs text-slate-400 dark:text-slate-500">· Archived</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">· Archived</span>
                 )}
               </div>
               {expense.description && (
@@ -481,8 +482,10 @@ export const ExpenseDetailPage: React.FC = () => {
                       data={donutData}
                       dataKey="value"
                       nameKey="name"
-                      innerRadius={48}
-                      outerRadius={76}
+                      // Sized to the space the legend leaves, so a legend that wraps onto
+                      // several lines never covers the ring
+                      innerRadius="58%"
+                      outerRadius="90%"
                       paddingAngle={2}
                     >
                       {donutData.map((entry, idx) => (
@@ -503,7 +506,7 @@ export const ExpenseDetailPage: React.FC = () => {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-xs text-slate-400 py-10 text-center">No committed parts yet.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-10 text-center">No committed parts yet.</p>
             )}
           </Card>
 
@@ -550,7 +553,7 @@ export const ExpenseDetailPage: React.FC = () => {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-xs text-slate-400 py-10 text-center">No committed parts yet.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-10 text-center">No committed parts yet.</p>
             )}
           </Card>
 
@@ -800,7 +803,7 @@ export const ExpenseDetailPage: React.FC = () => {
                   <span className="font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
                     {formatAmount(ps.part.price)}
                     {ps.part.kind === 'recurring' && (
-                      <span className="text-[11px] text-slate-400"> /occ</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400"> /occ</span>
                     )}
                   </span>
                 );

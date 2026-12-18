@@ -576,7 +576,7 @@ export const CutoffList: React.FC<
                 ) : (
                   <>
                     <div
-                      className={`${CUTOFF_GRID} hidden md:grid py-1.5 text-[10px] uppercase tracking-wide font-medium text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/80`}
+                      className={`${CUTOFF_GRID} hidden md:grid py-1.5 text-[10px] uppercase tracking-wide font-medium text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/80`}
                     >
                       <span />
                       <span>Date</span>

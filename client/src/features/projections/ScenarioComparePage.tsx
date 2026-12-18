@@ -75,9 +75,11 @@ export const ScenarioComparePage: React.FC = () => {
 
   const chartData =
     comparison?.mergedTimeline.map((pt) => {
-      const obj: Record<string, string | number> = { date: pt.date };
+      const obj: Record<string, string | number | null> = { date: pt.date };
       for (const proj of comparison.projections) {
-        obj[proj.projection.id] = (pt.values[proj.projection.id] ?? 0) / 100;
+        // No value outside a projection's own dates: the line stops instead of dropping to 0
+        const v = pt.values[proj.projection.id];
+        obj[proj.projection.id] = v === undefined ? null : v / 100;
       }
       return obj;
     }) ?? [];
@@ -189,7 +191,8 @@ export const ScenarioComparePage: React.FC = () => {
                       name={p.projection.name}
                       stroke={COMPARE_COLORS[idx % COMPARE_COLORS.length]}
                       strokeWidth={2.5}
-                      dot={false}
+                      // A one-day projection has a single point, which a line alone wouldn't show
+                      dot={p.timeline.length === 1 ? { r: 3.5, strokeWidth: 0, fill: COMPARE_COLORS[idx % COMPARE_COLORS.length] } : false}
                     />
                   ))}
                 </LineChart>
@@ -211,7 +214,7 @@ export const ScenarioComparePage: React.FC = () => {
                   >
                     {m.name}
                     {m.projectionId === comparison.baselineId && (
-                      <span className="ml-2 text-[11px] font-normal text-slate-400">
+                      <span className="ml-2 text-[11px] font-normal text-slate-500 dark:text-slate-400">
                         (Baseline)
                       </span>
                     )}

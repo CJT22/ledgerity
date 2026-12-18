@@ -296,7 +296,7 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
                       <span className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
                         {p.name}
                       </span>
-                      <span className="text-[11px] text-slate-400 font-mono-num">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
                         ({formatAmount(p.price)})
                       </span>
                     </label>

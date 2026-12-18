@@ -361,18 +361,24 @@ export function summarizeExpense(
     status = 'planned';
   }
 
-  // Build cumulative series: past payments + future committed dues
+  // Build cumulative series: payments so far, then what is still owed by its due date. Dues that
+  // are already late (or due today) are still owed, so they count today: the dashed line ends at
+  // everything paid plus every dated amount still to pay (installments, charges, recurring dates).
   const paidByDate = new Map<ISODate, Money>();
   for (const p of relatedPayments) {
     paidByDate.set(p.date, (paidByDate.get(p.date) ?? 0) + p.amount);
   }
-  const futureByDate = new Map<ISODate, Money>();
+  const owedByDate = new Map<ISODate, Money>();
+  const addOwed = (date: ISODate, amount: Money) => {
+    if (amount > 0) owedByDate.set(date, (owedByDate.get(date) ?? 0) + amount);
+  };
   for (const sched of planSchedules) {
-    for (const d of sched.dues) {
-      const rem = Math.max(0, d.amount - d.paid);
-      if (rem > 0 && d.dueDate >= today) {
-        futureByDate.set(d.dueDate, (futureByDate.get(d.dueDate) ?? 0) + rem);
-      }
+    for (const d of sched.dues) addOwed(d.dueDate, Math.max(0, d.amount - d.paid));
+    for (const ch of sched.plan.charges || []) {
+      const chPaid = relatedPayments
+        .filter((p) => p.targetType === 'plan_charge' && p.targetId === ch.id)
+        .reduce((s, p) => s + p.amount, 0);
+      addOwed(ch.date, Math.max(0, ch.amount - chPaid));
     }
   }
   for (const part of expenseParts) {
@@ -381,7 +387,8 @@ export function summarizeExpense(
         part.recurrence.endDate && part.recurrence.endDate < horizonEnd
           ? part.recurrence.endDate
           : horizonEnd;
-      const occs = expand(part.recurrence, today, recEnd);
+      // From the first date, like the part's remaining amount above, so unpaid past dates count
+      const occs = expand(part.recurrence, part.recurrence.startDate, recEnd);
       for (const occ of occs) {
         const paid = relatedPayments
           .filter(
@@ -391,50 +398,43 @@ export function summarizeExpense(
               (p.occurrenceDate === occ.originalDate || p.occurrenceDate === occ.effectiveDate)
           )
           .reduce((s, p) => s + p.amount, 0);
-        const rem = Math.max(0, part.price - paid);
-        if (rem > 0) {
-          futureByDate.set(occ.effectiveDate, (futureByDate.get(occ.effectiveDate) ?? 0) + rem);
-        }
+        addOwed(occ.effectiveDate, Math.max(0, part.price - paid));
       }
     }
   }
 
-  const cumulativeSeries: ExpenseCumulativePoint[] = [];
-  const sortedPaidDates = [...paidByDate.keys()].sort();
+  const points = new Map<ISODate, ExpenseCumulativePoint>();
+  const pointOn = (date: ISODate) => {
+    let pt = points.get(date);
+    if (!pt) {
+      pt = { date, paidCumulative: null, projectedCumulative: null, label: date };
+      points.set(date, pt);
+    }
+    return pt;
+  };
+
   let running = 0;
-  for (const dt of sortedPaidDates) {
+  let paidThroughToday = 0;
+  for (const dt of [...paidByDate.keys()].sort()) {
     running += paidByDate.get(dt) ?? 0;
-    cumulativeSeries.push({
-      date: dt,
-      paidCumulative: running,
-      projectedCumulative: dt === today ? running : null,
-      label: dt,
-    });
-  }
-  if (!paidByDate.has(today)) {
-    cumulativeSeries.push({
-      date: today,
-      paidCumulative: running,
-      projectedCumulative: running,
-      label: today,
-    });
-  } else {
-    const idx = cumulativeSeries.findIndex((pt) => pt.date === today);
-    if (idx >= 0) cumulativeSeries[idx].projectedCumulative = cumulativeSeries[idx].paidCumulative;
+    if (dt <= today) paidThroughToday = running;
+    pointOn(dt).paidCumulative = running;
   }
 
-  const sortedFutureDates = [...futureByDate.keys()].filter((d) => d > today).sort();
-  let projRunning = running;
-  for (const dt of sortedFutureDates) {
-    projRunning += futureByDate.get(dt) ?? 0;
-    cumulativeSeries.push({
-      date: dt,
-      paidCumulative: null,
-      projectedCumulative: projRunning,
-      label: dt,
-    });
+  let owedNow = 0;
+  for (const [dt, amount] of owedByDate) if (dt <= today) owedNow += amount;
+  const todayPoint = pointOn(today);
+  todayPoint.paidCumulative = paidThroughToday;
+  let projRunning = paidThroughToday + owedNow;
+  todayPoint.projectedCumulative = projRunning;
+
+  // Later dates: what is still owed then, plus any payment logged with a later date
+  const laterDates = new Set([...owedByDate.keys(), ...paidByDate.keys()].filter((d) => d > today));
+  for (const dt of [...laterDates].sort()) {
+    projRunning += (owedByDate.get(dt) ?? 0) + (paidByDate.get(dt) ?? 0);
+    pointOn(dt).projectedCumulative = projRunning;
   }
-  cumulativeSeries.sort((a, b) => a.date.localeCompare(b.date));
+  const cumulativeSeries = [...points.values()].sort((a, b) => a.date.localeCompare(b.date));
 
   return {
     expense,

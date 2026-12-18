@@ -442,6 +442,48 @@ describe('REST API', () => {
     expect(garbage.status).toBe(400);
   });
 
+  it("an imported file never changes this computer's Phone access setting", async () => {
+    const backup = createSeedState(TODAY);
+    await t.call('PATCH', '/settings', { lanAccess: false });
+    const opened = await t.call('POST', '/import/backup.json', { ...backup, settings: { ...backup.settings, lanAccess: true } });
+    expect(opened.status).toBe(200);
+    expect(opened.data.settings.lanAccess).toBe(false);
+    expect((await t.call('GET', '/settings')).data.lanAccess).toBe(false);
+
+    await t.call('PATCH', '/settings', { lanAccess: true });
+    const closed = await t.call('POST', '/import/backup.json', { ...backup, settings: { ...backup.settings, lanAccess: false } });
+    expect(closed.data.settings.lanAccess).toBe(true);
+    await t.call('PATCH', '/settings', { lanAccess: false });
+  });
+
+  it('compares projections only over the dates each one covers', async () => {
+    const short = await t.call('POST', '/projections', {
+      name: 'Two weeks',
+      startDate: '2026-12-01',
+      endDate: '2026-12-14',
+      includeExpenseDues: false,
+      includeIncome: false,
+      includeSavings: false,
+      startSources: [{ label: 'Cash', amount: 100_000 }],
+    });
+    const long = await t.call('POST', '/projections', {
+      name: 'Two months',
+      startDate: '2026-11-15',
+      endDate: '2027-01-15',
+      includeExpenseDues: false,
+      includeIncome: false,
+      includeSavings: false,
+      startSources: [{ label: 'Cash', amount: 50_000 }],
+    });
+    const cmp = (await t.call('GET', `/projections/compare?ids=${short.data.id},${long.data.id}`)).data;
+    const on = (date: string) => cmp.mergedTimeline.find((pt: any) => pt.date === date).values;
+    // Before its start and after its end, the short one has no value (its line stops)
+    expect(on('2026-11-20')).not.toHaveProperty(short.data.id);
+    expect(on('2026-12-30')).not.toHaveProperty(short.data.id);
+    expect(on('2026-12-05')[short.data.id]).toBe(100_000);
+    expect(on('2026-11-20')[long.data.id]).toBe(50_000);
+  });
+
   it('erases all data, keeping display settings', async () => {
     await t.call('PATCH', '/settings', { currencyCode: 'USD', locale: 'en-US' });
     const r = await t.call('POST', '/system/clear');
@@ -941,6 +983,14 @@ describe('file backups', () => {
 
     const list = (await t.call('GET', '/backups')).data as any[];
     expect(list.some((b) => b.kind === 'pre-restore')).toBe(true);
+  });
+
+  it("restoring a backup keeps this computer's Phone access setting", async () => {
+    await t.call('PATCH', '/settings', { lanAccess: true });
+    const backup = await t.call('POST', '/backups');
+    await t.call('PATCH', '/settings', { lanAccess: false });
+    expect((await t.call('POST', `/backups/${backup.data.fileName}/restore`)).status).toBe(204);
+    expect((await t.call('GET', '/settings')).data.lanAccess).toBe(false);
   });
 
   it('refuses path traversal and non-backup files', async () => {

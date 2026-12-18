@@ -277,7 +277,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">{source.name}</h1>
                 <StandingBadge summary={summary} />
-                {source.archived && <span className="text-xs text-slate-400 dark:text-slate-500">· Archived</span>}
+                {source.archived && <span className="text-xs text-slate-500 dark:text-slate-400">· Archived</span>}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words [overflow-wrap:anywhere]">
                 {KIND_LABELS[source.kind]}
@@ -765,7 +765,7 @@ const FlowRow: React.FC<{
     <li className="px-3 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3 text-xs">
       <span className={`w-14 sm:w-20 shrink-0 font-mono-num tabular-nums ${muted ? 'text-slate-400 line-through' : 'text-slate-600 dark:text-slate-400'}`}>
         {formatShortDate(f.date)}
-        <span className="block text-[10px] text-slate-400">{f.date.slice(0, 4)}</span>
+        <span className="block text-[10px] text-slate-500 dark:text-slate-400">{f.date.slice(0, 4)}</span>
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 flex-wrap">

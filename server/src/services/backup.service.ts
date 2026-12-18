@@ -100,11 +100,15 @@ export class BackupService {
     const source = this.resolve(fileName);
     validateBackupFile(source);
     this.create('pre-restore');
+    // Phone access is a setting of this computer, not of the data: an older backup must not
+    // switch network access back on (or off)
+    const lanAccess = this.ctx.models.settings.get().lanAccess;
     const dbFile = this.ctx.db.file;
     this.ctx.db.reopenWith(() => {
       for (const suffix of ['-wal', '-shm']) fs.rmSync(dbFile + suffix, { force: true });
       fs.copyFileSync(source, dbFile);
     });
+    this.ctx.models.settings.set({ lanAccess });
     // Deletes recorded in the backup (or before the restore) no longer apply
     this.undo?.clear();
   }
