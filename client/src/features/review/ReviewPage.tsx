@@ -265,7 +265,11 @@ export const ReviewPage: React.FC = () => {
             </div>
           </div>
 
-          {data.kind === 'year' && <YearTable data={data} formatAmount={formatAmount} />}
+          {data.kind === 'year' ? (
+            <YearTable data={data} formatAmount={formatAmount} />
+          ) : (
+            <DayList data={data} focusSeries={focusSeries} colors={colors} formatAmount={formatAmount} />
+          )}
 
           <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
             <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
@@ -534,6 +538,69 @@ const DayTooltip: React.FC<{
         )}
       </div>
     </div>
+  );
+};
+
+type DayItem = ReviewDay['items'][number];
+
+/** What an item did, in words (the dot's colour says the same). */
+const itemKind = (it: DayItem) =>
+  it.bucket === 'earned'
+    ? 'earned'
+    : it.bucket === 'spent'
+      ? 'spent'
+      : it.bucket === 'paidFromSavings'
+        ? 'paid from savings'
+        : it.amount < 0
+          ? 'taken out of savings'
+          : 'set aside';
+
+/** Which chart series an item belongs to (paid from savings goes with Spent). */
+const itemSeries = (it: DayItem): SeriesKey => (it.bucket === 'paidFromSavings' ? 'spent' : it.bucket);
+
+/** The month's days that had something happen, newest first, with everything that happened on each. */
+const DayList: React.FC<{
+  data: ReviewData;
+  focusSeries: SeriesKey | null;
+  colors: Colors;
+  formatAmount: Fmt;
+}> = ({ data, focusSeries, colors, formatAmount }) => {
+  const days = data.days.filter((d) => d.earned !== null && d.items.length > 0).reverse();
+  if (days.length === 0) return null;
+  const itemColor = (it: DayItem) => (it.bucket === 'paidFromSavings' ? '#94a3b8' : colors[it.bucket]);
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Every day</h2>
+      <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">What happened each day, newest first</p>
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        {days.map((d) => (
+          <li key={d.date} className="py-2 grid grid-cols-1 sm:grid-cols-[7rem_1fr] gap-x-4 gap-y-1">
+            <div className="text-xs">
+              <span className="font-medium text-slate-900 dark:text-slate-100">{formatDisplayDate(d.date, 'MMM d')}</span>
+              <span className="text-slate-400 dark:text-slate-500"> · {formatDisplayDate(d.date, 'EEE')}</span>
+            </div>
+            <ul className="space-y-1 min-w-0">
+              {d.items.map((it, i) => (
+                <li
+                  key={i}
+                  className="flex items-center justify-between gap-3 text-xs transition-opacity"
+                  style={{ opacity: seriesOpacity(focusSeries, itemSeries(it)) === 1 ? 1 : 0.4 }}
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: itemColor(it) }} aria-hidden="true" />
+                    <span className="truncate text-slate-700 dark:text-slate-200">{it.name}</span>
+                    <span className="shrink-0 text-slate-400 dark:text-slate-500">· {itemKind(it)}</span>
+                  </span>
+                  <span className="shrink-0 font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
+                    {formatAmount(Math.abs(it.amount))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 };
 

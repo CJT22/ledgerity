@@ -124,10 +124,11 @@ function buildDays(state: AppState, lines: Line[], from: ISODate, to: ISODate, p
   const run = runningTotals(lines, from, length);
   const prevRun = runningTotals(lines, prevFrom, prevLength);
 
-  // That day's items, added up per expense, income source or goal (two payments on one expense show once)
+  // That day's items, added up per expense, income source or goal (two payments on one expense show once).
+  // Zero amounts (an income or deposit recorded as 0) moved no money, so they aren't listed.
   const items = new Map<ISODate, Map<string, ReviewDayItem>>();
   for (const l of lines) {
-    if (!l.bucket || l.date < from || l.date > to) continue;
+    if (!l.bucket || l.amount === 0 || l.date < from || l.date > to) continue;
     const name = lineName(state, l);
     const owner = l.expense ? `e:${l.expense.id}` : l.income ? `i:${l.income.id}` : l.goal ? `g:${l.goal.id}` : '';
     const key = `${l.bucket}|${owner}|${l.amount < 0 ? '-' : '+'}`;

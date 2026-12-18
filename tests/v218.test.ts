@@ -195,6 +195,16 @@ describe('Review', () => {
     expect(buildReview(state(), '2026', TODAY).days).toEqual([]);
   });
 
+  it('leaves amounts of zero out of a day’s items', () => {
+    const s = state();
+    s.incomeEntries.push({ id: 'i0', sourceId: 'src', type: 'income', date: '2026-11-09', amount: 0, name: 'Nothing' });
+    s.savingsEntries.push({ id: 's0', goalId: 'g1', type: 'deposit', date: '2026-11-10', amount: 0, name: 'Nothing' });
+    const r = buildReview(s, '2026-11', TODAY);
+    expect(r.days[8].items).toEqual([]);
+    expect(r.days[9].items.map((i) => i.bucket).sort()).toEqual(['earned', 'setAside']);
+    expect(r.days[9].items.every((i) => i.amount !== 0)).toBe(true);
+  });
+
   it('breaks each total down into parts that add up to it, and each day into its items', () => {
     const seedToday = '2026-12-16';
     const seed = createSeedState(seedToday);

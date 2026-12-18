@@ -3,6 +3,14 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.22.0] - 2026-12-18
+
+### Added
+- **Review's Month tab now lists what happened each day.** Under the chart, a new **Every day** list shows each day that had activity, newest first, with every payment, income and savings deposit on it and its amount. Days with nothing on them are skipped. When you pick Earned, Spent or Set aside in the Breakdown, the other items fade out, the same way the chart's lines do.
+
+### Fixed
+- **Income or savings deposits with an amount of 0 no longer show up as items** in the day-by-day chart's tooltip or in the new Every day list. A day with only zero amounts on it now counts as a day with nothing on it.
+
 ## [2.21.0] - 2026-12-17
 
 ### Changed
