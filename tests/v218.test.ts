@@ -403,9 +403,9 @@ describe('API (2.18.0)', () => {
     expect((await call('GET', '/search-index')).data.length).toBeGreaterThan(10);
   });
 
-  it('exports version 9 with rolling projections, and still imports version 8 backups', async () => {
+  it('exports version 9+ with rolling projections, and still imports version 8 backups', async () => {
     const backup = (await call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(9);
+    expect(backup.version).toBe(10);
     expect(backup.settings.mainProjectionId).toBe('proj_main');
     expect(backup.projections.find((p: Projection) => p.id === 'proj_main').rolling).toBe(true);
 

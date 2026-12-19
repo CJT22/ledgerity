@@ -224,12 +224,23 @@ export interface LinkedExclusion {
   occurrenceDate: ISODate;
 }
 
+/** One place the money in a checkpoint was kept (cash, a bank, an e-wallet). */
+export interface CheckpointSource {
+  name?: string;
+  amount: Money;
+}
+
 export interface BalanceCheckpoint {
   id: string;
   projectionId: string;
   date: ISODate;
   actualBalance: Money;
   note?: string;
+  /**
+   * The amounts that add up to actualBalance, when it was entered from more than one place.
+   * Added in export version 10; older checkpoints have none.
+   */
+  sources?: CheckpointSource[];
 }
 
 // ---- Income ---------------------------------------------------------------

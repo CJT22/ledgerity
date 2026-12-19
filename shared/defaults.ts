@@ -3,8 +3,9 @@ import { AppState, Settings } from './types';
 /**
  * JSON export format version (also the in-memory AppState version).
  *  - 9 (2.18.0): rolling projections (rolling, rollingMonths) and settings.mainProjectionId.
+ *  - 10 (2.24.0): balance checkpoints keep the sources they were added up from (checkpoint.sources).
  */
-export const EXPORT_VERSION = 9;
+export const EXPORT_VERSION = 10;
 
 export const DEFAULT_SETTINGS: Settings = {
   currencyCode: 'PHP',

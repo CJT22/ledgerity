@@ -4,6 +4,7 @@ import {
   allocateAdvances,
   allocateFinancingCost,
   buildSchedule,
+  checkpointRowName,
   expand,
   getCutoffPeriods,
   normalizeRecurrence,
@@ -437,6 +438,64 @@ describe('projection engine', () => {
     const adj = r.rows.find((x) => x.type === 'adjustment')!;
     expect(adj.effectiveAmount).toBe(-100_000);
     expect(r.summary.endBalance).toBe(900_000);
+  });
+
+  it('titles a checkpoint row by its sources and keeps the note as the subtitle', () => {
+    const r = runProjection(
+      { ...proj, includeExpenseDues: false },
+      [],
+      [],
+      [],
+      [{
+        id: 'cp',
+        projectionId: 'pr',
+        date: '2026-12-10',
+        actualBalance: 900_000,
+        note: 'After payday',
+        sources: [{ name: 'Cash', amount: 100_000 }, { name: 'BPI', amount: 800_000 }],
+      }],
+      { expenses: [], parts: [], plans: [], payments: [] },
+      settings,
+      '2026-12-01'
+    );
+    const adj = r.rows.find((x) => x.type === 'adjustment')!;
+    expect(adj.name).toBe('Balance checkpoint (Cash + BPI)');
+    expect(adj.note).toBe('After payday');
+  });
+
+  it('lets the last-entered checkpoint on a day set the balance, whatever its sources are called', () => {
+    const r = runProjection(
+      { ...proj, includeExpenseDues: false },
+      [],
+      [],
+      [],
+      [
+        { id: 'cp1', projectionId: 'pr', date: '2026-12-10', actualBalance: 100_000, sources: [{ name: 'Zeta', amount: 50_000 }, { name: 'Bank', amount: 50_000 }] },
+        { id: 'cp2', projectionId: 'pr', date: '2026-12-10', actualBalance: 700_000, sources: [{ name: 'Alpha', amount: 600_000 }, { amount: 100_000 }] },
+      ],
+      { expenses: [], parts: [], plans: [], payments: [] },
+      settings,
+      '2026-12-01'
+    );
+    expect(r.rows.filter((x) => x.type === 'adjustment').map((x) => x.checkpointId)).toEqual(['cp1', 'cp2']);
+    expect(r.summary.endBalance).toBe(700_000);
+  });
+
+  it('names checkpoint rows from their sources', () => {
+    expect(checkpointRowName({})).toBe('Balance checkpoint');
+    expect(checkpointRowName({ sources: [{ name: 'Cash', amount: 1 }] })).toBe('Balance checkpoint');
+    expect(checkpointRowName({ sources: [{ amount: 1 }, { amount: 2 }, { name: '  ', amount: 3 }] })).toBe(
+      'Balance checkpoint (3 sources)'
+    );
+    expect(
+      checkpointRowName({ sources: [{ name: 'Cash', amount: 1 }, { amount: 2 }, { name: 'GCash', amount: 3 }] })
+    ).toBe('Balance checkpoint (Cash + GCash + 1 more)');
+    // At most three names; the rest, named or not, are counted
+    const named = (...n: string[]) => n.map((name) => ({ name, amount: 1 }));
+    expect(checkpointRowName({ sources: named('Cash', 'BPI', 'GCash') })).toBe('Balance checkpoint (Cash + BPI + GCash)');
+    expect(checkpointRowName({ sources: [...named('Cash', 'BPI', 'GCash', 'Maya', 'Coins'), { amount: 1 }] })).toBe(
+      'Balance checkpoint (Cash + BPI + GCash + 3 more)'
+    );
   });
 
   it('takes the lowest point from end-of-day balances, not a dip within a day', () => {

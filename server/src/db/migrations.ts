@@ -503,4 +503,12 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 11,
+    name: 'balance checkpoints remember their sources',
+    sql: `
+      -- JSON array of { name?, amount }; NULL when the balance was entered as one amount
+      ALTER TABLE balance_checkpoints ADD COLUMN sources_json TEXT;
+    `,
+  },
 ];

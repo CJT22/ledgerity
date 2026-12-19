@@ -80,6 +80,27 @@ export function releaseSeriesValues(
   };
 }
 
+/** Most sources one checkpoint can be added up from. */
+export const CHECKPOINT_MAX_SOURCES = 50;
+/** Longest name a checkpoint source can have. */
+export const CHECKPOINT_SOURCE_NAME_MAX = 100;
+/** Most source names a checkpoint's row title lists; the rest are counted ("+ 2 more"). */
+export const CHECKPOINT_TITLE_MAX_NAMES = 3;
+
+/**
+ * A checkpoint's row title. Entered from several places, it lists up to three of their names
+ * ("Cash + BPI + GCash + 2 more") or, with none named, how many there were. The note is the row's subtitle.
+ */
+export function checkpointRowName(cp: Pick<BalanceCheckpoint, 'sources'>): string {
+  const sources = cp.sources ?? [];
+  if (sources.length < 2) return 'Balance checkpoint';
+  const names = sources.map((s) => s.name?.trim()).filter((n): n is string => !!n);
+  if (names.length === 0) return `Balance checkpoint (${sources.length} sources)`;
+  const shown = names.slice(0, CHECKPOINT_TITLE_MAX_NAMES);
+  const more = sources.length - shown.length;
+  return `Balance checkpoint (${shown.join(' + ')}${more > 0 ? ` + ${more} more` : ''})`;
+}
+
 /** Months a rolling projection reaches ahead when none is set. */
 export const DEFAULT_ROLLING_MONTHS = 4;
 /** A fixed projection ending this many days from today (or fewer) is "ending soon". */
@@ -553,7 +574,7 @@ export function runProjection(
       originalDate: cp.date,
       effectiveDate: cp.date,
       type: 'adjustment',
-      name: `Balance checkpoint${cp.note ? ` (${cp.note})` : ''}`,
+      name: checkpointRowName(cp),
       plannedAmount: cp.actualBalance,
       effectiveAmount: 0, // filled during running pass
       skipped: false,
@@ -570,6 +591,9 @@ export function runProjection(
     if (dCmp !== 0) return dCmp;
     const tCmp = TYPE_SORT_ORDER[a.type] - TYPE_SORT_ORDER[b.type];
     if (tCmp !== 0) return tCmp;
+    // Checkpoints on the same day keep the order they were entered in (the last one sets the
+    // balance); their titles come from the sources, which must not decide which one wins
+    if (a.type === 'adjustment' && b.type === 'adjustment') return 0;
     return a.name.localeCompare(b.name);
   });
 

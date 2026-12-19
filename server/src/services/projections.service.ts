@@ -238,6 +238,9 @@ export class ProjectionsService {
 
   createCheckpoint(data: Input<typeof checkpointCreateSchema>): BalanceCheckpoint {
     this.requireProjection(data.projectionId);
+    if (data.sources && data.sources.reduce((sum, s) => sum + s.amount, 0) !== data.actualBalance) {
+      throw new BadRequestError('The sources must add up to the actual balance.');
+    }
     const cp = withId<BalanceCheckpoint>(data, uid('cp'));
     this.m.checkpoints.insert(cp);
     return this.m.checkpoints.get(cp.id)!;

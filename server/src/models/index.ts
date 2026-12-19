@@ -363,6 +363,7 @@ export class CheckpointsRepo extends TableRepo<BalanceCheckpoint> {
       col('date', 'date'),
       col('actualBalance', 'actual_balance_minor', 'int'),
       col('note', 'note'),
+      col('sources', 'sources_json', 'json'),
     ]);
   }
 }

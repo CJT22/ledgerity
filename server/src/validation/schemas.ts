@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { DEFAULT_SETTINGS } from '../../../shared/defaults';
+import { CHECKPOINT_MAX_SOURCES, CHECKPOINT_SOURCE_NAME_MAX } from '../../../shared/domain/projection';
 import { ICON_IMAGE_ID_RE, isValidIcon, parseIconImageDataUrl } from '../../../shared/icons';
 
 /** A real calendar date: JS would silently turn 2026-02-31 into March 3, so check it round-trips. */
@@ -328,11 +329,25 @@ const incomeValuationBase = z.object({
 export const incomeValuationCreateSchema = incomeValuationBase;
 export const incomeValuationPatchSchema = incomeValuationBase.omit({ sourceId: true }).partial();
 
+const checkpointSourceSchema = z.object({
+  // A blank name is the same as none
+  name: z
+    .string()
+    .trim()
+    .max(CHECKPOINT_SOURCE_NAME_MAX)
+    .nullish()
+    .transform((v) => v || undefined),
+  amount: money,
+});
+
 export const checkpointCreateSchema = z.object({
   projectionId: id,
   date: isoDate,
   actualBalance: money,
   note: optText(),
+  // Added in export version 10; older checkpoints have none
+  // null when entered as one amount (the HTTP client sends null for absent fields)
+  sources: z.array(checkpointSourceSchema).max(CHECKPOINT_MAX_SOURCES).nullish(),
 });
 
 // ---- Savings ------------------------------------------------------------

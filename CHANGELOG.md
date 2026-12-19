@@ -3,6 +3,23 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.24.0] - 2026-12-19
+
+### Added
+- **Set actual balance can now add up money you keep in more than one place.** On a projection, select **Set actual balance**, then **Add another source** for each place your money is, such as cash, a bank account or an e-wallet. You can name each one if you like. Ledgerity shows the total below the list and saves that total as the checkpoint. To subtract something, such as a credit card balance, enter it as a negative amount. To remove a source, select the **×** next to it. If you only have one source, the window works as it did before.
+- **A checkpoint's row shows where the money was.** If you entered more than one source, the row reads, for example, **Balance checkpoint (Cash + BPI + Credit card)**. If the sources have no names, it shows how many there were, such as **Balance checkpoint (3 sources)**. If only some have names, the rest are counted, as in **(Cash + BPI + 1 more)**. The row lists up to three names and counts the rest, as in **(Cash + BPI + GCash + 2 more)**, so the title stays short.
+
+### Changed
+- **A checkpoint's note now appears under its row, not in brackets after "Balance checkpoint".** This matches how notes appear on other rows, and it keeps the brackets for the sources. In a projection's CSV export, the note is now only in the **Note** column, not also in **Name**.
+
+### Fixed
+- **A checkpoint's note no longer appears twice.** It used to show in brackets in the row's title and again underneath it.
+- **When two checkpoints are on the same day, the one you added last now sets the balance.** Before, their notes decided which one counted, sorted alphabetically.
+
+### Upgrading
+- The database updates itself on first start (schema version 11). Your existing checkpoints keep their amounts and notes. They have no sources, so their rows read just **Balance checkpoint**.
+- JSON backups are now export version 10, and they save each checkpoint's sources. Older backups still import. If you import a backup from 2.24.0 into an older version, the checkpoints keep their totals but lose their sources.
+
 ## [2.23.0] - 2026-12-18
 
 ### Security

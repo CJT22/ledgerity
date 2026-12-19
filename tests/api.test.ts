@@ -406,7 +406,7 @@ describe('REST API', () => {
     expect(dupRun.advances[0].id).not.toBe(created.data.id);
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(9);
+    expect(backup.version).toBe(10);
     expect(backup.advances).toHaveLength(2);
     const restored = await t.call('POST', '/import/backup.json', backup);
     expect(restored.data.advances).toHaveLength(2);
@@ -695,7 +695,7 @@ describe('Income API', () => {
 
   it('backs up and restores income, and keeps old backups balanced', async () => {
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(9);
+    expect(backup.version).toBe(10);
     expect(backup.incomeSources.length).toBeGreaterThan(0);
     expect(backup.incomeValuations.length).toBeGreaterThan(0);
     const restored = await t.call('POST', '/import/backup.json', backup);
@@ -1078,7 +1078,7 @@ describe('Icons API', () => {
     const spare = (await t.call('POST', '/icons', { dataUrl: PNG2 })).data.id;
 
     const backup = (await t.call('GET', '/export/backup.json')).data;
-    expect(backup.version).toBe(9);
+    expect(backup.version).toBe(10);
     expect(backup.iconImages.map((i: any) => i.id)).toContain(id);
     expect(backup.iconImages.map((i: any) => i.id)).not.toContain(spare);
 
@@ -1137,6 +1137,33 @@ describe('REST API: keeping data consistent', () => {
     expect(res.status).toBe(400);
     const ok = await t.call('POST', '/checkpoints', { projectionId: 'proj_main', date: '2028-02-29', actualBalance: 0 });
     expect(ok.status).toBe(201);
+  });
+
+  it('keeps the sources a checkpoint was added up from, and rejects ones that do not add up', async () => {
+    const sources = [{ name: 'Cash', amount: 150_050 }, { amount: 1_200_000 }, { name: 'Card', amount: -250_025 }];
+    const bad = await t.call('POST', '/checkpoints', {
+      projectionId: 'proj_main', date: '2028-03-01', actualBalance: 1, sources,
+    });
+    expect(bad.status).toBe(400);
+    const ok = await t.call('POST', '/checkpoints', {
+      projectionId: 'proj_main', date: '2028-03-01', actualBalance: 1_100_025, sources,
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.data.sources).toEqual(sources);
+
+    // The web client sends null for a balance entered as one amount
+    const single = await t.call('POST', '/checkpoints', {
+      projectionId: 'proj_main', date: '2028-03-02', actualBalance: 5_000, note: null, sources: null,
+    });
+    expect(single.status).toBe(201);
+    expect(single.data.sources).toBeUndefined();
+
+    // Survives a backup and restore
+    const backup = (await t.call('GET', '/export/backup.json')).data;
+    expect(backup.checkpoints.find((c: any) => c.id === ok.data.id).sources).toEqual(sources);
+    expect((await t.call('POST', '/import/backup.json', backup)).status).toBeLessThan(300);
+    const after = (await t.call('GET', '/export/backup.json')).data;
+    expect(after.checkpoints.find((c: any) => c.id === ok.data.id).sources).toEqual(sources);
   });
 
   it('rejects a locale that would break formatting', async () => {
