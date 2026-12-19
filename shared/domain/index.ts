@@ -1,4 +1,5 @@
 export * from './advance';
+export * from './alreadyPaid';
 export * from './cutoff';
 export * from './date';
 export * from './expense';

@@ -1,14 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
-import { Drawer, MoneyInput, RecurrencePicker } from '../../components';
+import { DateInput, Drawer, MoneyInput, RecurrencePicker } from '../../components';
 import { useApp } from '../../context/AppContext';
-import { normalizeRecurrence, todayISODate } from '@shared/domain';
-import { Money, Part, PartKind, PaymentMode, RecurrenceRule } from '@shared/types';
+import { draftsSpan, normalizeRecurrence, partAlreadyPaidPayments, todayISODate } from '@shared/domain';
+import { ISODate, Money, Part, PartKind, Payment, PaymentMode, RecurrenceRule } from '@shared/types';
 
 interface PartDrawerProps {
   open: boolean;
   expenseId: string;
   part?: Part | null;
+  /** The expense's payments, to know what is still unpaid for "Already paid". */
+  payments: Payment[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -17,10 +19,11 @@ export const PartDrawer: React.FC<PartDrawerProps> = ({
   open,
   expenseId,
   part,
+  payments,
   onClose,
   onSaved,
 }) => {
-  const { settings, toast } = useApp();
+  const { settings, toast, formatAmount, formatDate } = useApp();
 
   const [name, setName] = useState('');
   const [kind, setKind] = useState<PartKind>('one_time');
@@ -34,11 +37,17 @@ export const PartDrawer: React.FC<PartDrawerProps> = ({
     startDate: todayISODate(),
     weekendRule: settings.defaultWeekendRule,
   });
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  const [paidDate, setPaidDate] = useState<ISODate>(todayISODate());
+  const [paidAmount, setPaidAmount] = useState<Money>(0);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
+      setAlreadyPaid(false);
+      setPaidDate(todayISODate());
+      setPaidAmount(0);
       setName(part?.name ?? '');
       setKind(part?.kind ?? 'one_time');
       setIsPlanned(part?.isPlanned ?? false);
@@ -56,6 +65,50 @@ export const PartDrawer: React.FC<PartDrawerProps> = ({
       setError('');
     }
   }, [open, part, settings]);
+
+  const today = todayISODate();
+  const mode: PaymentMode = kind === 'one_time' ? (paymentMode || 'full') : null;
+  // The part as it will be saved, to work out what "Already paid" would log
+  const draftPart: Part = {
+    id: part?.id ?? 'draft',
+    expenseId,
+    name,
+    kind,
+    isPlanned: kind === 'one_time' && isPlanned,
+    price,
+    paymentMode: mode,
+    recurrence: kind === 'recurring' ? recurrence : undefined,
+  };
+  const ownPayments = useMemo(() => (part ? payments : []), [part, payments]);
+  /** Still owed on a one-time part (full or flexible), with this form's price. */
+  const leftToPay = Math.max(
+    0,
+    price - ownPayments.filter((p) => p.targetType === 'part' && p.targetId === part?.id).reduce((s, p) => s + p.amount, 0)
+  );
+  // Offered only when there's something to mark: unpaid money, or a recurring date by today
+  const canMarkPaid =
+    !draftPart.isPlanned &&
+    price > 0 &&
+    (kind === 'recurring'
+      ? partAlreadyPaidPayments(draftPart, ownPayments, { date: today }).payments.length > 0
+      : mode !== 'installment' && leftToPay > 0);
+  const paidResult =
+    alreadyPaid && canMarkPaid
+      ? partAlreadyPaidPayments(draftPart, ownPayments, {
+          date: paidDate,
+          amount: mode === 'flexible' ? paidAmount : null,
+        })
+      : null;
+  const paidSpan = paidResult ? draftsSpan(paidResult.payments) : null;
+
+  const toggleAlreadyPaid = (on: boolean) => {
+    setAlreadyPaid(on);
+    setError('');
+    if (on) {
+      setPaidDate(today);
+      setPaidAmount(leftToPay);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,8 +128,15 @@ export const PartDrawer: React.FC<PartDrawerProps> = ({
       setError('End date must be on or after the start date.');
       return;
     }
+    if (paidResult?.problem) {
+      setError(paidResult.problem);
+      return;
+    }
     setSaving(true);
     try {
+      const markPaid = paidResult
+        ? { alreadyPaid: { date: paidDate, amount: mode === 'flexible' ? paidAmount : null } }
+        : {};
       const payload: Omit<Part, 'id'> = {
         expenseId,
         name: name.trim(),
@@ -88,11 +148,11 @@ export const PartDrawer: React.FC<PartDrawerProps> = ({
         recurrence: kind === 'recurring' ? recurrence : undefined,
       };
       if (part) {
-        await api.updatePart(part.id, payload);
-        toast('Part updated');
+        await api.updatePart(part.id, { ...payload, ...markPaid });
+        toast(paidResult ? 'Part updated and marked paid' : 'Part updated');
       } else {
-        await api.createPart(payload);
-        toast('Part added');
+        await api.createPart({ ...payload, ...markPaid });
+        toast(paidResult ? 'Part added and marked paid' : 'Part added');
       }
       onSaved();
       onClose();
@@ -209,6 +269,82 @@ export const PartDrawer: React.FC<PartDrawerProps> = ({
             onChange={setRecurrence}
             allowOnce={false}
           />
+        )}
+
+        {kind === 'one_time' && !isPlanned && mode === 'installment' && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Payments for this part go to its installment plan. If you've already paid some dues, you can mark
+            them as paid when you create or edit the plan.
+          </p>
+        )}
+
+        {canMarkPaid && (
+          <div className="rounded-lg border border-emerald-300/70 dark:border-emerald-900 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-3">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alreadyPaid}
+                onChange={(e) => toggleAlreadyPaid(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div>
+                <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                  {kind === 'recurring' ? 'Already paid up to a date' : 'Already paid'}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {kind === 'recurring'
+                    ? 'Logs a payment for each date up to the one you pick, so they don\'t show as overdue.'
+                    : mode === 'flexible'
+                      ? 'Logs what you\'ve paid so far, so you don\'t have to select Pay afterwards.'
+                      : `Logs ${part && leftToPay < price ? 'the rest' : 'the full price'} (${formatAmount(leftToPay)}) as paid, so you don't have to select Pay afterwards.`}
+                </div>
+              </div>
+            </label>
+
+            {alreadyPaid && (
+              <div className="pl-6 space-y-2">
+                <div className={mode === 'flexible' ? 'grid grid-cols-2 gap-2' : ''}>
+                  {mode === 'flexible' && (
+                    <MoneyInput
+                      label="Amount paid"
+                      value={paidAmount}
+                      onChange={(v) => {
+                        setPaidAmount(v);
+                        setError('');
+                      }}
+                      required
+                    />
+                  )}
+                  <DateInput
+                    label={kind === 'recurring' ? 'Paid up to' : 'Paid on'}
+                    value={paidDate}
+                    min={kind === 'recurring' ? recurrence.startDate : undefined}
+                    max={today}
+                    onChange={(d) => {
+                      setPaidDate(d);
+                      setError('');
+                    }}
+                    required
+                  />
+                </div>
+                {paidResult?.problem ? (
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400">{paidResult.problem}</p>
+                ) : (
+                  kind === 'recurring' &&
+                  paidSpan && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Marks {paidSpan.count === 1 ? '1 date' : `${paidSpan.count} dates`} as paid
+                      {paidSpan.count === 1
+                        ? ` (${formatDate(paidSpan.first)})`
+                        : ` (${formatDate(paidSpan.first)} – ${formatDate(paidSpan.last)})`}
+                      , <span className="font-mono-num tabular-nums">{formatAmount(paidSpan.total)}</span> in all. Each is
+                      paid on the date it was due.
+                    </p>
+                  )
+                )}
+              </div>
+            )}
+          </div>
         )}
 
 

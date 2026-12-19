@@ -5,7 +5,10 @@ import {
   detachedGoalTarget,
   diffDaysISO,
   goalTarget,
+  partAlreadyPaidPayments,
   partKindChangeProblem,
+  PaymentDraft,
+  planAlreadyPaidPayments,
   planSavingsPurchase,
   planTermShrinkProblem,
   releaseSeriesValues,
@@ -57,6 +60,7 @@ import {
   Money,
   OccurrenceOverride,
   Part,
+  WithAlreadyPaid,
   Payment,
   PlanCharge,
   Projection,
@@ -313,25 +317,40 @@ class MockApiClient implements ApiClient {
     });
   }
 
-  async createPart(data: Omit<Part, 'id'>): Promise<Part> {
+  /** "Already paid" payments for a part or plan, as the server works them out. */
+  private alreadyPaidDrafts(result: { payments: PaymentDraft[]; problem: string | null }): Payment[] {
+    if (result.problem) throw new Error(result.problem);
+    return result.payments.map((d) => ({ ...d, id: uid('pay') }));
+  }
+
+  async createPart(data: WithAlreadyPaid<Omit<Part, 'id'>>): Promise<Part> {
     await this.delay();
-    const part: Part = { ...data, id: uid('part') };
+    const { alreadyPaid, ...fields } = data;
+    const part: Part = { ...fields, id: uid('part') };
+    const paid = alreadyPaid
+      ? this.alreadyPaidDrafts(partAlreadyPaidPayments(part, this.state.payments, alreadyPaid))
+      : [];
     this.saveState({
       ...this.state,
       parts: [...this.state.parts, part],
+      payments: [...this.state.payments, ...paid],
     });
     return deepClone(part);
   }
 
-  async updatePart(id: string, patch: Partial<Part>): Promise<Part> {
+  async updatePart(id: string, patch: WithAlreadyPaid<Partial<Part>>): Promise<Part> {
     await this.delay();
     const existing = this.state.parts.find((p) => p.id === id);
     if (!existing) throw new Error('Part not found');
-    const updated: Part = { ...existing, ...patch, id, expenseId: existing.expenseId };
+    const { alreadyPaid, ...fields } = patch;
+    const updated: Part = { ...existing, ...fields, id, expenseId: existing.expenseId };
     const kindProblem = partKindChangeProblem(existing, updated.kind, this.state.plans, this.state.payments);
     if (kindProblem) throw new Error(kindProblem);
+    const paid = alreadyPaid
+      ? this.alreadyPaidDrafts(partAlreadyPaidPayments(updated, this.state.payments, alreadyPaid))
+      : [];
     const parts = this.state.parts.map((p) => (p.id === id ? updated : p));
-    this.saveState({ ...this.state, parts });
+    this.saveState({ ...this.state, parts, payments: [...this.state.payments, ...paid] });
     return deepClone(updated);
   }
 
@@ -361,10 +380,14 @@ class MockApiClient implements ApiClient {
   }
 
   async createInstallmentPlan(
-    data: Omit<InstallmentPlan, 'id' | 'charges'>
+    data: WithAlreadyPaid<Omit<InstallmentPlan, 'id' | 'charges'>>
   ): Promise<InstallmentPlan> {
     await this.delay();
-    const created: InstallmentPlan = { ...data, id: uid('plan'), charges: [] };
+    const { alreadyPaid, ...fields } = data;
+    const created: InstallmentPlan = { ...fields, id: uid('plan'), charges: [] };
+    const paid = alreadyPaid
+      ? this.alreadyPaidDrafts(planAlreadyPaidPayments(created, this.state.payments, alreadyPaid.date))
+      : [];
     // Mark covered parts as paymentMode = 'installment' and not planned
     const coveredIds = new Set(created.partAllocations.map((a) => a.partId));
     const parts = this.state.parts.map((p) =>
@@ -374,22 +397,27 @@ class MockApiClient implements ApiClient {
       ...this.state,
       parts,
       plans: [...this.state.plans, created],
+      payments: [...this.state.payments, ...paid],
     });
     return deepClone(created);
   }
 
   async updateInstallmentPlan(
     id: string,
-    patch: Partial<InstallmentPlan>
+    patch: WithAlreadyPaid<Partial<InstallmentPlan>>
   ): Promise<InstallmentPlan> {
     await this.delay();
     const existing = this.state.plans.find((pl) => pl.id === id);
     if (!existing) throw new Error('Installment plan not found');
-    const updated: InstallmentPlan = { ...existing, ...patch, id, expenseId: existing.expenseId };
+    const { alreadyPaid, ...fields } = patch;
+    const updated: InstallmentPlan = { ...existing, ...fields, id, expenseId: existing.expenseId };
     const termProblem = planTermShrinkProblem(existing, updated.termCount, this.state.payments);
     if (termProblem) throw new Error(termProblem);
+    const paid = alreadyPaid
+      ? this.alreadyPaidDrafts(planAlreadyPaidPayments(updated, this.state.payments, alreadyPaid.date))
+      : [];
     const plans = this.state.plans.map((pl) => (pl.id === id ? updated : pl));
-    this.saveState({ ...this.state, plans });
+    this.saveState({ ...this.state, plans, payments: [...this.state.payments, ...paid] });
     return deepClone(updated);
   }
 

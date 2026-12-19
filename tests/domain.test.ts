@@ -8,7 +8,9 @@ import {
   expand,
   getCutoffPeriods,
   normalizeRecurrence,
+  partAlreadyPaidPayments,
   partKindChangeProblem,
+  planAlreadyPaidPayments,
   planTermShrinkProblem,
   releaseSeriesValues,
   runProjection,
@@ -267,6 +269,24 @@ describe('expense summary', () => {
     expect(after.partSummaries[0].remaining).toBe(60_000); // the plan still owes all of its dues
     expect(after.remainingCommitted).toBe(60_000);
     expect(after.trueTotal).toBe(100_000);
+  });
+
+  it("gives a recurring part's next due by its scheduled date, before the weekend shift", () => {
+    const exp: Expense = { id: 'e', name: 'Gym', icon: '🏋️', color: '#000', archived: false };
+    const fee: Part = {
+      id: 'gym',
+      expenseId: 'e',
+      name: 'Membership',
+      kind: 'recurring',
+      isPlanned: false,
+      price: 1_500,
+      paymentMode: null,
+      // Nov 15, 2026 is a Sunday → due Monday Nov 16
+      recurrence: { freq: 'monthly', interval: 1, startDate: '2026-11-15', weekendRule: 'next_business_day' },
+    };
+    const s = summarizeExpense(exp, [fee], [], [], { upcomingHorizonMonths: 12 }, '2026-11-10');
+    expect(s.partSummaries[0].nextDueDate).toBe('2026-11-16');
+    expect(s.partSummaries[0].nextDueOccurrenceDate).toBe('2026-11-15');
   });
 
   it('cumulative chart: overdue dues, a due today and plan charges are all still owed', () => {
@@ -726,5 +746,101 @@ describe('releaseSeriesValues', () => {
     const next = releaseSeriesValues(ov, { amount: 1, note: 'gifts' }, { amount: 1, note: 'presents' });
     expect(next.note).toBeUndefined();
     expect(next.plannedAmount).toBe(300000);
+  });
+});
+
+describe('Already paid', () => {
+  const base: Part = {
+    id: 'p1',
+    expenseId: 'e1',
+    name: 'Fee',
+    kind: 'one_time',
+    isPlanned: false,
+    price: 50_000,
+    paymentMode: 'full',
+  };
+  const paidPart = (amount: number): Payment => ({
+    id: 'x', date: '2026-11-01', amount, targetType: 'part', targetId: 'p1',
+  });
+
+  it('pays what is left of a one-time part, on the chosen date', () => {
+    const r = partAlreadyPaidPayments(base, [paidPart(20_000)], { date: '2026-11-20' });
+    expect(r.problem).toBeNull();
+    expect(r.payments).toEqual([{ date: '2026-11-20', amount: 30_000, targetType: 'part', targetId: 'p1' }]);
+    // Pay in full ignores an amount
+    expect(partAlreadyPaidPayments(base, [], { date: '2026-11-20', amount: 1 }).payments[0].amount).toBe(50_000);
+  });
+
+  it('takes the amount for a flexible balance, up to what is left', () => {
+    const flex = { ...base, paymentMode: 'flexible' as const };
+    expect(partAlreadyPaidPayments(flex, [], { date: '2026-11-20', amount: 12_345 }).payments[0].amount).toBe(12_345);
+    expect(partAlreadyPaidPayments(flex, [paidPart(40_000)], { date: '2026-11-20', amount: 20_000 }).problem).toMatch(/more than/);
+  });
+
+  it('refuses planned, installment and fully paid parts', () => {
+    expect(partAlreadyPaidPayments({ ...base, isPlanned: true }, [], { date: '2026-11-20' }).problem).toBeTruthy();
+    expect(partAlreadyPaidPayments({ ...base, paymentMode: 'installment' }, [], { date: '2026-11-20' }).problem).toMatch(/installment plan/);
+    expect(partAlreadyPaidPayments(base, [paidPart(50_000)], { date: '2026-11-20' }).problem).toMatch(/fully paid/);
+  });
+
+  it('pays each unpaid recurring date up to the chosen one, on the date it was due', () => {
+    const fee: Part = {
+      ...base,
+      kind: 'recurring',
+      paymentMode: null,
+      recurrence: { freq: 'monthly', interval: 1, startDate: '2026-08-15', weekendRule: 'next_business_day' },
+    };
+    const sept: Payment = {
+      id: 'y', date: '2026-09-15', amount: 50_000, targetType: 'recurring_occurrence', targetId: 'p1', occurrenceDate: '2026-09-15',
+    };
+    const r = partAlreadyPaidPayments(fee, [sept], { date: '2026-11-20' });
+    // Aug 15 is a Saturday → Monday Aug 17; September is already paid; Nov 15 (Sunday) → Nov 16.
+    // Each is paid on the moved date but keeps its scheduled date, as Pay logs it.
+    expect(r.payments.map((p) => [p.date, p.occurrenceDate, p.amount])).toEqual([
+      ['2026-08-17', '2026-08-15', 50_000],
+      ['2026-10-15', '2026-10-15', 50_000],
+      ['2026-11-16', '2026-11-15', 50_000],
+    ]);
+    // A first date moved before the start isn't shown as due anywhere, so it isn't paid either
+    const early: Part = {
+      ...fee,
+      recurrence: { freq: 'monthly', interval: 1, startDate: '2026-08-01', weekendRule: 'previous_business_day' },
+    };
+    expect(partAlreadyPaidPayments(early, [], { date: '2026-08-31' }).problem).toMatch(/Nothing is due/);
+    expect(partAlreadyPaidPayments(fee, [], { date: '2026-08-01' }).problem).toMatch(/Nothing is due/);
+    // A daily fee from years ago is refused rather than logging thousands of payments
+    const daily = { ...fee, recurrence: { ...fee.recurrence!, freq: 'daily' as const, startDate: '2024-01-01' } };
+    expect(partAlreadyPaidPayments(daily, [], { date: '2026-11-20' }).problem).toMatch(/would mark/);
+  });
+
+  it('pays every plan due up to the chosen date, down payment included', () => {
+    const plan: InstallmentPlan = {
+      id: 'pl',
+      expenseId: 'e1',
+      name: 'Card',
+      partAllocations: [{ partId: 'p1', amount: 120_000 }],
+      principal: 120_000,
+      downPayment: 20_000,
+      downPaymentDate: '2026-08-01',
+      interestMode: 'none',
+      interestValue: 0,
+      fees: 0,
+      feesSpread: 'all_dues',
+      termCount: 4,
+      frequency: 'monthly',
+      firstDueDate: '2026-09-10',
+      weekendRule: 'none',
+      charges: [],
+    };
+    const r = planAlreadyPaidPayments(plan, [], '2026-10-10');
+    expect(r.payments.map((p) => [p.targetId, p.date, p.amount])).toEqual([
+      ['pl:0', '2026-08-01', 20_000],
+      ['pl:1', '2026-09-10', 25_000],
+      ['pl:2', '2026-10-10', 25_000],
+    ]);
+    // A partly paid due gets only what's left
+    const partly: Payment = { id: 'z', date: '2026-09-10', amount: 10_000, targetType: 'plan_due', targetId: 'pl:1' };
+    expect(planAlreadyPaidPayments(plan, [partly], '2026-09-30').payments.map((p) => p.amount)).toEqual([20_000, 15_000]);
+    expect(planAlreadyPaidPayments(plan, [], '2026-07-01').problem).toMatch(/Nothing is due/);
   });
 });

@@ -2,13 +2,21 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
 import { DateInput, Drawer, MoneyInput } from '../../components';
 import { useApp } from '../../context/AppContext';
-import { buildSchedule, planTermMonths, todayISODate } from '@shared/domain';
+import {
+  buildSchedule,
+  computePlanDueKey,
+  draftsSpan,
+  planAlreadyPaidPayments,
+  planTermMonths,
+  todayISODate,
+} from '@shared/domain';
 import {
   InstallmentPlan,
   InterestMode,
   ISODate,
   Money,
   Part,
+  Payment,
   PlanFrequency,
   WeekendRule,
 } from '@shared/types';
@@ -18,6 +26,8 @@ interface PlanDrawerProps {
   expenseId: string;
   parts: Part[];
   plan?: InstallmentPlan | null;
+  /** The expense's payments, so "Already paid" knows which dues are still unpaid. */
+  payments?: Payment[];
   onClose: () => void;
   onSaved: () => void;
   /** New plans only: start with these parts and this down payment. */
@@ -33,6 +43,7 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
   expenseId,
   parts,
   plan,
+  payments = [],
   onClose,
   onSaved,
   initial,
@@ -60,11 +71,15 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
   const [firstDueDate, setFirstDueDate] = useState<ISODate>(todayISODate());
   const [weekendRule, setWeekendRule] = useState<WeekendRule>(settings.defaultWeekendRule);
   const [notes, setNotes] = useState('');
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  const [paidThrough, setPaidThrough] = useState<ISODate>(todayISODate());
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setAlreadyPaid(false);
+    setPaidThrough(todayISODate());
     if (plan) {
       setName(plan.name);
       const map: Record<string, Money> = {};
@@ -169,6 +184,23 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
     [previewPlan]
   );
 
+  // "Already paid": only for plans made here (buying with savings logs its own payments), and only
+  // when a due falls on or before today and isn't paid yet
+  const today = todayISODate();
+  const ownPayments = plan ? payments : [];
+  const canMarkPaid =
+    !onSubmitOverride &&
+    principal > 0 &&
+    planAlreadyPaidPayments(previewPlan, ownPayments, today).payments.length > 0;
+  const paidResult = alreadyPaid && canMarkPaid ? planAlreadyPaidPayments(previewPlan, ownPayments, paidThrough) : null;
+  const paidSpan = paidResult ? draftsSpan(paidResult.payments) : null;
+  const markedKeys = new Set(paidResult?.payments.map((p) => p.targetId) ?? []);
+  const alreadyPaidKeys = new Set(
+    buildSchedule(previewPlan, ownPayments, today)
+      .dues.filter((d) => d.paid >= d.amount)
+      .map((d) => computePlanDueKey(previewPlan.id, d.seq))
+  );
+
   const togglePart = (p: Part) => {
     setSelectedMap((prev) => {
       const next = { ...prev };
@@ -199,6 +231,10 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
       setError('Term count must be at least 1.');
       return;
     }
+    if (paidResult?.problem) {
+      setError(paidResult.problem);
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -220,14 +256,15 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
         weekendRule,
         notes: notes.trim() || undefined,
       };
+      const markPaid = paidResult ? { alreadyPaid: { date: paidThrough } } : {};
       if (onSubmitOverride && !plan) {
         await onSubmitOverride(payload);
       } else if (plan) {
-        await api.updateInstallmentPlan(plan.id, payload);
-        toast('Installment plan updated');
+        await api.updateInstallmentPlan(plan.id, { ...payload, ...markPaid });
+        toast(paidResult ? 'Installment plan updated and past dues marked paid' : 'Installment plan updated');
       } else {
-        await api.createInstallmentPlan(payload);
-        toast('Installment plan created');
+        await api.createInstallmentPlan({ ...payload, ...markPaid });
+        toast(paidResult ? 'Installment plan created and past dues marked paid' : 'Installment plan created');
       }
       onSaved();
       onClose();
@@ -516,6 +553,7 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
                   <th className="px-2.5 py-1.5 text-left font-medium">#</th>
                   <th className="px-2.5 py-1.5 text-left font-medium">Due Date</th>
                   <th className="px-2.5 py-1.5 text-right font-medium">Amount</th>
+                  <th className="px-2.5 py-1.5" aria-label="Status" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -530,12 +568,70 @@ export const PlanDrawer: React.FC<PlanDrawerProps> = ({
                     <td className="px-2.5 py-1.5 text-right font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
                       {formatAmount(d.amount)}
                     </td>
+                    <td className="px-2.5 py-1.5 text-right w-16">
+                      {(markedKeys.has(computePlanDueKey(previewPlan.id, d.seq)) ||
+                        alreadyPaidKeys.has(computePlanDueKey(previewPlan.id, d.seq))) && (
+                        <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">Paid</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </div>
+
+        {canMarkPaid && (
+          <div className="rounded-lg border border-emerald-300/70 dark:border-emerald-900 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-3">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alreadyPaid}
+                onChange={(e) => {
+                  setAlreadyPaid(e.target.checked);
+                  setPaidThrough(today);
+                  setError('');
+                }}
+                className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div>
+                <div className="text-xs font-medium text-slate-900 dark:text-slate-100">Already paid up to a date</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Logs a payment for each due up to the date you pick
+                  {downPayment > 0 ? ', the down payment included' : ''}, so they don't show as overdue.
+                </div>
+              </div>
+            </label>
+            {alreadyPaid && (
+              <div className="pl-6 space-y-2">
+                <DateInput
+                  label="Paid up to"
+                  value={paidThrough}
+                  max={today}
+                  onChange={(d) => {
+                    setPaidThrough(d);
+                    setError('');
+                  }}
+                  required
+                />
+                {paidResult?.problem ? (
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400">{paidResult.problem}</p>
+                ) : (
+                  paidSpan && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Marks {paidSpan.count === 1 ? '1 due' : `${paidSpan.count} dues`} as paid
+                      {paidSpan.count === 1
+                        ? ` (${formatDate(paidSpan.first)})`
+                        : ` (${formatDate(paidSpan.first)} – ${formatDate(paidSpan.last)})`}
+                      , <span className="font-mono-num tabular-nums">{formatAmount(paidSpan.total)}</span> in all. Each is
+                      paid on the date it was due.
+                    </p>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
 

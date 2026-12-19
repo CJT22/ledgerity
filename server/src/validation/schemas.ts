@@ -130,11 +130,18 @@ const partBase = z.object({
   paymentMode: z.enum(['full', 'installment', 'flexible']).nullable(),
   recurrence: recurrenceRuleSchema.nullish(),
 });
-export const partCreateSchema = partBase.refine((p) => p.kind !== 'recurring' || !!p.recurrence, {
-  message: 'Recurring parts need a recurrence rule',
-  path: ['recurrence'],
-});
-export const partPatchSchema = partBase.omit({ expenseId: true }).partial();
+/** "Already paid" when adding or editing a part or plan: logs its payments in the same save. */
+const alreadyPaidSchema = z
+  .object({ date: isoDate, amount: money.positive('Enter how much you already paid').nullish() })
+  .nullish();
+
+export const partCreateSchema = partBase
+  .extend({ alreadyPaid: alreadyPaidSchema })
+  .refine((p) => p.kind !== 'recurring' || !!p.recurrence, {
+    message: 'Recurring parts need a recurrence rule',
+    path: ['recurrence'],
+  });
+export const partPatchSchema = partBase.omit({ expenseId: true }).partial().extend({ alreadyPaid: alreadyPaidSchema });
 
 const chargeSchema = z.object({
   id,
@@ -162,11 +169,12 @@ const planBase = z.object({
   weekendRule,
   notes: optText(5000),
 });
-export const planCreateSchema = planBase;
+export const planCreateSchema = planBase.extend({ alreadyPaid: alreadyPaidSchema });
 export const planPatchSchema = planBase
   .omit({ expenseId: true })
   .extend({ charges: z.array(chargeSchema).max(500) })
-  .partial();
+  .partial()
+  .extend({ alreadyPaid: alreadyPaidSchema });
 
 const paymentBase = z.object({
   date: isoDate,

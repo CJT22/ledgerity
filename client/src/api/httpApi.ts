@@ -23,6 +23,7 @@ import {
   Money,
   OccurrenceOverride,
   Part,
+  WithAlreadyPaid,
   Payment,
   PlanCharge,
   Projection,
@@ -156,13 +157,13 @@ class HttpApiClient implements ApiClient {
   updateExpense = (id: string, p: Partial<Expense>) => patch<Expense>(`/expenses/${enc(id)}`, p);
   deleteExpense = (id: string) => del(`/expenses/${enc(id)}`);
 
-  createPart = (data: Omit<Part, 'id'>) => post<Part>('/parts', data);
-  updatePart = (id: string, p: Partial<Part>) => patch<Part>(`/parts/${enc(id)}`, p);
+  createPart = (data: WithAlreadyPaid<Omit<Part, 'id'>>) => post<Part>('/parts', data);
+  updatePart = (id: string, p: WithAlreadyPaid<Partial<Part>>) => patch<Part>(`/parts/${enc(id)}`, p);
   deletePart = (id: string) => del(`/parts/${enc(id)}`);
 
-  createInstallmentPlan = (data: Omit<InstallmentPlan, 'id' | 'charges'>) =>
+  createInstallmentPlan = (data: WithAlreadyPaid<Omit<InstallmentPlan, 'id' | 'charges'>>) =>
     post<InstallmentPlan>('/plans', data);
-  updateInstallmentPlan = (id: string, p: Partial<InstallmentPlan>) =>
+  updateInstallmentPlan = (id: string, p: WithAlreadyPaid<Partial<InstallmentPlan>>) =>
     patch<InstallmentPlan>(`/plans/${enc(id)}`, stripReadOnly(p));
   deleteInstallmentPlan = (id: string) => del(`/plans/${enc(id)}`);
   addPlanCharge = (planId: string, charge: Omit<PlanCharge, 'id'>) =>

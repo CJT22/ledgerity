@@ -1195,3 +1195,84 @@ describe('REST API: keeping data consistent', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('Already paid when adding or editing', () => {
+  let t: Awaited<ReturnType<typeof startServer>>;
+  let expenseId: string;
+  beforeAll(async () => {
+    t = await startServer(':memory:');
+    expenseId = (await t.call('POST', '/expenses', { name: 'License', icon: '🪪', color: '#000' })).data.id;
+  });
+  afterAll(() => t.close());
+
+  const part = (extra: object) => ({
+    expenseId, name: 'Fee', kind: 'one_time', isPlanned: false, price: 58_500, paymentMode: 'full', ...extra,
+  });
+  const paymentsOf = async (targetId: string) =>
+    (await t.call('GET', `/expenses/${expenseId}`)).data.payments.filter((p: any) => p.targetId.startsWith(targetId));
+
+  it('logs the payment with a new part, and accepts null (sent when not marked)', async () => {
+    const res = await t.call('POST', '/parts', part({ alreadyPaid: { date: '2026-11-20', amount: null } }));
+    expect(res.status).toBe(201);
+    expect(res.data.alreadyPaid).toBeUndefined();
+    expect((await paymentsOf(res.data.id)).map((p: any) => [p.date, p.amount, p.targetType])).toEqual([
+      ['2026-11-20', 58_500, 'part'],
+    ]);
+    const plain = await t.call('POST', '/parts', part({ alreadyPaid: null }));
+    expect(plain.status).toBe(201);
+    expect(await paymentsOf(plain.data.id)).toEqual([]);
+  });
+
+  it('saves nothing when the payment is refused', async () => {
+    const before = (await t.call('GET', `/expenses/${expenseId}`)).data.parts.length;
+    const res = await t.call('POST', '/parts', part({ paymentMode: 'flexible', alreadyPaid: { date: '2026-11-20', amount: 99_999 } }));
+    expect(res.status).toBe(400);
+    expect((await t.call('GET', `/expenses/${expenseId}`)).data.parts.length).toBe(before);
+  });
+
+  it('pays the rest when editing a part that was partly paid', async () => {
+    const created = (await t.call('POST', '/parts', part({ paymentMode: 'flexible', alreadyPaid: { date: '2026-11-01', amount: 8_500 } }))).data;
+    const edited = await t.call('PATCH', `/parts/${created.id}`, { paymentMode: 'full', alreadyPaid: { date: '2026-11-10' } });
+    expect(edited.status).toBe(200);
+    expect((await paymentsOf(created.id)).map((p: any) => p.amount).sort()).toEqual([50_000, 8_500].sort());
+    // Nothing left to pay now
+    expect((await t.call('PATCH', `/parts/${created.id}`, { alreadyPaid: { date: '2026-11-10' } })).status).toBe(400);
+  });
+
+  it('marks past recurring dates and plan dues as paid', async () => {
+    const fee = await t.call('POST', '/parts', part({
+      kind: 'recurring',
+      paymentMode: null,
+      price: 1_000,
+      recurrence: { freq: 'monthly', interval: 1, startDate: '2026-09-01', weekendRule: 'none' },
+      alreadyPaid: { date: '2026-11-20' },
+    }));
+    expect(fee.status).toBe(201);
+    expect((await paymentsOf(fee.data.id)).map((p: any) => p.occurrenceDate).sort()).toEqual(['2026-09-01', '2026-10-01', '2026-11-01']);
+
+    const bike = (await t.call('POST', '/parts', part({ price: 300_000, paymentMode: 'installment' }))).data;
+    const plan = await t.call('POST', '/plans', {
+      expenseId,
+      name: 'Card',
+      partAllocations: [{ partId: bike.id, amount: 300_000 }],
+      principal: 300_000,
+      downPayment: 0,
+      interestMode: 'none',
+      interestValue: 0,
+      fees: 0,
+      feesSpread: 'all_dues',
+      termCount: 3,
+      frequency: 'monthly',
+      firstDueDate: '2026-10-05',
+      weekendRule: 'none',
+      alreadyPaid: { date: '2026-11-20' },
+    });
+    expect(plan.status).toBe(201);
+    expect((await paymentsOf(plan.data.id)).map((p: any) => [p.targetId.split(':')[1], p.amount]).sort()).toEqual([
+      ['1', 100_000],
+      ['2', 100_000],
+    ]);
+    const detail = (await t.call('GET', `/expenses/${expenseId}`)).data;
+    expect(detail.summary.overdueCount).toBe(0);
+  });
+});

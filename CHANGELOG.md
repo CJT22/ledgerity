@@ -3,6 +3,26 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.25.0] - 2026-12-19
+
+### Added
+- **Mark a part as already paid while you add it.** In **Add Part**, tick **Already paid** and pick the date you paid. You no longer need to add the part and then select **Pay**. Each kind of part works a little differently:
+  - **Pay in full:** logs the full price as paid on that date.
+  - **Flexible balance:** also asks how much you've paid so far. It starts at the full price, and you can lower it.
+  - **Recurring fee:** tick **Already paid up to a date** and pick a date. Every date from the start up to that one is logged as paid, each on the day it was due, so none show as overdue. The window shows how many dates that is and their total before you save.
+  - **Installment plan:** payments go to the plan, so the part window points you to the plan instead (see below).
+- **Mark past installment dues as paid while you create a plan.** In **New installment plan**, tick **Already paid up to a date**. Every due up to that date, including the down payment, is logged as paid on its due date. The schedule preview marks those dues **Paid**, so you can check them before you save.
+- **The same options appear when you edit a part or plan** that still has something unpaid. On a partly paid part, **Already paid** logs the rest.
+
+### Changed
+- The schedule preview in **Edit installment plan** now marks dues that are already paid.
+
+### Fixed
+- **A recurring fee paid from its expense page now stays paid if you change its weekend rule.** When a due date fell on a weekend, **Log payment** on the expense page saved the payment under the moved date (for example Monday the 17th instead of Saturday the 15th). If you later changed the fee's weekend rule, that date could show as unpaid again. It now saves the scheduled date, as paying from the Dashboard or Calendar already did. Payments you logged before are still matched to their dates.
+
+### Upgrading
+- Nothing to do. These options only add ordinary payments, the same as selecting **Pay** or **Log payment**. They appear in the Payments Log and can be edited or deleted there. There are no database or export format changes.
+
 ## [2.24.0] - 2026-12-19
 
 ### Added

@@ -23,6 +23,7 @@ import {
   Money,
   OccurrenceOverride,
   Part,
+  WithAlreadyPaid,
   Payment,
   PlanCharge,
   Projection,
@@ -68,12 +69,12 @@ export interface ApiClient {
   updateExpense(id: string, patch: Partial<Expense>): Promise<Expense>;
   deleteExpense(id: string): Promise<UndoHandle | null>;
 
-  createPart(data: Omit<Part, 'id'>): Promise<Part>;
-  updatePart(id: string, patch: Partial<Part>): Promise<Part>;
+  createPart(data: WithAlreadyPaid<Omit<Part, 'id'>>): Promise<Part>;
+  updatePart(id: string, patch: WithAlreadyPaid<Partial<Part>>): Promise<Part>;
   deletePart(id: string): Promise<UndoHandle | null>;
 
-  createInstallmentPlan(data: Omit<InstallmentPlan, 'id' | 'charges'>): Promise<InstallmentPlan>;
-  updateInstallmentPlan(id: string, patch: Partial<InstallmentPlan>): Promise<InstallmentPlan>;
+  createInstallmentPlan(data: WithAlreadyPaid<Omit<InstallmentPlan, 'id' | 'charges'>>): Promise<InstallmentPlan>;
+  updateInstallmentPlan(id: string, patch: WithAlreadyPaid<Partial<InstallmentPlan>>): Promise<InstallmentPlan>;
   deleteInstallmentPlan(id: string): Promise<UndoHandle | null>;
   addPlanCharge(planId: string, charge: Omit<PlanCharge, 'id'>): Promise<InstallmentPlan>;
   deletePlanCharge(planId: string, chargeId: string): Promise<UndoHandle | null>;

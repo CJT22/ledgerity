@@ -69,6 +69,19 @@ export interface Part {
   recurrence?: RecurrenceRule;
 }
 
+/**
+ * "Already paid" when adding or editing a part or plan: logs the payments with it.
+ * A one-time part is paid on `date`; a recurring fee's or plan's dues are paid up to and including it.
+ */
+export interface AlreadyPaid {
+  date: ISODate;
+  /** Flexible balances only: how much was paid (default: everything still owed). */
+  amount?: Money | null;
+}
+
+/** A part or plan create/edit request that can log "Already paid" payments with it. */
+export type WithAlreadyPaid<T> = T & { alreadyPaid?: AlreadyPaid | null };
+
 export type InterestMode = 'none' | 'fixed_amount' | 'add_on_rate' | 'from_installment_amount';
 export type PlanFrequency = 'monthly' | 'semi_monthly' | 'biweekly' | 'weekly';
 
@@ -616,6 +629,11 @@ export interface PartSummary {
   shareOfInterest: Money;
   totalCost: Money;
   nextDueDate: ISODate | null;
+  /**
+   * Recurring parts: the next due's scheduled date (before any weekend shift). Payments are logged
+   * against it, so they still match if the weekend rule changes later.
+   */
+  nextDueOccurrenceDate?: ISODate | null;
   nextDueAmount: Money;
   overdueCount: number;
   upcomingOccurrencesCount: number;

@@ -217,6 +217,7 @@ export function summarizeExpense(
       let remTotal = 0;
       let partOverdue = 0;
       let nextDate: ISODate | null = null;
+      let nextOccurrence: ISODate | null = null;
       let nextAmt = 0;
       let upcomingCount = 0;
 
@@ -244,6 +245,7 @@ export function summarizeExpense(
           }
           if (!nextDate) {
             nextDate = occ.effectiveDate;
+            nextOccurrence = occ.originalDate;
             nextAmt = occRem;
           }
         }
@@ -263,6 +265,7 @@ export function summarizeExpense(
         shareOfInterest: 0,
         totalCost: paidTotal + remTotal,
         nextDueDate: nextDate,
+        nextDueOccurrenceDate: nextOccurrence,
         nextDueAmount: nextAmt,
         overdueCount: partOverdue,
         upcomingOccurrencesCount: upcomingCount,

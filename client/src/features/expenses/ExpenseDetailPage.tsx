@@ -1312,7 +1312,9 @@ export const ExpenseDetailPage: React.FC = () => {
                             subtitle: `${expense.name} · ${formatDate(ps.nextDueDate)}`,
                             targetType: 'recurring_occurrence',
                             targetId: ps.part.id,
-                            occurrenceDate: ps.nextDueDate ?? undefined,
+                            // The scheduled date, as the Dashboard and Calendar log it, so the payment
+                            // still matches if the weekend rule changes later
+                            occurrenceDate: ps.nextDueOccurrenceDate ?? ps.nextDueDate ?? undefined,
                             suggestedAmount: ps.nextDueAmount,
                           })
                         }
@@ -1493,6 +1495,7 @@ export const ExpenseDetailPage: React.FC = () => {
         open={partDrawerOpen}
         expenseId={expense.id}
         part={editingPart}
+        payments={payments}
         onClose={() => setPartDrawerOpen(false)}
         onSaved={() => void load()}
       />
@@ -1502,6 +1505,7 @@ export const ExpenseDetailPage: React.FC = () => {
         expenseId={expense.id}
         parts={parts}
         plan={editingPlan}
+        payments={payments}
         onClose={() => setPlanDrawerOpen(false)}
         onSaved={() => void load()}
       />

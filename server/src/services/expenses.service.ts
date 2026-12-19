@@ -3,11 +3,15 @@ import {
   computePlanDueKey,
   detachedGoalTarget,
   getExpenseRelatedPayments,
+  partAlreadyPaidPayments,
   partKindChangeProblem,
+  PaymentDraft,
+  planAlreadyPaidPayments,
   planTermShrinkProblem,
 } from '../../../shared/domain';
 import { getExpenseDetail, listExpenseSummaries } from '../../../shared/queries';
 import {
+  AlreadyPaid,
   Expense,
   ExpenseDetailPayload,
   ExpenseSummary,
@@ -101,22 +105,45 @@ export class ExpensesService {
     return p;
   }
 
+  /** Logs "Already paid" payments; call inside the transaction that saves what they pay for. */
+  private insertPayments(drafts: PaymentDraft[]): void {
+    for (const d of drafts) this.m.payments.insert({ ...d, id: uid('pay') });
+  }
+
+  /** The payments "Already paid" logs for a part, or a 400 when it can't be marked paid. */
+  private partPaymentsFor(part: Part, alreadyPaid: AlreadyPaid | null | undefined): PaymentDraft[] {
+    if (!alreadyPaid) return [];
+    const { payments, problem } = partAlreadyPaidPayments(part, this.m.payments.list(), alreadyPaid);
+    if (problem) throw new BadRequestError(problem);
+    return payments;
+  }
+
   createPart(data: Input<typeof partCreateSchema>): Part {
     this.requireExpense(data.expenseId);
-    const part = withId<Part>(data, uid('part'));
-    this.m.parts.insert(part);
+    const { alreadyPaid, ...fields } = data;
+    const part = withId<Part>(fields, uid('part'));
+    const drafts = this.partPaymentsFor(part, alreadyPaid);
+    this.ctx.db.transaction(() => {
+      this.m.parts.insert(part);
+      this.insertPayments(drafts);
+    });
     return this.m.parts.get(part.id)!;
   }
 
   updatePart(id: string, patch: Input<typeof partPatchSchema>): Part {
     const existing = this.requirePart(id);
-    const updated = applyPatch(existing, patch);
+    const { alreadyPaid, ...fields } = patch;
+    const updated = applyPatch(existing, fields);
     if (updated.kind === 'recurring' && !updated.recurrence) {
       throw new BadRequestError('Recurring parts need a recurrence rule');
     }
     const kindProblem = partKindChangeProblem(existing, updated.kind, this.m.plans.list(), this.m.payments.list());
     if (kindProblem) throw new BadRequestError(kindProblem);
-    this.m.parts.update(updated);
+    const drafts = this.partPaymentsFor(updated, alreadyPaid);
+    this.ctx.db.transaction(() => {
+      this.m.parts.update(updated);
+      this.insertPayments(drafts);
+    });
     return this.m.parts.get(id)!;
   }
 
@@ -166,26 +193,40 @@ export class ExpensesService {
     }
   }
 
+  /** The payments "Already paid" logs for a plan's dues, or a 400 when there are none to log. */
+  private planPaymentsFor(plan: InstallmentPlan, alreadyPaid: AlreadyPaid | null | undefined): PaymentDraft[] {
+    if (!alreadyPaid) return [];
+    const { payments, problem } = planAlreadyPaidPayments(plan, this.m.payments.list(), alreadyPaid.date);
+    if (problem) throw new BadRequestError(problem);
+    return payments;
+  }
+
   createPlan(data: Input<typeof planCreateSchema>): InstallmentPlan {
     this.requireExpense(data.expenseId);
     this.checkAllocations(data.expenseId, data.partAllocations);
-    const plan: InstallmentPlan = { ...withId<InstallmentPlan>(data, uid('plan')), charges: [] };
+    const { alreadyPaid, ...fields } = data;
+    const plan: InstallmentPlan = { ...withId<InstallmentPlan>(fields, uid('plan')), charges: [] };
+    const drafts = this.planPaymentsFor(plan, alreadyPaid);
     this.ctx.db.transaction(() => {
       this.m.plans.insert(plan);
       this.markCovered(plan.partAllocations);
+      this.insertPayments(drafts);
     });
     return this.m.plans.get(plan.id)!;
   }
 
   updatePlan(id: string, patch: Input<typeof planPatchSchema>): InstallmentPlan {
     const existing = this.requirePlan(id);
-    const updated = applyPatch(existing, patch);
-    if (patch.partAllocations) this.checkAllocations(existing.expenseId, patch.partAllocations);
+    const { alreadyPaid, ...fields } = patch;
+    const updated = applyPatch(existing, fields);
+    if (fields.partAllocations) this.checkAllocations(existing.expenseId, fields.partAllocations);
     const termProblem = planTermShrinkProblem(existing, updated.termCount, this.m.payments.list());
     if (termProblem) throw new BadRequestError(termProblem);
+    const drafts = this.planPaymentsFor(updated, alreadyPaid);
     this.ctx.db.transaction(() => {
       this.m.plans.update(updated);
-      if (patch.partAllocations) this.markCovered(patch.partAllocations);
+      if (fields.partAllocations) this.markCovered(fields.partAllocations);
+      this.insertPayments(drafts);
     });
     return this.m.plans.get(id)!;
   }
