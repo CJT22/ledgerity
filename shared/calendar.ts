@@ -2,7 +2,7 @@
  * The Calendar page: every dated thing in a range, from every page.
  * Pure: `today` is passed in, like the rest of the query layer.
  */
-import { getCutoffPeriods } from './domain';
+import { formatDisplayDate, getCutoffPeriods, paydayMovesFrom } from './domain';
 import {
   collectExpenseDues,
   incomeSourceData,
@@ -10,6 +10,7 @@ import {
   runProjectionById,
   savingsContext,
   savingsGoalFlows,
+  incomeContext,
 } from './queries';
 import { AppState, CalendarData, CalendarEvent, IncomeFlowType, ISODate } from './types';
 
@@ -45,15 +46,24 @@ export function buildCalendar(state: AppState, from: ISODate, to: ISODate, today
     });
   }
 
-  // Paydays (the cutoff days from Settings)
-  for (const period of getCutoffPeriods(from, to, state.settings.cutoffDays, state.settings.defaultWeekendRule)) {
+  // Paydays (the cutoff days from Settings, on the day the pay was moved to on the Income page)
+  const periods = getCutoffPeriods(
+    from,
+    to,
+    state.settings.cutoffDays,
+    state.settings.defaultWeekendRule,
+    paydayMovesFrom(incomeContext(state))
+  );
+  for (const period of periods) {
     if (period.paydayDate < from || period.paydayDate > to) continue;
     events.push({
       key: `payday:${period.paydayDate}`,
       date: period.paydayDate,
       kind: 'payday',
       title: 'Payday',
-      subtitle: 'Cutoff day from Settings',
+      subtitle: period.movedFrom
+        ? `Moved from ${formatDisplayDate(period.movedFrom, 'MMM d')} on the Income page`
+        : 'Cutoff day from Settings',
       amount: 0,
       direction: 'none',
     });

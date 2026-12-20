@@ -3,6 +3,18 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.26.1] - 2026-12-20
+
+### Fixed
+- **Moving a payday now moves its cutoff too.** If you move a Job pay date on the Income page (for example, off a holiday to the next business day), the Dashboard used to keep counting down to the original day. The Income card then showed a different next pay date. Now these follow the day you moved it to:
+  - the Dashboard's **Cutoff & Next Payday** card: days to payday, payday date and projected balance at cutoff end;
+  - the current cutoff shown under the Dashboard title;
+  - the cutoff periods in Projections and on the Dashboard chart;
+  - the **Payday** marker on the Calendar, which now notes where the pay was moved from.
+
+### Upgrading
+- Nothing to do. Paydays you've already moved are picked up automatically. Only pay from **Job** sources moves a cutoff, the same pay that shows as a payday on projection charts. Your cutoff days in Settings aren't changed.
+
 ## [2.26.0] - 2026-12-20
 
 ### Added

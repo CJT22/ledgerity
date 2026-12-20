@@ -22,7 +22,7 @@ import {
   Settings,
 } from '../types';
 import { allocateAdvances } from './advance';
-import { getCutoffPeriods } from './cutoff';
+import { getCutoffPeriods, paydayMovesFrom } from './cutoff';
 import { addDaysISO, addMonthsISO, formatDisplayDate, maxISO, todayISODate } from './date';
 import { formatMoney } from './money';
 import { getExpenseRelatedPayments } from './expense';
@@ -651,12 +651,13 @@ export function runProjection(
   const endBalance =
     rows.length > 0 ? rows[rows.length - 1].runningTotal : startTotal;
 
-  // 6. Cutoff Period Grouping
+  // 6. Cutoff Period Grouping (a payday moved on the Income page moves its cutoff too)
   const baseCutoffs = getCutoffPeriods(
     projection.startDate,
     projection.endDate,
     settings.cutoffDays,
-    settings.defaultWeekendRule
+    settings.defaultWeekendRule,
+    paydayMovesFrom(expensesContext.income)
   );
 
   const cutoffGroups: CutoffPeriodGroup[] = [];

@@ -18,6 +18,7 @@ import {
   formatDisplayDate,
   getExpenseRelatedPayments,
   getNextPaydayInfo,
+  paydayMovesFrom,
   projectionEndState,
   runProjection,
   savingsGoalData,
@@ -544,7 +545,8 @@ export function buildDashboard(state: AppState, today: ISODate): DashboardData {
   const { nextPayday, daysUntil, currentPeriod } = getNextPaydayInfo(
     today,
     state.settings.cutoffDays,
-    state.settings.defaultWeekendRule
+    state.settings.defaultWeekendRule,
+    paydayMovesFrom(incomeContext(state))
   );
 
   let moneyLeftThisCutoff = totalBalance;
