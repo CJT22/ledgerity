@@ -116,7 +116,7 @@ export const IncomeListPage: React.FC = () => {
               [
                 { value: 'all', label: 'All' },
                 { value: 'job', label: 'Jobs' },
-                { value: 'business', label: 'Businesses' },
+                { value: 'business', label: 'Ventures' },
                 { value: 'investment', label: 'Investments' },
                 { value: 'other', label: 'Other' },
               ] as const

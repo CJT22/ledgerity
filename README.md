@@ -68,7 +68,7 @@ Everything is stored in a single SQLite file on your machine. There is no sign-u
 - **Mark as bought** for goals saving for an expense: pay in full (savings first, cash for the rest) or start an installment plan with your savings as the down payment. Goals saved in full are celebrated; ones bought early or closed are filed separately.
 
 **Income**
-- One page per **income source**: a **job**, a **business or venture**, an **investment**, or anything else that pays you.
+- One page per **income source**: a **job**, a **venture** (a business, freelancing, content creation or a side hustle), an **investment**, or anything else that pays you.
 - **Scheduled amounts** such as a semi-monthly salary, a monthly subscription for your venture, a quarterly tax payment or a regular top-up into a fund. Dates that have passed count automatically. You can change the amount or day of a single date, or mark it as missed (a late or smaller paycheck, for example).
 - **Logged entries** for one-off amounts: bonuses, sales, setup costs, taxes. Costs are filed as setup / capital, running cost, tax or other.
 - **Is it paying off?** Ventures show earned vs. costs, net profit, and either the date they broke even or roughly when they should, based on what's scheduled. A chart tracks earnings, costs and net over time.

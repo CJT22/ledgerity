@@ -3,6 +3,16 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.25.1] - 2026-12-20
+
+### Changed
+- **"Business / venture" is now called "Venture".** It still covers businesses. It also covers anything else you run yourself, such as a shop, freelancing, content creation or a side hustle. The filter tab on the Income page now reads **Ventures**, and search results label these sources **Venture**.
+- **Each Kind button in New Income Source shows a short example under its name:** Job (Salary, wages), Venture (Business, side hustle), Investment (Funds, stocks) and Other (Rent, gifts). You can tell where something goes before you pick one.
+- The description for **Other** no longer lists freelancing. Freelancing fits better under **Venture**, where you can track its costs and see when it pays for itself.
+
+### Upgrading
+- Nothing to do. Only the names changed. Your existing businesses show up as ventures automatically, and they work the same way as before. There are no database or export format changes.
+
 ## [2.25.0] - 2026-12-19
 
 ### Added

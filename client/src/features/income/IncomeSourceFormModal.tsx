@@ -7,6 +7,7 @@ import {
   INCOME_COLORS,
   INCOME_ICON_SUGGESTIONS,
   inputClass,
+  KIND_EXAMPLES,
   KIND_HINTS,
   KIND_LABELS,
   labelClass,
@@ -123,7 +124,14 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
                     : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
-                {KIND_LABELS[k]}
+                <span className="block">{KIND_LABELS[k]}</span>
+                <span
+                  className={`block mt-0.5 text-[10px] font-normal ${
+                    kind === k ? 'opacity-80' : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                >
+                  {KIND_EXAMPLES[k]}
+                </span>
               </button>
             ))}
           </div>

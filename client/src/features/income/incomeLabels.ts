@@ -2,16 +2,25 @@ import { IncomeCostCategory, IncomeFlowType, IncomeSourceKind, RecurrenceRule } 
 
 export const KIND_LABELS: Record<IncomeSourceKind, string> = {
   job: 'Job',
-  business: 'Business / venture',
+  business: 'Venture',
   investment: 'Investment',
   other: 'Other',
 };
 
 export const KIND_HINTS: Record<IncomeSourceKind, string> = {
   job: 'Salary, wages or allowances from an employer.',
-  business: 'A business, side hustle or venture with its own costs (setup, running costs, tax).',
+  // Keep every hint to one line so the window doesn't change height when switching kinds
+  business: 'A business or anything you run yourself (shop, freelancing, content creation).',
   investment: 'Money you put in and track the value of (funds, stocks, savings, time deposits).',
-  other: 'Anything else that pays you (rent, freelance, pension, gifts).',
+  other: 'Anything else that pays you (rent, pension, gifts, prizes).',
+};
+
+/** Short examples under each kind's button, so it's clear what goes where before picking one. */
+export const KIND_EXAMPLES: Record<IncomeSourceKind, string> = {
+  job: 'Salary, wages',
+  business: 'Business, side hustle',
+  investment: 'Funds, stocks',
+  other: 'Rent, gifts',
 };
 
 export const FLOW_LABELS: Record<IncomeFlowType, string> = {

@@ -6,7 +6,7 @@ import { AppState, SearchEntry } from './types';
 
 const KIND_LABEL: Record<string, string> = {
   job: 'Job',
-  business: 'Business',
+  business: 'Venture',
   investment: 'Investment',
   other: 'Income source',
 };
