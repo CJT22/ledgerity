@@ -1,12 +1,21 @@
 import { Flag, Infinity as InfinityIcon } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
-import { accentName, DateInput, IconPicker, IconSelect, Modal, MoneyInput, rememberIcon } from '../../components';
+import {
+  ColorPicker,
+  DateInput,
+  IconPicker,
+  IconSelect,
+  Modal,
+  MoneyInput,
+  rememberColor,
+  rememberIcon,
+} from '../../components';
 import { useApp } from '../../context/AppContext';
 import { DEFAULT_ICONS } from '@shared/icons';
 import { ExpenseSummary, ISODate, Money, SavingsGoal, SavingsGoalKind, SavingsTargetSource } from '@shared/types';
 import { inputClass, labelClass, primaryBtn, secondaryBtn } from '../income/incomeLabels';
-import { SAVINGS_COLORS, SAVINGS_ICON_SUGGESTIONS } from './savingsLabels';
+import { SAVINGS_DEFAULT_COLOR, SAVINGS_ICON_SUGGESTIONS } from './savingsLabels';
 
 export interface SavingsGoalPreset {
   name?: string;
@@ -43,7 +52,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
   const [name, setName] = useState('');
   const [kind, setKind] = useState<SavingsGoalKind>('target');
   const [icon, setIcon] = useState<string>(DEFAULT_ICONS.savingsGoal);
-  const [color, setColor] = useState(SAVINGS_COLORS[0]);
+  const [color, setColor] = useState(SAVINGS_DEFAULT_COLOR);
   const [targetSource, setTargetSource] = useState<SavingsTargetSource>('custom');
   const [targetAmount, setTargetAmount] = useState<Money>(0);
   const [targetDate, setTargetDate] = useState<ISODate>('');
@@ -60,7 +69,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
     setName(goal?.name ?? preset?.name ?? '');
     setKind(goal?.kind ?? 'target');
     setIcon(goal?.icon ?? preset?.icon ?? DEFAULT_ICONS.savingsGoal);
-    setColor(goal?.color ?? preset?.color ?? SAVINGS_COLORS[0]);
+    setColor(goal?.color ?? preset?.color ?? SAVINGS_DEFAULT_COLOR);
     setTargetSource(goal?.targetSource ?? (preset ? 'parts' : 'custom'));
     setTargetAmount(goal?.targetAmount ?? 0);
     setTargetDate(goal?.targetDate ?? '');
@@ -123,6 +132,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
         ? await api.updateSavingsGoal(goal.id, fields)
         : await api.createSavingsGoal({ ...fields, startingAmount: startingAmount || undefined });
       rememberIcon(icon);
+      rememberColor(color);
       toast(goal ? 'Goal updated' : 'Savings goal created');
       onSaved(saved);
       onClose();
@@ -304,22 +314,7 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
 
         <div>
           <span className={labelClass}>Accent Color</span>
-          <div className="flex items-center gap-2">
-            {SAVINGS_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                aria-label={accentName(c)}
-                aria-pressed={color === c}
-                title={accentName(c)}
-                style={{ backgroundColor: c }}
-                className={`w-6 h-6 rounded-full transition-transform ${
-                  color === c ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110' : ''
-                }`}
-              />
-            ))}
-          </div>
+          <ColorPicker value={color} onChange={setColor} icon={icon} />
         </div>
 
         <div>

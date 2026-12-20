@@ -2,13 +2,17 @@ import { ImageOff, Shapes } from 'lucide-react';
 import React, { useState } from 'react';
 import { parseIcon } from '@shared/icons';
 import { api } from '../api';
+import { normalizeHex } from './colors/palette';
 import { findSymbol } from './icons/iconSet';
 
 const FALLBACK_ACCENT = '#64748b';
 
-/** A stored accent colour as `#rrggbb`; anything else (e.g. from a hand-edited import) falls back to slate. */
+/**
+ * A stored accent colour as lowercase `#rrggbb` (`#ABC` becomes `#aabbcc`); anything else
+ * (e.g. from a hand-edited import) falls back to slate. The colour picker shows the same.
+ */
 export const accentHex = (color: string | null | undefined): string =>
-  color && /^#[0-9a-f]{6}$/i.test(color) ? color : FALLBACK_ACCENT;
+  (color && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) && normalizeHex(color)) || FALLBACK_ACCENT;
 
 /** Translucent wash of an accent colour, readable behind an icon in both themes. */
 export const accentTint = (color: string | null | undefined): string => `${accentHex(color)}26`;
@@ -17,19 +21,6 @@ export const accentTint = (color: string | null | undefined): string => `${accen
 export const accentStripe = (color: string | null | undefined): React.CSSProperties => ({
   boxShadow: `inset 3px 0 0 ${accentHex(color)}`,
 });
-
-const ACCENT_NAMES: Record<string, string> = {
-  '#0ea5e9': 'Sky',
-  '#10b981': 'Emerald',
-  '#f59e0b': 'Amber',
-  '#8b5cf6': 'Violet',
-  '#ec4899': 'Pink',
-  '#ef4444': 'Red',
-  '#64748b': 'Slate',
-};
-
-/** Human name for a palette colour, for screen readers. */
-export const accentName = (color: string): string => ACCENT_NAMES[color.toLowerCase()] ?? color;
 
 /** An uploaded picture, or a placeholder if it can't be loaded (e.g. missing from a backup). */
 const UploadedPicture: React.FC<{ id: string; glyphSize: number | string; color: string | null | undefined }> = ({

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
-import { accentName, IconPicker, Modal, rememberIcon } from '../../components';
+import { ColorPicker, IconPicker, Modal, rememberColor, rememberIcon } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { IncomeSource, IncomeSourceKind } from '@shared/types';
 import {
-  INCOME_COLORS,
+  INCOME_DEFAULT_COLOR,
   INCOME_ICON_SUGGESTIONS,
   inputClass,
   KIND_EXAMPLES,
@@ -35,7 +35,7 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
   const [kind, setKind] = useState<IncomeSourceKind>('job');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState(DEFAULT_ICON.job);
-  const [color, setColor] = useState(INCOME_COLORS[0]);
+  const [color, setColor] = useState(INCOME_DEFAULT_COLOR);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -46,7 +46,7 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
       setKind(source?.kind ?? 'job');
       setDescription(source?.description ?? '');
       setIcon(source?.icon ?? DEFAULT_ICON.job);
-      setColor(source?.color ?? INCOME_COLORS[0]);
+      setColor(source?.color ?? INCOME_DEFAULT_COLOR);
       setNotes(source?.notes ?? '');
       setError('');
     }
@@ -72,6 +72,7 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
         ? await api.updateIncomeSource(source.id, fields)
         : await api.createIncomeSource({ ...fields, archived: false });
       rememberIcon(icon);
+      rememberColor(color);
       toast(source ? 'Income source updated' : 'Income source created');
       onSaved(saved);
       onClose();
@@ -127,7 +128,7 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
                 <span className="block">{KIND_LABELS[k]}</span>
                 <span
                   className={`block mt-0.5 text-[10px] font-normal ${
-                    kind === k ? 'opacity-80' : 'text-slate-400 dark:text-slate-500'
+                    kind === k ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {KIND_EXAMPLES[k]}
@@ -149,23 +150,8 @@ export const IncomeSourceFormModal: React.FC<IncomeSourceFormModalProps> = ({ op
         </div>
 
         <div>
-          <label className={labelClass}>Accent Color</label>
-          <div className="flex items-center gap-2">
-            {INCOME_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                aria-label={accentName(c)}
-                aria-pressed={color === c}
-                title={accentName(c)}
-                style={{ backgroundColor: c }}
-                className={`w-6 h-6 rounded-full transition-transform ${
-                  color === c ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110' : ''
-                }`}
-              />
-            ))}
-          </div>
+          <span className={labelClass}>Accent Color</span>
+          <ColorPicker value={color} onChange={setColor} icon={icon} />
         </div>
 
         <div>

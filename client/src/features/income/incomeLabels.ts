@@ -57,7 +57,7 @@ export const INCOME_ICON_SUGGESTIONS = [
   'i:truck',
   'i:palette',
 ];
-export const INCOME_COLORS = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#64748b'];
+export const INCOME_DEFAULT_COLOR = '#10b981';
 
 /** Text colour for an amount: earned = green, cost = red, investment transfers = blue. */
 export function flowToneClass(type: IncomeFlowType): string {

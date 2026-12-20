@@ -3,6 +3,26 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.26.0] - 2026-12-20
+
+### Added
+- **More accent colors.** In the Expense, Income source and Savings goal windows, select **More** next to the colors to see 19 presets: red, orange, amber, yellow, lime, green, emerald, teal, cyan, sky, blue, indigo, violet, purple, fuchsia, pink, rose, slate and stone.
+- **Make your own color.** The **More** panel has a **Custom** section. Drag in the color square and along the hue bar, or paste a hex code such as `#3B82F6`. You can also use the arrow keys on the square and the bar (hold Shift for bigger steps).
+- **Recent colors come first.** Colors you've saved recently on this device show at the start of the row, so a custom color is one click away next time.
+- **A warning when a color is hard to see.** If a color would almost disappear in light or dark mode (for example, near-black in dark mode), a note under the colors says so and shows your icon in both themes. You can still save it. All presets are readable in both themes.
+
+### Changed
+- All three windows now show the colors in the same order.
+- Hovering over a color shows its name, such as **Teal**. A custom color shows its code, such as **Custom #3B82F6**. Screen readers read the same names.
+- On a savings goal you bought, the check mark on the small badge turns dark when the goal's color is very light, such as yellow or lime, so you can still see it.
+
+### Fixed
+- Colors saved in short form, such as `#000` (for example, in an imported file), now show as that color instead of gray.
+- The examples under the **Kind** buttons in **New Income Source**, such as "Salary, wages", are easier to read in light mode.
+
+### Upgrading
+- Nothing to do. Your saved colors aren't changed. Custom colors are saved the same way as the presets, so there are no database or export format changes.
+
 ## [2.25.1] - 2026-12-20
 
 ### Changed

@@ -12,7 +12,7 @@ export const SAVINGS_ICON_SUGGESTIONS = [
   'i:gift',
   'i:heart-pulse',
 ];
-export const SAVINGS_COLORS = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#64748b'];
+export const SAVINGS_DEFAULT_COLOR = '#10b981';
 
 export const ENTRY_LABELS: Record<SavingsEntryType, string> = {
   deposit: 'Added',

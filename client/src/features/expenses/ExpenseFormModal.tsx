@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
-import { accentName, IconPicker, IconSelect, Modal, rememberIcon } from '../../components';
+import { ColorPicker, IconPicker, IconSelect, Modal, rememberColor, rememberIcon } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { DEFAULT_ICONS } from '@shared/icons';
 import { Expense, IncomeSource } from '@shared/types';
@@ -17,7 +17,7 @@ const ICON_SUGGESTIONS = [
   'i:shopping-cart',
   'i:heart-pulse',
 ];
-const COLOR_CHOICES = ['#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#ef4444', '#64748b'];
+const DEFAULT_COLOR = '#0ea5e9';
 
 interface ExpenseFormModalProps {
   open: boolean;
@@ -36,7 +36,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState<string>(DEFAULT_ICONS.expense);
-  const [color, setColor] = useState('#0ea5e9');
+  const [color, setColor] = useState(DEFAULT_COLOR);
   const [notes, setNotes] = useState('');
   const [incomeSourceId, setIncomeSourceId] = useState('');
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([]);
@@ -48,7 +48,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       setName(expense?.name ?? '');
       setDescription(expense?.description ?? '');
       setIcon(expense?.icon ?? DEFAULT_ICONS.expense);
-      setColor(expense?.color ?? '#0ea5e9');
+      setColor(expense?.color ?? DEFAULT_COLOR);
       setNotes(expense?.notes ?? '');
       setIncomeSourceId(expense?.incomeSourceId ?? '');
       api
@@ -86,6 +86,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             incomeSourceId: incomeSourceId || null,
           });
       rememberIcon(icon);
+      rememberColor(color);
       toast(expense ? 'Expense updated' : 'Expense created');
       onSaved(saved);
       onClose();
@@ -127,25 +128,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-            Accent Color
-          </label>
-          <div className="flex items-center gap-2">
-            {COLOR_CHOICES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                aria-label={accentName(c)}
-                aria-pressed={color === c}
-                title={accentName(c)}
-                style={{ backgroundColor: c }}
-                className={`w-6 h-6 rounded-full transition-transform ${
-                  color === c ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110' : ''
-                }`}
-              />
-            ))}
-          </div>
+          <span className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Accent Color</span>
+          <ColorPicker value={color} onChange={setColor} icon={icon} />
         </div>
 
         <div>

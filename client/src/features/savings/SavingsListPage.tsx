@@ -3,7 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { api } from '../../api';
-import { accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE, LoadError } from '../../components';
+import { accentHex, accentStripe, Card, markOnAccent, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE, LoadError } from '../../components';
 import { useApp, usePageData } from '../../context/AppContext';
 import { SavingsGoalSummary } from '@shared/types';
 import { primaryBtn } from '../income/incomeLabels';
@@ -393,7 +393,7 @@ const CompletedCard: React.FC<{ s: SavingsGoalSummary; app: Fmt }> = ({ s, app }
                 style={{ backgroundColor: accentHex(s.goal.color) }}
                 aria-hidden="true"
               >
-                <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />
+                <Check className="w-2.5 h-2.5" style={{ color: markOnAccent(accentHex(s.goal.color)) }} strokeWidth={3} />
               </span>
             </span>
           ) : (
