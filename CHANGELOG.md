@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.26.2] - 2026-12-21
+
+### Fixed
+- In **New Income Source**, the example under **Venture** now fits on one line like the other kinds. It reads "Business, gigs" instead of "Business, side hustle".
+
 ## [2.26.1] - 2026-12-20
 
 ### Fixed

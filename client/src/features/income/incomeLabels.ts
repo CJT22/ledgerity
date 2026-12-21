@@ -15,10 +15,13 @@ export const KIND_HINTS: Record<IncomeSourceKind, string> = {
   other: 'Anything else that pays you (rent, pension, gifts, prizes).',
 };
 
-/** Short examples under each kind's button, so it's clear what goes where before picking one. */
+/**
+ * Short examples under each kind's button, so it's clear what goes where before picking one.
+ * Keep each to about 15 characters: longer ones wrap to a second line in the narrow buttons.
+ */
 export const KIND_EXAMPLES: Record<IncomeSourceKind, string> = {
   job: 'Salary, wages',
-  business: 'Business, side hustle',
+  business: 'Business, gigs',
   investment: 'Funds, stocks',
   other: 'Rent, gifts',
 };
