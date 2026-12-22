@@ -3,6 +3,15 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.26.3] - 2026-12-22
+
+### Fixed
+- **Savings charts now animate.** When you open a savings goal, its **Balance Over Time** or **Progress to Target** chart now draws in, the same way the charts in Expenses, Income and Projections do. The **Today**, **Target date** and finish lines (such as **Goal reached** or **Closed**) fade in as the line reaches them.
+- **"So far" and "expected" lines now draw as one line.** On charts where a solid line carries on as a dashed one from Today, the two parts used to draw at the same time: the dashed part started at Today while the solid part was still at the beginning. Now the whole chart draws from left to right in one sweep, and the dashed part picks up where the solid part ends. This fixes:
+  - the savings goal chart (**Saved** and **Expected**);
+  - the Income source chart (**Net** and **Net (expected)**, or **Put in** and **Put in (expected)** for investments, with the other lines keeping pace);
+  - the Expense chart **Cumulative Paid & Future Dues** (**Paid** and **Projected**).
+
 ## [2.26.2] - 2026-12-21
 
 ### Fixed

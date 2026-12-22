@@ -35,6 +35,7 @@ import {
   EmptyState,
   IconTile,
   InlineIcon,
+  lineSweep,
   Modal,
   MoneyInput,
   PaymentDraftTarget,
@@ -599,6 +600,7 @@ export const ExpenseDetailPage: React.FC = () => {
                     strokeWidth={2.5}
                     dot={false}
                     connectNulls
+                    shape={lineSweep()}
                   />
                   <Line
                     type={CHART_CURVE}
@@ -608,6 +610,7 @@ export const ExpenseDetailPage: React.FC = () => {
                     strokeDasharray="5 5"
                     dot={false}
                     connectNulls
+                    shape={lineSweep()}
                   />
                 </LineChart>
               </ResponsiveContainer>

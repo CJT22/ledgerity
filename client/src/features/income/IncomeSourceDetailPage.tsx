@@ -25,7 +25,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { ChartMarkerSettings, lineWithMarkers, renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
+import { ChartMarkerSettings, lineSweep, renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -433,8 +433,8 @@ export const IncomeSourceDetailPage: React.FC = () => {
                 {isInvestment ? (
                   <>
                     <ReferenceLine y={0} stroke={gridStroke} />
-                    <Line type={CHART_CURVE} dataKey="Value" stroke="#0ea5e9" strokeWidth={2.5} dot={false} connectNulls />
-                    <Line type={CHART_CURVE} dataKey="Put in" stroke="#64748b" strokeWidth={2} dot={false} connectNulls shape={lineWithMarkers(markers)} />
+                    <Line type={CHART_CURVE} dataKey="Value" stroke="#0ea5e9" strokeWidth={2.5} dot={false} connectNulls shape={lineSweep()} />
+                    <Line type={CHART_CURVE} dataKey="Put in" stroke="#64748b" strokeWidth={2} dot={false} connectNulls shape={lineSweep(markers)} />
                     <Line
                       type={CHART_CURVE}
                       dataKey="Put in (expected)"
@@ -443,14 +443,15 @@ export const IncomeSourceDetailPage: React.FC = () => {
                       strokeDasharray="5 5"
                       dot={false}
                       connectNulls
+                      shape={lineSweep()}
                     />
                   </>
                 ) : (
                   <>
                     <ReferenceLine y={0} stroke={axisTickColor} />
-                    <Line type={CHART_CURVE} dataKey="Earned" stroke="#10b981" strokeWidth={2} dot={false} connectNulls />
-                    <Line type={CHART_CURVE} dataKey="Costs" stroke="#f43f5e" strokeWidth={2} dot={false} connectNulls />
-                    <Line type={CHART_CURVE} dataKey="Net" stroke="#6366f1" strokeWidth={2.5} dot={false} connectNulls shape={lineWithMarkers(markers)} />
+                    <Line type={CHART_CURVE} dataKey="Earned" stroke="#10b981" strokeWidth={2} dot={false} connectNulls shape={lineSweep()} />
+                    <Line type={CHART_CURVE} dataKey="Costs" stroke="#f43f5e" strokeWidth={2} dot={false} connectNulls shape={lineSweep()} />
+                    <Line type={CHART_CURVE} dataKey="Net" stroke="#6366f1" strokeWidth={2.5} dot={false} connectNulls shape={lineSweep(markers)} />
                     <Line
                       type={CHART_CURVE}
                       dataKey="Net (expected)"
@@ -459,6 +460,7 @@ export const IncomeSourceDetailPage: React.FC = () => {
                       strokeDasharray="5 5"
                       dot={false}
                       connectNulls
+                      shape={lineSweep()}
                     />
                   </>
                 )}

@@ -12,7 +12,7 @@ import {
   Trash2,
   Trophy,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Area,
@@ -27,7 +27,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { renderChartLegend, accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
+import { areaWithMarkers, ChartMarkerSettings, lineSweep, MarkerLine, renderChartLegend, accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { diffDaysISO, formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -100,6 +100,7 @@ export const SavingsGoalDetailPage: React.FC = () => {
   const isDark = resolvedTheme === 'dark';
   const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
   const axisTickColor = isDark ? '#94a3b8' : '#64748b';
+  const settledDates = useRef<string | null>(null);
 
   const chartData = useMemo(() => {
     if (!data) return [];
@@ -138,6 +139,25 @@ export const SavingsGoalDetailPage: React.FC = () => {
   const shownFlows = tab === 'past' ? pastFlows : upcomingFlows;
   const entryById = new Map(entries.map((e) => [e.id, e]));
   const color = accentHex(goal.color);
+
+  // Date lines ride on the Saved area, so they fade in as it reaches them, like the other charts
+  const markerLines: MarkerLine[] = [];
+  if (goal.targetDate && !finished) {
+    markerLines.push({ date: goal.targetDate, label: 'Target date', color: axisTickColor, dash: '2 4', fontSize: 10 });
+  }
+  if (finished && goal.completedAt) {
+    // The chart ends where the goal finished: mark it with how it ended
+    markerLines.push({
+      date: goal.completedAt,
+      label: goal.kind === 'open' ? 'Closed' : OUTCOME_LABELS[goal.outcome ?? 'closed'],
+      color: goal.outcome === 'reached' ? '#f59e0b' : axisTickColor,
+      dash: '2 4',
+      fontSize: 10,
+    });
+  } else {
+    markerLines.push({ date: today, label: 'Today', color: axisTickColor, dash: '2 4', fontSize: 10 });
+  }
+  const markers: ChartMarkerSettings = { settledDates, lines: markerLines };
 
   // ---- Actions ------------------------------------------------------------
 
@@ -465,33 +485,18 @@ export const SavingsGoalDetailPage: React.FC = () => {
                     label={{ value: `Target ${formatCompact(summary.target)}`, fontSize: 10, fill: '#f59e0b', position: 'insideTopLeft' }}
                   />
                 ) : null}
-                {goal.targetDate && !finished && (
-                  <ReferenceLine
-                    x={goal.targetDate}
-                    stroke={axisTickColor}
-                    strokeDasharray="2 4"
-                    label={{ value: 'Target date', fontSize: 10, fill: axisTickColor, position: 'top' }}
-                  />
-                )}
-                {finished && goal.completedAt ? (
-                  // The chart ends where the goal finished: mark it with how it ended
-                  <ReferenceLine
-                    x={goal.completedAt}
-                    stroke={goal.outcome === 'reached' ? '#f59e0b' : axisTickColor}
-                    strokeDasharray="2 4"
-                    label={{
-                      value: goal.kind === 'open' ? 'Closed' : OUTCOME_LABELS[goal.outcome ?? 'closed'],
-                      fontSize: 10,
-                      fill: goal.outcome === 'reached' ? '#f59e0b' : axisTickColor,
-                      position: 'top',
-                    }}
-                  />
-                ) : (
-                  <ReferenceLine x={today} stroke={axisTickColor} strokeDasharray="2 4" label={{ value: 'Today', fontSize: 10, fill: axisTickColor, position: 'top' }} />
-                )}
-                <Area type={CHART_CURVE} dataKey="Saved" stroke={color} strokeWidth={2.5} fill="url(#savedFill)" connectNulls isAnimationActive={false} />
+                <Area
+                  type={CHART_CURVE}
+                  dataKey="Saved"
+                  stroke={color}
+                  strokeWidth={2.5}
+                  fill="url(#savedFill)"
+                  connectNulls
+                  shape={areaWithMarkers(markers)}
+                />
                 {!finished && (
-                  <Line type={CHART_CURVE} dataKey="Expected" stroke={color} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
+                  // Uncovered by the same sweep as Saved, so it carries on from where Saved ends
+                  <Line type={CHART_CURVE} dataKey="Expected" stroke={color} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls shape={lineSweep()} />
                 )}
               </ComposedChart>
             </ResponsiveContainer>

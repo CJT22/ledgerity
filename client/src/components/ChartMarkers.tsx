@@ -1,4 +1,4 @@
-import React, { RefObject, useEffect } from 'react';
+import React, { RefObject, useEffect, useId } from 'react';
 import {
   AreaRevealShape,
   type AreaRevealShapeProps,
@@ -150,13 +150,20 @@ const ChartMarkers: React.FC<ChartMarkersProps> = ({ points, progress, drawnToX,
   );
 };
 
+/**
+ * How far a left-to-right sweep across the whole chart has come. Recharts uncovers an Area this way:
+ * from its first date to its last, even where it has no values.
+ */
+const sweepTo = (points: ReadonlyArray<MarkerPoint>, progress: number) => {
+  const from = points[0]?.x ?? 0;
+  const to = points[points.length - 1]?.x ?? 0;
+  return { from, tip: from + progress * (to - from) };
+};
+
 /** For `<Area shape={…} />`: the usual line and fill, with markers on top. */
 export const areaWithMarkers = (settings: ChartMarkerSettings) => (props: AreaRevealShapeProps) => {
   const points = props.points ?? [];
   const progress = props.animationElapsedTime ?? 1;
-  // An area is uncovered from left to right
-  const from = points[0]?.x ?? 0;
-  const to = points[points.length - 1]?.x ?? 0;
   return (
     <>
       <AreaRevealShape {...props} />
@@ -164,7 +171,7 @@ export const areaWithMarkers = (settings: ChartMarkerSettings) => (props: AreaRe
         {...settings}
         points={points}
         progress={progress}
-        drawnToX={props.isEntrance ? from + progress * (to - from) : null}
+        drawnToX={props.isEntrance ? sweepTo(points, progress).tip : null}
       />
     </>
   );
@@ -185,6 +192,52 @@ export const lineWithMarkers = (settings: ChartMarkerSettings) => (props: LineDr
     </>
   );
 };
+
+/** Room left of the first point, so the start of the stroke isn't cut off. */
+const SWEEP_PAD_PX = 8;
+
+const LineSweep: React.FC<LineDrawShapeProps & { markers?: ChartMarkerSettings }> = ({ markers, ...props }) => {
+  const clipId = `line-sweep-${useId().replace(/[^\w-]/g, '')}`;
+  const points = props.points ?? [];
+  const progress = props.animationElapsedTime ?? 1;
+  const sweeping = Boolean(props.isEntrance) && (Boolean(props.isAnimating) || progress < 1);
+  const { from, tip } = sweepTo(points, progress);
+  return (
+    <>
+      {sweeping ? (
+        <g>
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={from - SWEEP_PAD_PX} y={-1e5} width={Math.max(0, tip - from) + SWEEP_PAD_PX} height={2e5} />
+            </clipPath>
+          </defs>
+          <g clipPath={`url(#${clipId})`}>
+            {/* Drawn whole and uncovered by the sweep, not along its own length */}
+            <LineDrawShape {...props} visibleLength={null} />
+          </g>
+        </g>
+      ) : (
+        <LineDrawShape {...props} />
+      )}
+      {markers && (
+        <ChartMarkers {...markers} points={points} progress={progress} drawnToX={sweeping ? tip : null} />
+      )}
+    </>
+  );
+};
+
+/**
+ * For `<Line shape={…} />` on a chart where a solid "so far" line carries on as a dashed "expected"
+ * one from Today. By default each line is drawn along its own length at the same time, so the
+ * dashed part starts at Today while the solid part is still at the start. This uncovers the line
+ * left to right across the whole chart instead, the same way an Area is, so every line and area on
+ * the chart moves as one and the solid part hands over to the dashed part at Today. Use it on every
+ * line of such a chart (keeping the default animation timing on all of them), and pass markers to
+ * one line only.
+ */
+export const lineSweep = (markers?: ChartMarkerSettings) => (props: LineDrawShapeProps) => (
+  <LineSweep {...props} markers={markers} />
+);
 
 /**
  * For `<Area dot={…} />`: with a single day there is no line to draw, so Recharts skips the shape.
