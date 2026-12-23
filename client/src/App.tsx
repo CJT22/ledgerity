@@ -1,5 +1,5 @@
 import React from 'react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ConfirmDialog, Layout, StartupGate, ToastContainer } from './components';
 import { CommandPaletteProvider } from './components/CommandPalette';
 import { QuickActionsProvider } from './components/QuickActions';
@@ -21,7 +21,7 @@ import { SettingsPage } from './features/settings/SettingsPage';
 export default function App() {
   return (
     <AppProvider>
-      <HashRouter>
+      <BrowserRouter>
         <StartupGate>
         <QuickActionsProvider>
         <CommandPaletteProvider>
@@ -49,7 +49,7 @@ export default function App() {
         </StartupGate>
         <ToastContainer />
         <ConfirmDialog />
-      </HashRouter>
+      </BrowserRouter>
     </AppProvider>
   );
 }

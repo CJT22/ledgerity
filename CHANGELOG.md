@@ -3,6 +3,14 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.27.0] - 2026-12-23
+
+### Changed
+- **Cleaner page addresses.** Addresses no longer have `#/` in them: the Calendar is now at `localhost:5174/calendar` instead of `localhost:5174/#/calendar`, and the Dashboard is just `localhost:5174/`. Refreshing a page or opening a saved link still takes you straight to that page.
+
+### Upgrading
+- Bookmarks or open tabs from earlier versions that still have `#/` in the address will open the Dashboard. Open the page you want again and update the bookmark.
+
 ## [2.26.4] - 2026-12-23
 
 ### Fixed
