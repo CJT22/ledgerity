@@ -314,6 +314,9 @@ const MonthChart: React.FC<{
   formatCompact: Fmt;
 }> = ({ data, theme, focusSeries, compare, onCompareChange, formatAmount, formatCompact }) => {
   const { colors, gridStroke, axisTick, isDark } = theme;
+  // Already on when the chart opens: last month's lines wait for this month's to finish drawing.
+  // Switched on by hand: they fade in right away. (The chart remounts for every month.)
+  const [compareToggled, setCompareToggled] = useState(false);
   const v = (c: number | null) => (c === null ? null : c / 100);
   const points: DayPoint[] = data.days.map((d) => ({
     ...d,
@@ -367,7 +370,10 @@ const MonthChart: React.FC<{
         </div>
         <button
           type="button"
-          onClick={() => onCompareChange(!compare)}
+          onClick={() => {
+            setCompareToggled(true);
+            onCompareChange(!compare);
+          }}
           aria-pressed={compare}
           title={`Show ${prevMonth} as faint dashed lines`}
           className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
@@ -425,6 +431,7 @@ const MonthChart: React.FC<{
               series.map((s) => (
                 <Line
                   key={`prev-${s.key}`}
+                  className={compareToggled ? 'chart-line-fade-in' : 'chart-line-fade-in chart-line-fade-in-after-draw'}
                   type={CHART_CURVE}
                   dataKey={`prev${s.key[0].toUpperCase()}${s.key.slice(1)}V`}
                   name={`${s.name} (${prevMonth})`}

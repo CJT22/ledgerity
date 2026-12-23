@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.26.4] - 2026-12-23
+
+### Fixed
+- **Last month's lines in Review no longer appear before this month's.** With **Compare with last month** turned on, the dashed lines used to be there at once when the page opened, while the solid lines were still being drawn. Now the solid lines draw first, then the dashed ones fade in. When you turn the comparison on yourself, they fade in right away.
+
 ## [2.26.3] - 2026-12-22
 
 ### Fixed

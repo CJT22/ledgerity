@@ -96,7 +96,25 @@ select:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+/* Chart lines that fade in instead of being drawn, e.g. last month's in Review */
+@keyframes chart-line-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.chart-line-fade-in {
+  animation: chart-line-fade-in 600ms ease-in-out backwards;
+}
+/* Waits for the chart's other lines: 1500ms is how long Recharts takes to draw them */
+.chart-line-fade-in-after-draw {
+  animation-delay: 1500ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* The other lines aren't drawn in either, so there is nothing to wait for */
+  .chart-line-fade-in-after-draw {
+    animation-delay: 0s;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
