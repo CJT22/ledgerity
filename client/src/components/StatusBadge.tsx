@@ -35,11 +35,11 @@ export const PaidStatusBadge: React.FC<{ dueDate: ISODate; paidOn?: ISODate }> =
     return (
       <span
         title={`${when}, ${dayCount(days)} after the due date`}
-        className="inline-flex items-center align-middle gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap shrink-0"
+        className="inline-flex items-center align-middle gap-1 text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap shrink-0"
       >
-        <Clock className="w-3 h-3" aria-hidden="true" />
+        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
         <span>Paid late</span>
-        <span className="font-normal text-amber-600 dark:text-amber-400">· +{dayCount(days)}</span>
+        <span className="font-normal">· +{dayCount(days)}</span>
       </span>
     );
   }
@@ -56,7 +56,7 @@ export const PaidStatusBadge: React.FC<{ dueDate: ISODate; paidOn?: ISODate }> =
     );
   }
   return (
-    <span title={`${when}, on the due date`} className="inline-flex">
+    <span title={`${when}, on the due date`} className="inline-flex align-middle">
       <StatusBadge status="paid" />
     </span>
   );
@@ -80,15 +80,15 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label }) => {
       );
     case 'overdue':
       return (
-        <span className="inline-flex items-center align-middle gap-1 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 px-1.5 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300 whitespace-nowrap shrink-0">
-          <AlertCircle className="w-3 h-3" aria-hidden="true" />
+        <span className="inline-flex items-center align-middle gap-1 text-xs font-medium text-rose-700 dark:text-rose-400 whitespace-nowrap shrink-0">
+          <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{label ?? 'Overdue'}</span>
         </span>
       );
     case 'due_today':
       return (
-        <span className="inline-flex items-center align-middle gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap shrink-0">
-          <Clock className="w-3 h-3" aria-hidden="true" />
+        <span className="inline-flex items-center align-middle gap-1 text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap shrink-0">
+          <Clock className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{label ?? 'Due today'}</span>
         </span>
       );

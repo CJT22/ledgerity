@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.28.1] - 2026-12-26
+
+### Changed
+- **Statuses all look the same now.** **Paid late**, **Overdue** and **Due today** used to sit in a coloured box, while **Paid**, **Partial** and **Upcoming** were plain text. Now every status is coloured text with an icon, so rows in a schedule line up and stay the same height. Overdue is still red and Paid late and Due today are still amber, so they stand out as before.
+
 ## [2.28.0] - 2026-12-26
 
 ### Added
