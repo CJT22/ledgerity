@@ -3,6 +3,17 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.28.2] - 2026-12-26
+
+### Changed
+- **The rest of the statuses lose their boxes too**, so they match the ones changed in 2.28.1: coloured text with an icon, always on one line.
+  - **Expenses:** a planned part's **% saved** (or **Saved**) in the Status column, which used to wrap onto two lines, and **Save for it**.
+  - **Savings:** a goal's **Target**, **Ongoing**, **Target reached** and how a finished goal ended, on the Savings page, a goal's page and an expense's **Saving for This** card.
+  - **Income:** a source's standing, such as **In profit**, **Earning**, **Up 12%** or **₱X to break even**, now with an arrow or clock icon.
+  - **Projections:** **Ended** and **Ends soon** on the Projections page, plus **Paid**, **Edited**, **Skipped**, **Missed** and **Excluded** on a projection's rows.
+  - **Income and Savings activity lists:** **Missed**, **Skipped**, **Edited** and **Cut short: target reached**.
+- Labels that only say what kind of item something is keep their small box. These include **Planned**, **Baseline**, **Scenario of…**, **Rolling**, **Expenses**, **Income**, **Automatic**, categories and the backup kind in Settings.
+
 ## [2.28.1] - 2026-12-26
 
 ### Changed

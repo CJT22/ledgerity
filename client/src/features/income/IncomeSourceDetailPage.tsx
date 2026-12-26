@@ -7,6 +7,7 @@ import {
   HandCoins,
   Link2,
   Plus,
+  SkipForward,
   Trash2,
   TrendingUp,
   Unlink,
@@ -25,7 +26,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { ChartMarkerSettings, lineSweep, renderChartLegend, Card, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
+import { ChartMarkerSettings, lineSweep, renderChartLegend, Card, StatusText, EmptyState, IconSelect, IconTile, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -777,8 +778,16 @@ const FlowRow: React.FC<{
           <Tag>{originLabel}</Tag>
           {f.category && <Tag>{CATEGORY_LABELS[f.category]}</Tag>}
           {f.type !== 'income' && f.type !== 'cost' && <Tag>{FLOW_LABELS[f.type]}</Tag>}
-          {f.skipped && <Tag tone="rose">Missed</Tag>}
-          {f.edited && !f.skipped && <Tag tone="amber">Edited</Tag>}
+          {f.skipped && (
+            <StatusText tone="rose" icon={SkipForward}>
+              Missed
+            </StatusText>
+          )}
+          {f.edited && !f.skipped && (
+            <StatusText tone="amber" icon={Edit3}>
+              Edited
+            </StatusText>
+          )}
         </div>
         {(f.note || (f.edited && f.originalDate && f.originalDate !== f.date)) && (
           <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={f.note}>

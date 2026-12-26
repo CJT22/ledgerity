@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   CalendarCog,
+  Check,
   CircleCheck,
   FastForward,
   ChevronDown,
@@ -12,11 +13,12 @@ import {
   EyeOff,
   MoreHorizontal,
   RotateCcw,
+  SkipForward,
   Trash2,
 } from 'lucide-react';
 import { formatDisplayDate } from '@shared/domain';
 import { CutoffPeriodGroup, ISODate, Money, ProjectionRow } from '@shared/types';
-import { Card } from '../../components';
+import { Card, StatusText } from '../../components';
 import { isEditableScheduleRow } from './ScheduleDateEditor';
 
 export type RowFilter = 'all' | 'add' | 'minus';
@@ -299,12 +301,26 @@ const RowTags: React.FC<{ row: ProjectionRow }> = ({ row }) => (
     {row.source === 'linked_plan_advance' && (
       <Tag tone="emerald" title="Planned to pay ahead of the due date">In advance</Tag>
     )}
-    {row.paid && <Tag tone="emerald">Paid</Tag>}
-    {row.edited && !row.skipped && <Tag tone="slate" title="Changed for this date only">Edited</Tag>}
-    {row.skipped && !row.isLinkedFromExpense && (
-      <Tag tone="slate">{row.source === 'linked_income' ? 'Missed' : 'Skipped'}</Tag>
+    {row.paid && (
+      <StatusText tone="emerald" icon={Check}>
+        Paid
+      </StatusText>
     )}
-    {row.excluded && <Tag tone="slate">Excluded</Tag>}
+    {row.edited && !row.skipped && (
+      <StatusText tone="slate" icon={Edit3} title="Changed for this date only">
+        Edited
+      </StatusText>
+    )}
+    {row.skipped && !row.isLinkedFromExpense && (
+      <StatusText tone="slate" icon={SkipForward}>
+        {row.source === 'linked_income' ? 'Missed' : 'Skipped'}
+      </StatusText>
+    )}
+    {row.excluded && (
+      <StatusText tone="slate" icon={EyeOff}>
+        Excluded
+      </StatusText>
+    )}
   </>
 );
 

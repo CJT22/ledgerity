@@ -855,13 +855,13 @@ export const ExpenseDetailPage: React.FC = () => {
                       <Link
                         to={`/savings/${g.goal.id}`}
                         title={`${g.goal.name}: ${formatAmount(g.balance)} saved`}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium hover:underline ${
+                        className={`inline-flex items-center align-middle gap-1 text-xs font-medium whitespace-nowrap shrink-0 hover:underline ${
                           g.status === 'reached'
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-violet-700 dark:text-violet-400'
                         }`}
                       >
-                        <PiggyBank className="w-3 h-3" />
+                        <PiggyBank className="w-3.5 h-3.5" aria-hidden="true" />
                         {g.status === 'reached' ? 'Saved' : `${pct(g.progress)} saved`}
                       </Link>
                     );
@@ -870,9 +870,9 @@ export const ExpenseDetailPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openGoalFor([ps.part.id])}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-violet-700 dark:hover:text-violet-300"
+                      className="inline-flex items-center align-middle gap-1 text-xs font-medium whitespace-nowrap shrink-0 text-slate-500 dark:text-slate-400 hover:text-violet-700 dark:hover:text-violet-300"
                     >
-                      <PiggyBank className="w-3 h-3" />
+                      <PiggyBank className="w-3.5 h-3.5" aria-hidden="true" />
                       Save for it
                     </button>
                   );

@@ -1,6 +1,6 @@
 import { CheckCircle2, Flag, Infinity as InfinityIcon, ShoppingBag, Trophy } from 'lucide-react';
 import React from 'react';
-import { accentHex, accentTint } from '../../components';
+import { accentHex } from '../../components';
 import { SavingsGoalSummary } from '@shared/types';
 import { isBoughtOutcome, OUTCOME_LABELS, pct } from './savingsLabels';
 
@@ -48,15 +48,18 @@ export const GoalRing: React.FC<{ summary: SavingsGoalSummary; size?: number; st
   );
 };
 
-/** Status chip: running target, ongoing, reached (gold), or how a finished goal ended. */
+/**
+ * Status, as plain coloured text with an icon like StatusBadge: running target, ongoing,
+ * reached (gold), or how a finished goal ended.
+ */
 export const GoalBadge: React.FC<{ summary: SavingsGoalSummary }> = ({ summary }) => {
-  const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap';
+  const base = 'inline-flex items-center align-middle gap-1 text-xs font-medium whitespace-nowrap shrink-0';
   const { goal, status } = summary;
   if (status === 'completed' && goal.outcome) {
     if (goal.outcome === 'reached') {
       return (
-        <span className={`${base} bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300`}>
-          <Trophy className="w-3 h-3" />
+        <span className={`${base} text-amber-700 dark:text-amber-400`}>
+          <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
           {OUTCOME_LABELS.reached}
         </span>
       );
@@ -64,38 +67,38 @@ export const GoalBadge: React.FC<{ summary: SavingsGoalSummary }> = ({ summary }
     if (isBoughtOutcome(goal.outcome)) {
       // Bought before the finish: the goal's own colour, a step below the gold of a reached goal
       return (
-        <span className={`${base} text-slate-800 dark:text-slate-100`} style={{ backgroundColor: accentTint(goal.color) }}>
-          <ShoppingBag className="w-3 h-3" style={{ color: accentHex(goal.color) }} />
+        <span className={`${base} text-slate-700 dark:text-slate-200`}>
+          <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" style={{ color: accentHex(goal.color) }} />
           {OUTCOME_LABELS[goal.outcome]}
         </span>
       );
     }
     return (
-      <span className={`${base} bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300`}>
-        <CheckCircle2 className="w-3 h-3" />
+      <span className={`${base} text-slate-600 dark:text-slate-300`}>
+        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
         {OUTCOME_LABELS[goal.outcome]}
       </span>
     );
   }
   if (status === 'reached') {
     return (
-      <span className={`${base} bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300`}>
-        <Trophy className="w-3 h-3" />
+      <span className={`${base} text-amber-700 dark:text-amber-400`}>
+        <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
         Target reached
       </span>
     );
   }
   if (goal.kind === 'open') {
     return (
-      <span className={`${base} bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300`}>
-        <InfinityIcon className="w-3 h-3" />
+      <span className={`${base} text-sky-700 dark:text-sky-400`}>
+        <InfinityIcon className="w-3.5 h-3.5" aria-hidden="true" />
         Ongoing
       </span>
     );
   }
   return (
-    <span className={`${base} bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300`}>
-      <Flag className="w-3 h-3" />
+    <span className={`${base} text-violet-700 dark:text-violet-400`}>
+      <Flag className="w-3.5 h-3.5" aria-hidden="true" />
       Target
     </span>
   );

@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCcw,
   ShoppingBag,
+  SkipForward,
   Trash2,
   Trophy,
 } from 'lucide-react';
@@ -27,7 +28,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../../api';
-import { areaWithMarkers, ChartMarkerSettings, lineSweep, MarkerLine, renderChartLegend, accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
+import { areaWithMarkers, ChartMarkerSettings, lineSweep, MarkerLine, renderChartLegend, accentHex, accentStripe, Card, EmptyState, IconTile, InlineIcon, StatCard, StatusText, CHART_CURVE, isNotFoundError, LoadError } from '../../components';
 import { useApp } from '../../context/AppContext';
 import { diffDaysISO, formatShortDate, todayISODate } from '@shared/domain';
 import {
@@ -552,9 +553,21 @@ export const SavingsGoalDetailPage: React.FC = () => {
                         </span>
                         {f.origin === 'schedule' && <Chip>Automatic</Chip>}
                         {f.type !== 'deposit' && <Chip>{ENTRY_LABELS[f.type]}</Chip>}
-                        {f.skipped && <Chip>Skipped</Chip>}
-                        {f.edited && !f.skipped && <Chip>Edited</Chip>}
-                        {f.capped && <Chip>Cut short: target reached</Chip>}
+                        {f.skipped && (
+                          <StatusText tone="slate" icon={SkipForward}>
+                            Skipped
+                          </StatusText>
+                        )}
+                        {f.edited && !f.skipped && (
+                          <StatusText tone="slate" icon={Edit3}>
+                            Edited
+                          </StatusText>
+                        )}
+                        {f.capped && (
+                          <StatusText tone="amber" icon={Trophy}>
+                            Cut short: target reached
+                          </StatusText>
+                        )}
                       </div>
                       {f.note && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{f.note}</div>}
                     </div>

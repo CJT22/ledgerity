@@ -1,4 +1,4 @@
-import { CopyPlus, GitCompare, Plus, Repeat2, Star, Trash2, TrendingUp } from 'lucide-react';
+import { Clock, CopyPlus, GitCompare, Plus, Repeat2, Star, Trash2, TrendingUp } from 'lucide-react';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
@@ -231,7 +231,8 @@ export const ProjectionsListPage: React.FC = () => {
                           </span>
                         )}
                         {(endState === 'ended' || endState === 'ending_soon') && (
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-amber-700 dark:text-amber-400">
+                            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                             {endState === 'ended' ? 'Ended' : 'Ends soon'}
                           </span>
                         )}

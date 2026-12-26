@@ -3,12 +3,39 @@ import {
   Check,
   Clock,
   Link2,
+  LucideIcon,
   Sparkles,
 } from 'lucide-react';
 import React from 'react';
 import { getPaidDaysLate } from '@shared/domain';
 import { DueStatus, ExpenseStatus, ISODate } from '@shared/types';
 import { useApp } from '../context/AppContext';
+
+const STATUS_TONE = {
+  emerald: 'text-emerald-700 dark:text-emerald-400',
+  amber: 'text-amber-700 dark:text-amber-400',
+  rose: 'text-rose-700 dark:text-rose-400',
+  slate: 'text-slate-500 dark:text-slate-400',
+} as const;
+
+/**
+ * A status shown next to an item, such as "Paid", "Skipped" or "Edited": plain coloured text with
+ * an icon, the same look as StatusBadge. Labels that only say what kind of item it is stay chips.
+ */
+export const StatusText: React.FC<{
+  tone: keyof typeof STATUS_TONE;
+  icon: LucideIcon;
+  title?: string;
+  children: React.ReactNode;
+}> = ({ tone, icon: Icon, title, children }) => (
+  <span
+    title={title}
+    className={`inline-flex items-center align-middle gap-1 text-xs font-medium whitespace-nowrap shrink-0 ${STATUS_TONE[tone]}`}
+  >
+    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+    {children}
+  </span>
+);
 
 const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
