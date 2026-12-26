@@ -39,6 +39,7 @@ export function buildCalendar(state: AppState, from: ISODate, to: ISODate, today
       amount: due.remaining > 0 ? due.remaining : due.amount,
       direction: 'out',
       status: due.status,
+      ...(due.paidOn ? { paidOn: due.paidOn } : {}),
       icon: due.expenseIcon,
       color: due.expenseColor,
       link: `/expenses/${due.expenseId}`,

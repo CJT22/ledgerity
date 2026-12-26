@@ -257,6 +257,36 @@ describe('Calendar and search', () => {
     expect(cal.projectionName).toBe('Next 4 months');
   });
 
+  it('tells when a paid due was paid, for recurring parts and installments alike', () => {
+    const s = createEmptyState({ setupComplete: true });
+    s.expenses = [{ id: 'e1', name: 'Phone', icon: 'i:smartphone', color: '#0ea5e9', archived: false }];
+    s.parts = [
+      {
+        id: 'sub',
+        expenseId: 'e1',
+        name: 'Plan',
+        kind: 'recurring',
+        isPlanned: false,
+        price: 100000,
+        paymentMode: null,
+        recurrence: { freq: 'monthly', interval: 1, startDate: '2026-09-10', weekendRule: 'none' },
+      },
+    ];
+    s.payments = [
+      // September: 2 days late; October: 3 days early; November: half paid
+      { id: 'a', date: '2026-09-12', amount: 100000, targetType: 'recurring_occurrence', targetId: 'sub', occurrenceDate: '2026-09-10' },
+      { id: 'b', date: '2026-10-07', amount: 100000, targetType: 'recurring_occurrence', targetId: 'sub', occurrenceDate: '2026-10-10' },
+      { id: 'c', date: '2026-11-10', amount: 50000, targetType: 'recurring_occurrence', targetId: 'sub', occurrenceDate: '2026-11-10' },
+    ];
+    const dues = buildCalendar(s, '2026-09-01', '2026-11-30', TODAY).events.filter((e) => e.kind === 'due');
+    expect(dues.map((e) => [e.date, e.status, e.paidOn])).toEqual([
+      ['2026-09-10', 'paid', '2026-09-12'],
+      ['2026-10-10', 'paid', '2026-10-07'],
+      ['2026-11-10', expect.any(String), undefined],
+    ]);
+    expect(dues[2].status).not.toBe('paid');
+  });
+
   it('indexes every kind of thing by name', () => {
     const index = buildSearchIndex(createSeedState(TODAY));
     expect(index.find((e) => e.title === 'Gaming PC')).toMatchObject({ kind: 'expense', to: '/expenses/exp_pc' });
@@ -401,6 +431,23 @@ describe('API (2.18.0)', () => {
     expect((await call('GET', '/review/2026')).data.months).toHaveLength(12);
     expect((await call('GET', '/review/2026-13')).status).toBe(400);
     expect((await call('GET', '/search-index')).data.length).toBeGreaterThan(10);
+  });
+
+  it('sends the day each paid due was paid, with the schedule and the calendar', async () => {
+    const detail = await call('GET', '/expenses/exp_pc');
+    const dues = detail.data.summary.planSchedules.flatMap((s: { dues: { status: string; paidOn?: string }[] }) => s.dues);
+    const paid = dues.filter((d: { status: string }) => d.status === 'paid');
+    expect(paid.length).toBeGreaterThan(0);
+    expect(paid.every((d: { paidOn?: string }) => /^\d{4}-\d{2}-\d{2}$/.test(d.paidOn ?? ''))).toBe(true);
+    expect(dues.filter((d: { status: string; paidOn?: string }) => d.status !== 'paid' && d.paidOn)).toEqual([]);
+    const cal = await call('GET', '/calendar?from=2026-08-01&to=2026-11-30');
+    // Installments and recurring parts (charges have no due date to be late against)
+    const paidEvents = cal.data.events.filter(
+      (e: { key: string; kind: string; status?: string }) =>
+        e.kind === 'due' && e.status === 'paid' && !e.key.startsWith('due:chg_')
+    );
+    expect(paidEvents.length).toBeGreaterThan(0);
+    expect(paidEvents.every((e: { paidOn?: string }) => !!e.paidOn)).toBe(true);
   });
 
   it('exports version 9+ with rolling projections, and still imports version 8 backups', async () => {

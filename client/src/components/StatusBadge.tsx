@@ -6,7 +6,61 @@ import {
   Sparkles,
 } from 'lucide-react';
 import React from 'react';
-import { DueStatus, ExpenseStatus } from '@shared/types';
+import { getPaidDaysLate } from '@shared/domain';
+import { DueStatus, ExpenseStatus, ISODate } from '@shared/types';
+import { useApp } from '../context/AppContext';
+
+const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+/**
+ * How a paid due's payment date compared with its due date, in a few words:
+ * "1 day late", "3 days early", or null when paid on the day (or not paid in full).
+ */
+export function paidTimingText(dueDate: ISODate, paidOn: ISODate | undefined): string | null {
+  const days = getPaidDaysLate(dueDate, paidOn);
+  if (!days) return null;
+  return days > 0 ? `${dayCount(days)} late` : `${dayCount(-days)} early`;
+}
+
+/**
+ * The status of a due paid in full, telling late and early payments apart:
+ * "Paid late · +1 day" in amber, "Paid · 3 days early", or plain "Paid". Hover shows the paid date.
+ */
+export const PaidStatusBadge: React.FC<{ dueDate: ISODate; paidOn?: ISODate }> = ({ dueDate, paidOn }) => {
+  const { formatDate } = useApp();
+  const days = getPaidDaysLate(dueDate, paidOn);
+  if (days === null) return <StatusBadge status="paid" />;
+  const when = `Paid ${formatDate(paidOn!)}`;
+  if (days > 0) {
+    return (
+      <span
+        title={`${when}, ${dayCount(days)} after the due date`}
+        className="inline-flex items-center align-middle gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap shrink-0"
+      >
+        <Clock className="w-3 h-3" aria-hidden="true" />
+        <span>Paid late</span>
+        <span className="font-normal text-amber-600 dark:text-amber-400">· +{dayCount(days)}</span>
+      </span>
+    );
+  }
+  if (days < 0) {
+    return (
+      <span
+        title={`${when}, ${dayCount(-days)} before the due date`}
+        className="inline-flex items-center align-middle gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0"
+      >
+        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>Paid</span>
+        <span className="font-normal text-slate-500 dark:text-slate-400">· {dayCount(-days)} early</span>
+      </span>
+    );
+  }
+  return (
+    <span title={`${when}, on the due date`} className="inline-flex">
+      <StatusBadge status="paid" />
+    </span>
+  );
+};
 
 interface StatusBadgeProps {
   status: DueStatus | ExpenseStatus | 'linked' | 'planned_tag' | 'done';

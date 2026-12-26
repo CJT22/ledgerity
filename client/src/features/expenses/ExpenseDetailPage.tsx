@@ -43,6 +43,7 @@ import {
   ProgressRing,
   QuickPaymentModal,
   StatCard,
+  PaidStatusBadge,
   StatusBadge,
   CHART_CURVE,
   isNotFoundError,
@@ -1237,7 +1238,11 @@ export const ExpenseDetailPage: React.FC = () => {
                                   {due.paid > 0 ? formatAmount(due.paid) : '—'}
                                 </td>
                                 <td className="py-2 px-2">
-                                  <StatusBadge status={due.status} />
+                                  {due.status === 'paid' ? (
+                                    <PaidStatusBadge dueDate={due.dueDate} paidOn={due.paidOn} />
+                                  ) : (
+                                    <StatusBadge status={due.status} />
+                                  )}
                                 </td>
                                 <td className="py-2 px-2 text-right">
                                   {rem > 0 ? (

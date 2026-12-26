@@ -3,6 +3,13 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.28.0] - 2026-12-26
+
+### Added
+- **Late and early payments now show.** When an installment was paid after its due date, its row in the schedule says **Paid late · +1 day** (or however many days) in amber, instead of a plain **Paid**. Installments paid ahead of time say **Paid · 3 days early**. Hover over the status to see the date it was paid.
+- **The Calendar shows this too**, for installments and recurring fees: a paid due reads, for example, **Paid 1 day late** (in amber) or **Paid 3 days early**.
+- A due that was paid in more than one payment counts as paid on the day of the payment that finished it.
+
 ## [2.27.0] - 2026-12-23
 
 ### Changed

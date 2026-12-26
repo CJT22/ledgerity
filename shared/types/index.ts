@@ -123,6 +123,8 @@ export interface PlanDue {
   kind: 'down_payment' | 'installment';
   paid: Money;
   status: DueStatus;
+  /** When it was paid in full (the payment that completed it). Absent until then. */
+  paidOn?: ISODate;
 }
 
 export type PaymentTargetType = 'part' | 'plan_due' | 'plan_charge' | 'recurring_occurrence';
@@ -835,6 +837,8 @@ export interface UpcomingDueItem {
   targetType: PaymentTargetType;
   targetId: string;
   occurrenceDate?: ISODate;
+  /** When it was paid in full (the payment that completed it). Absent until then. */
+  paidOn?: ISODate;
 }
 
 export interface DashboardData {
@@ -988,6 +992,8 @@ export interface CalendarEvent {
   direction: 'in' | 'out' | 'none';
   /** Dues: their status; other kinds: 'skipped' for a missed or skipped date. */
   status?: DueStatus | 'skipped';
+  /** Dues paid in full: the day the last of it was paid, to tell late or early payments apart. */
+  paidOn?: ISODate;
   icon?: string;
   color?: string;
   /** Where tapping it goes (a route such as /expenses/exp_1). */

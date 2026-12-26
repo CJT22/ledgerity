@@ -8,7 +8,7 @@ import {
   PlanScheduleResult,
   RecurrenceRule,
 } from '../types';
-import { adjustWeekend, todayISODate } from './date';
+import { adjustWeekend, diffDaysISO, todayISODate } from './date';
 import { expand } from './recurrence';
 
 export function computePlanDueKey(planId: string, seq: number): string {
@@ -27,6 +27,28 @@ export function getPlanDueStatus(
   if (paid > 0) return 'partial';
   if (dueDate === today) return 'due_today';
   return 'upcoming';
+}
+
+/**
+ * The day a due was paid in full: the date of the payment that brought the total up to `amount`,
+ * counting payments oldest first. Undefined while it's not fully paid (or costs nothing).
+ */
+export function getPaidOnDate(payments: Payment[], amount: Money): ISODate | undefined {
+  if (amount <= 0) return undefined;
+  let total = 0;
+  for (const p of [...payments].sort((a, b) => a.date.localeCompare(b.date))) {
+    total += p.amount;
+    if (total >= amount) return p.date;
+  }
+  return undefined;
+}
+
+/**
+ * How many days after its due date a due was paid: positive when late, negative when early,
+ * 0 on the day. Null when it isn't paid in full.
+ */
+export function getPaidDaysLate(dueDate: ISODate, paidOn: ISODate | undefined): number | null {
+  return paidOn ? diffDaysISO(paidOn, dueDate) : null;
 }
 
 /** Dues in a year for each plan frequency. */
@@ -147,21 +169,21 @@ export function buildSchedule(
   const dueDates = generatePlanDueDates(plan);
   const dues: PlanDue[] = [];
 
-  const getPaidForDue = (seq: number, dueDate: ISODate): Money => {
+  const paymentsForDue = (seq: number, dueDate: ISODate): Payment[] => {
     const key = computePlanDueKey(plan.id, seq);
-    return payments
-      .filter(
-        (p) =>
-          p.targetType === 'plan_due' &&
-          (p.targetId === key || (p.targetId === plan.id && p.occurrenceDate === dueDate))
-      )
-      .reduce((s, p) => s + p.amount, 0);
+    return payments.filter(
+      (p) =>
+        p.targetType === 'plan_due' &&
+        (p.targetId === key || (p.targetId === plan.id && p.occurrenceDate === dueDate))
+    );
   };
 
   if (downPayment > 0) {
     const dpDateRaw = plan.downPaymentDate || plan.firstDueDate;
     const dpDate = adjustWeekend(dpDateRaw, plan.weekendRule);
-    const paid = getPaidForDue(0, dpDate);
+    const forDue = paymentsForDue(0, dpDate);
+    const paid = forDue.reduce((s, p) => s + p.amount, 0);
+    const paidOn = getPaidOnDate(forDue, downPayment);
     dues.push({
       planId: plan.id,
       seq: 0,
@@ -170,6 +192,7 @@ export function buildSchedule(
       kind: 'down_payment',
       paid,
       status: getPlanDueStatus(downPayment, paid, dpDate, today),
+      ...(paidOn ? { paidOn } : {}),
     });
   }
 
@@ -186,7 +209,9 @@ export function buildSchedule(
       if (isLast) amount += feeRemainder;
     }
     const dueDate = dueDates[i] ?? plan.firstDueDate;
-    const paid = getPaidForDue(seq, dueDate);
+    const forDue = paymentsForDue(seq, dueDate);
+    const paid = forDue.reduce((s, p) => s + p.amount, 0);
+    const paidOn = getPaidOnDate(forDue, amount);
     dues.push({
       planId: plan.id,
       seq,
@@ -195,6 +220,7 @@ export function buildSchedule(
       kind: 'installment',
       paid,
       status: getPlanDueStatus(amount, paid, dueDate, today),
+      ...(paidOn ? { paidOn } : {}),
     });
   }
 

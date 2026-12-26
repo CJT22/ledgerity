@@ -7,6 +7,8 @@ import {
   checkpointRowName,
   expand,
   getCutoffPeriods,
+  getPaidDaysLate,
+  getPaidOnDate,
   normalizeRecurrence,
   partAlreadyPaidPayments,
   partKindChangeProblem,
@@ -199,6 +201,35 @@ describe('installment schedule', () => {
     expect(s.dues.map((d) => d.status)).toEqual(['paid', 'overdue', 'upcoming']);
     expect(s.totalPaid).toBe(400_000);
     expect(s.totalRemaining).toBe(800_000);
+  });
+
+  it('records when each due was paid in full, so late and early payments show', () => {
+    const plan = basePlan({ principal: 1_200_000, termCount: 3 });
+    const pays: Payment[] = [
+      // #1: a day late
+      { id: 'p1', date: '2026-01-16', amount: 400_000, targetType: 'plan_due', targetId: 'plan:1' },
+      // #2: half early, the rest three days late: paid in full on the later date
+      { id: 'p3', date: '2026-02-18', amount: 200_000, targetType: 'plan_due', targetId: 'plan:2' },
+      { id: 'p2', date: '2026-02-10', amount: 200_000, targetType: 'plan_due', targetId: 'plan:2' },
+      // #3: only partly paid
+      { id: 'p4', date: '2026-03-01', amount: 100_000, targetType: 'plan_due', targetId: 'plan:3' },
+    ];
+    const s = buildSchedule(plan, pays, '2026-03-05');
+    expect(s.dues.map((d) => d.paidOn)).toEqual(['2026-01-16', '2026-02-18', undefined]);
+    expect(s.dues.map((d) => getPaidDaysLate(d.dueDate, d.paidOn))).toEqual([1, 3, null]);
+    expect(getPaidDaysLate('2026-04-15', '2026-04-12')).toBe(-3);
+    expect(getPaidDaysLate('2026-04-15', '2026-04-15')).toBe(0);
+  });
+
+  it('paid-on date is the payment that completes the due, counting oldest first', () => {
+    const pays: Payment[] = [
+      { id: 'b', date: '2026-01-20', amount: 300, targetType: 'plan_due', targetId: 'x' },
+      { id: 'a', date: '2026-01-10', amount: 700, targetType: 'plan_due', targetId: 'x' },
+      { id: 'c', date: '2026-01-25', amount: 50, targetType: 'plan_due', targetId: 'x' },
+    ];
+    expect(getPaidOnDate(pays, 1000)).toBe('2026-01-20');
+    expect(getPaidOnDate(pays, 2000)).toBeUndefined();
+    expect(getPaidOnDate(pays, 0)).toBeUndefined();
   });
 
   it('allocates financing cost across grouped parts proportionally, summing exactly', () => {

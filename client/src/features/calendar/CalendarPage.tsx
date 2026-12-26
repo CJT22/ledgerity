@@ -3,9 +3,9 @@ import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-reac
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
-import { Card, IconTile, LoadError, PaymentDraftTarget, QuickPaymentModal } from '../../components';
+import { Card, IconTile, LoadError, paidTimingText, PaymentDraftTarget, QuickPaymentModal } from '../../components';
 import { useApp, usePageData } from '../../context/AppContext';
-import { parseISODate, toISODate, todayISODate } from '@shared/domain';
+import { getPaidDaysLate, parseISODate, toISODate, todayISODate } from '@shared/domain';
 import { CalendarData, CalendarEvent, CalendarEventKind, ISODate } from '@shared/types';
 
 const KINDS: { kind: CalendarEventKind; label: string; dot: string; pill: string }[] = [
@@ -329,7 +329,11 @@ export const CalendarPage: React.FC = () => {
                         className={`flex items-center gap-1 rounded px-1 py-px text-[11px] leading-tight truncate ${KIND_STYLE[e.kind].pill} ${
                           faded(e) ? 'opacity-50 line-through' : ''
                         }`}
-                        title={`${e.title}${e.amount ? ` · ${formatAmount(e.amount)}` : ''}`}
+                        title={`${e.title}${e.amount ? ` · ${formatAmount(e.amount)}` : ''}${
+                          e.status === 'paid' && paidTimingText(e.date, e.paidOn)
+                            ? ` · Paid ${paidTimingText(e.date, e.paidOn)}`
+                            : ''
+                        }`}
                       >
                         <span className={`w-1.5 h-1.5 shrink-0 rounded-full ${dotFor(e)}`} />
                         <span className="truncate">{e.title}</span>
@@ -437,7 +441,10 @@ const EventRow: React.FC<{
 }> = ({ event: e, formatAmount, onPay, onOpen }) => {
   const style = KIND_STYLE[e.kind];
   const sign = e.direction === 'in' ? '+' : e.direction === 'out' ? '−' : '';
-  const statusText = e.status ? STATUS_TEXT[e.status] : undefined;
+  // Paid dues say whether the payment came late or early, e.g. "Paid 1 day late"
+  const timing = e.status === 'paid' ? paidTimingText(e.date, e.paidOn) : null;
+  const paidLate = e.status === 'paid' && (getPaidDaysLate(e.date, e.paidOn) ?? 0) > 0;
+  const statusText = timing ? `Paid ${timing}` : e.status ? STATUS_TEXT[e.status] : undefined;
   return (
     <div className={`flex items-center gap-2.5 rounded-lg px-1.5 py-2 ${faded(e) ? 'opacity-60' : ''}`}>
       {e.icon ? (
@@ -458,7 +465,9 @@ const EventRow: React.FC<{
         <span className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 min-w-0">
           <span className={`w-1.5 h-1.5 shrink-0 rounded-full ${dotFor(e)}`} />
           <span className="truncate">
-            {statusText ? `${statusText} · ` : ''}
+            {statusText && (
+              <span className={paidLate ? 'font-medium text-amber-600 dark:text-amber-400' : ''}>{statusText} · </span>
+            )}
             {e.subtitle}
           </span>
         </span>

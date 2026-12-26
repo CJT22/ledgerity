@@ -18,6 +18,7 @@ import {
   formatDisplayDate,
   getExpenseRelatedPayments,
   getNextPaydayInfo,
+  getPaidOnDate,
   paydayMovesFrom,
   projectionEndState,
   runProjection,
@@ -353,6 +354,7 @@ export function collectExpenseDues(state: AppState, today: ISODate, until: ISODa
           targetType: 'plan_due',
           targetId: computePlanDueKey(plan.id, due.seq),
           occurrenceDate: due.dueDate,
+          ...(due.paidOn ? { paidOn: due.paidOn } : {}),
         });
       }
 
@@ -382,15 +384,15 @@ export function collectExpenseDues(state: AppState, today: ISODate, until: ISODa
       if (part.isPlanned || part.kind !== 'recurring' || !part.recurrence) continue;
       // From the first date, like the expense's own overdue count, so old unpaid dates still show
       for (const occ of expand(part.recurrence, part.recurrence.startDate, until)) {
-        const paid = expPayments
-          .filter(
-            (p) =>
-              p.targetType === 'recurring_occurrence' &&
-              p.targetId === part.id &&
-              (p.occurrenceDate === occ.originalDate || p.occurrenceDate === occ.effectiveDate)
-          )
-          .reduce((s, p) => s + p.amount, 0);
+        const forOcc = expPayments.filter(
+          (p) =>
+            p.targetType === 'recurring_occurrence' &&
+            p.targetId === part.id &&
+            (p.occurrenceDate === occ.originalDate || p.occurrenceDate === occ.effectiveDate)
+        );
+        const paid = forOcc.reduce((s, p) => s + p.amount, 0);
         const rem = Math.max(0, part.price - paid);
+        const paidOn = getPaidOnDate(forOcc, part.price);
         out.push({
           ...base,
           id: `rec_${part.id}_${occ.originalDate}`,
@@ -404,6 +406,7 @@ export function collectExpenseDues(state: AppState, today: ISODate, until: ISODa
           targetType: 'recurring_occurrence',
           targetId: part.id,
           occurrenceDate: occ.originalDate,
+          ...(paidOn ? { paidOn } : {}),
         });
       }
     }
