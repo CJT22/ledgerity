@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.28.3] - 2026-12-26
+
+### Fixed
+- **"Quick edit" stays on one line.** On an expense's **Parts & Line Items**, a planned part's row (the one with the **Can I afford it?** button) could squeeze **Quick edit** onto two lines. The actions there, and **Save** and **Cancel** while editing, now always stay on one line. **Log payment** in an installment schedule no longer wraps either.
+
 ## [2.28.2] - 2026-12-26
 
 ### Changed

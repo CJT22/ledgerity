@@ -890,7 +890,7 @@ export const ExpenseDetailPage: React.FC = () => {
               render: (ps) => {
                 if (inlinePartEdit?.id === ps.part.id) {
                   return (
-                    <div className="inline-flex items-center gap-1.5">
+                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => void handleInlinePartSave()}
@@ -909,7 +909,8 @@ export const ExpenseDetailPage: React.FC = () => {
                   );
                 }
                 return (
-                  <div className="inline-flex items-center gap-1">
+                  // Kept on one line: "Quick edit" must not wrap when other columns grow
+                  <div className="inline-flex items-center gap-1 whitespace-nowrap">
                     {ps.part.isPlanned && (
                       <button
                         type="button"
@@ -1261,7 +1262,7 @@ export const ExpenseDetailPage: React.FC = () => {
                                           suggestedAmount: rem,
                                         })
                                       }
-                                      className="px-2.5 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 font-medium"
+                                      className="px-2.5 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 font-medium whitespace-nowrap"
                                     >
                                       Log payment
                                     </button>
