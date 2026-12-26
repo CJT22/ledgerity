@@ -249,7 +249,9 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
             )}
 
             {expenseId && partOptions.length > 0 && (
-              <fieldset>
+              // min-w-0: a fieldset is never narrower than its content by default, so long part
+              // names would push the prices past the edge instead of being cut short
+              <fieldset className="min-w-0">
                 <legend className={labelClass}>Parts to save for</legend>
                 <div className="space-y-1">
                   {partOptions.map((p) => (
@@ -260,10 +262,14 @@ export const SavingsGoalFormModal: React.FC<SavingsGoalFormModalProps> = ({ open
                         onChange={(e) =>
                           setPartIds((prev) => (e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id)))
                         }
-                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        className="shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                       />
-                      <span className="flex-1 truncate">{p.name}</span>
-                      <span className="font-mono-num tabular-nums text-slate-500 dark:text-slate-400">{formatAmount(p.price)}</span>
+                      <span className="flex-1 min-w-0 truncate" title={p.name}>
+                        {p.name}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap font-mono-num tabular-nums text-slate-500 dark:text-slate-400">
+                        {formatAmount(p.price)}
+                      </span>
                     </label>
                   ))}
                 </div>

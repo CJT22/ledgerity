@@ -3,6 +3,13 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.28.4] - 2026-12-26
+
+### Fixed
+- **Long part names no longer push prices off the edge.** In **New Savings Goal** (and when editing a goal), choosing **Planned parts of an expense** with a long part name used to push its price past the edge of the window. Long names are now cut short with "…", and the price always shows. Hover over a name to see all of it. The same fix applies to:
+  - the parts list on a savings goal's page;
+  - **Parts to buy** in **Can I afford it?**.
+
 ## [2.28.3] - 2026-12-26
 
 ### Fixed

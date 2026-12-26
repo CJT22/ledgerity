@@ -683,11 +683,15 @@ export const SavingsGoalDetailPage: React.FC = () => {
                 <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                   {summary.linkedParts.map((p) => (
                     <li key={p.id} className="px-4 py-2 flex items-center gap-3 text-xs">
-                      <span className="flex-1 truncate text-slate-900 dark:text-slate-100">{p.name}</span>
-                      <span className={`text-[11px] ${p.isPlanned ? 'text-violet-600 dark:text-violet-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                      <span className="flex-1 min-w-0 truncate text-slate-900 dark:text-slate-100" title={p.name}>
+                        {p.name}
+                      </span>
+                      <span className={`shrink-0 whitespace-nowrap text-[11px] ${p.isPlanned ? 'text-violet-600 dark:text-violet-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                         {p.isPlanned ? 'Planned' : 'Bought'}
                       </span>
-                      <span className="font-mono-num tabular-nums text-slate-700 dark:text-slate-300">{formatAmount(p.price)}</span>
+                      <span className="shrink-0 whitespace-nowrap font-mono-num tabular-nums text-slate-700 dark:text-slate-300">
+                        {formatAmount(p.price)}
+                      </span>
                     </li>
                   ))}
                 </ul>

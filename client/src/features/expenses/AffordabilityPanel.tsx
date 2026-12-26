@@ -259,7 +259,7 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
             </select>
           </div>
 
-          <fieldset className="mb-4">
+          <fieldset className="mb-4 min-w-0">
             <legend className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Parts to buy</legend>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800">
               {plannedParts.map((p) => {
@@ -273,10 +273,12 @@ export const AffordabilityPanel: React.FC<AffordabilityPanelProps> = ({
                         type="checkbox"
                         checked={pick.checked}
                         onChange={(e) => setPick(p.id, { checked: e.target.checked })}
-                        className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                        className="shrink-0 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
                       />
                       <span className="min-w-0">
-                        <span className="block font-medium text-slate-900 dark:text-slate-100 truncate">{p.name}</span>
+                        <span className="block font-medium text-slate-900 dark:text-slate-100 truncate" title={p.name}>
+                          {p.name}
+                        </span>
                         {goal && (
                           <span className="inline-flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400">
                             <PiggyBank className="w-3 h-3" />
