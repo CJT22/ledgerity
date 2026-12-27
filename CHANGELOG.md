@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.29.1] - 2026-12-27
+
+### Changed
+- **New projection items start on today.** In **Add Projection Item**, the **Start Date** used to begin on the projection's first day, so you usually had to change it. It now starts on today. If today is outside the projection's dates, it starts on the projection's first or last day instead, so the new item always shows up in the projection.
+
 ## [2.29.0] - 2026-12-27
 
 ### Changed

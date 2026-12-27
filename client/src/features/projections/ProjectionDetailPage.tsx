@@ -40,7 +40,15 @@ import {
   LoadError,
 } from '../../components';
 import { useApp, usePageData } from '../../context/AppContext';
-import { DEFAULT_ROLLING_MONTHS, diffDaysISO, formatShortDate, projectionEndState, todayISODate } from '@shared/domain';
+import {
+  DEFAULT_ROLLING_MONTHS,
+  diffDaysISO,
+  formatShortDate,
+  maxISO,
+  minISO,
+  projectionEndState,
+  todayISODate,
+} from '@shared/domain';
 import {
   InstallmentAdvance,
   ISODate,
@@ -857,7 +865,7 @@ export const ProjectionDetailPage: React.FC = () => {
       <ProjectionItemDrawer
         open={itemDrawerOpen}
         projectionId={projection.id}
-        defaultDate={projection.startDate}
+        defaultDate={minISO(maxISO(today, projection.startDate), projection.endDate)}
         rangeStart={projection.startDate}
         rangeEnd={projection.endDate}
         item={editingSeriesItem}
