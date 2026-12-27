@@ -293,6 +293,14 @@ export const ProjectionDetailPage: React.FC = () => {
   };
 
   const handleDeleteSeries = async (item: ProjectionItem) => {
+    const ok = await confirm({
+      title: `Delete "${item.name}"?`,
+      message:
+        'Every date in this series is removed from the projection, including any dates you edited. Nothing on the Expenses or Income pages changes.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
     toastDeleted('Series deleted', await api.deleteProjectionItem(item.id));
     void load();
   };
@@ -374,6 +382,16 @@ export const ProjectionDetailPage: React.FC = () => {
     onRemoveAdvanceDate: (row) => void handleRemoveAdvanceDate(row),
     onEditScheduleDate: (row) => setEditingScheduleRow(row),
     onDeleteCheckpoint: async (checkpointId) => {
+      const checkpoint = result.checkpoints.find((c) => c.id === checkpointId);
+      const ok = await confirm({
+        title: 'Remove this checkpoint?',
+        message: checkpoint
+          ? `The balance you recorded on ${formatDate(checkpoint.date)} (${formatAmount(checkpoint.actualBalance)}) is removed, and the balances after it go back to the projected amounts.`
+          : 'The balance you recorded is removed, and the balances after it go back to the projected amounts.',
+        confirmLabel: 'Remove',
+        destructive: true,
+      });
+      if (!ok) return;
       toastDeleted('Checkpoint removed', await api.deleteCheckpoint(checkpointId));
       void load();
     },

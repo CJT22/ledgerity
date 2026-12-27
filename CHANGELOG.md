@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.29.0] - 2026-12-27
+
+### Changed
+- **Deleting a series or removing a checkpoint now asks first.** On a projection's page, choosing **Delete series** or **Remove checkpoint** from a row's **⋯** menu used to remove it straight away. You now see a confirmation first: the series one names the series, and the checkpoint one shows the date and balance you recorded. Choose **Cancel** to keep it.
+
 ## [2.28.4] - 2026-12-26
 
 ### Fixed
