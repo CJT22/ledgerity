@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.30.0] - 2026-12-28
+
+### Changed
+- **"Show archived" stays on while you use the app.** On **Expenses** and **Income**, ticking **Show archived** used to untick itself whenever you opened an item and came back, or went to another page. Each page now remembers your choice until you close Ledgerity's browser tab, even if you reload the page. The next time you start Ledgerity, archived items are hidden again.
+
 ## [2.29.1] - 2026-12-27
 
 ### Changed

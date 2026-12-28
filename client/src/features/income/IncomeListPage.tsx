@@ -2,7 +2,7 @@ import { HandCoins, Plus, Search } from 'lucide-react';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
-import { accentStripe, Card, EmptyState, IconTile, StatCard, LoadError } from '../../components';
+import { accentStripe, Card, EmptyState, IconTile, StatCard, LoadError, useSessionFlag } from '../../components';
 import { useApp, usePageData } from '../../context/AppContext';
 import { IncomeSourceKind, IncomeSourceSummary } from '@shared/types';
 import { IncomeSourceFormModal } from './IncomeSourceFormModal';
@@ -16,7 +16,7 @@ export const IncomeListPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [kindFilter, setKindFilter] = useState<'all' | IncomeSourceKind>('all');
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useSessionFlag('ledgerity_show_archived_income');
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
 

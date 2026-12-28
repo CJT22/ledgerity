@@ -29,3 +29,4 @@ export { rememberColor } from './colors/recentColors';
 export * from './ChartLegend';
 export * from './ChartMarkers';
 export * from './LoadError';
+export { useSessionFlag } from './useSessionFlag';

@@ -11,6 +11,7 @@ import {
   StatCard,
   StatusBadge,
   LoadError,
+  useSessionFlag,
 } from '../../components';
 import { useApp, usePageData } from '../../context/AppContext';
 import { todayISODate } from '@shared/domain';
@@ -25,7 +26,7 @@ export const ExpensesListPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | ExpenseStatus>('all');
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useSessionFlag('ledgerity_show_archived_expenses');
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
 
