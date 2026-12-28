@@ -1,13 +1,54 @@
 import { RefreshCw, ServerCrash, WifiOff } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { SplashScreen } from './SplashScreen';
 import { WelcomeScreen } from './WelcomeScreen';
 
+/** Set once the splash has played in this browser tab, so it plays again only on the next start. */
+const SPLASH_SHOWN_KEY = 'ledgerity_splash_shown';
+
+function splashAlreadyShown(): boolean {
+  try {
+    return window.sessionStorage.getItem(SPLASH_SHOWN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Decides what to show before the app proper: a loading state, the "can't reach server"
- * screen, or the first-run welcome. Otherwise renders the app.
+ * Decides what to show before the app proper: the startup splash (first load of a session),
+ * a loading state, the "can't reach server" screen, or the first-run welcome. Otherwise
+ * renders the app.
  */
 export const StartupGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { ready, initialLoadError } = useApp();
+  const [showSplash, setShowSplash] = useState(() => !splashAlreadyShown());
+  // The app mounts only once the splash starts leaving: rendering it during the intro keeps the
+  // browser too busy to draw the logo's animation, which then skips to its end
+  const [revealed, setRevealed] = useState(!showSplash);
+  const reveal = useCallback(() => setRevealed(true), []);
+
+  const finishSplash = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(SPLASH_SHOWN_KEY, 'true');
+    } catch {
+      // storage blocked: the splash just plays again on reload
+    }
+    setShowSplash(false);
+  }, []);
+
+  return (
+    <>
+      {revealed && <StartupContent>{children}</StartupContent>}
+      {/* Drawn over the content so it fades out onto the app (or the error screen) */}
+      {showSplash && (
+        <SplashScreen ready={ready || !!initialLoadError} onReveal={reveal} onFinished={finishSplash} />
+      )}
+    </>
+  );
+};
+
+const StartupContent: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { ready, initialLoadError, refreshContext, settings } = useApp();
   const [retrying, setRetrying] = useState(false);
 

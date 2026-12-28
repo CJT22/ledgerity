@@ -110,10 +110,82 @@ select:disabled {
   animation-delay: 1500ms;
 }
 
+/* Startup splash (SplashScreen): the logo builds up block by block, then the name fades in */
+@keyframes splash-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes splash-slide {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes splash-pop {
+  from {
+    transform: translate(-8px, 8px) scale(0);
+    opacity: 0;
+  }
+}
+@keyframes splash-breathe {
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes splash-fade-up {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+.splash-block {
+  transform-box: fill-box;
+}
+/* Held at the first frame (blocks hidden) until the page has painted and the tab is visible */
+.splash-screen:not(.splash-playing) .splash-block,
+.splash-screen:not(.splash-playing) .splash-text {
+  animation-play-state: paused;
+}
+.splash-rise {
+  transform-origin: bottom;
+  animation: splash-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.splash-slide {
+  transform-origin: left;
+  animation: splash-slide 550ms cubic-bezier(0.22, 1, 0.36, 1) 400ms backwards;
+}
+/* The two small steps pop in, then gently pulse if loading outlasts the intro (INTRO_MS) */
+.splash-step-1 {
+  transform-origin: center;
+  animation:
+    splash-pop 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 900ms backwards,
+    splash-breathe 1600ms ease-in-out 2800ms infinite;
+}
+.splash-step-2 {
+  transform-origin: center;
+  animation:
+    splash-pop 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 1100ms backwards,
+    splash-breathe 1600ms ease-in-out 3000ms infinite;
+}
+.splash-text {
+  animation: splash-fade-up 550ms ease-out backwards;
+}
+.splash-text-1 {
+  animation-delay: 1450ms;
+}
+.splash-text-2 {
+  animation-delay: 1550ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* The other lines aren't drawn in either, so there is nothing to wait for */
   .chart-line-fade-in-after-draw {
     animation-delay: 0s;
+  }
+  /* The splash shows its finished logo straight away instead of building it */
+  .splash-block,
+  .splash-text {
+    animation: none !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

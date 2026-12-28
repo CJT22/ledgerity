@@ -3,6 +3,11 @@
 All notable changes to Ledgerity are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.31.0] - 2026-12-28
+
+### Added
+- **A splash screen when Ledgerity starts.** The Ledgerity logo now builds itself block by block over about two seconds, then the name and tagline appear and stay for a moment so you can read them. Once your data has loaded, it fades away into the app. If Ledgerity opens in a background tab, the animation waits until you switch to that tab. If loading takes a little longer, the logo's small blocks gently pulse until it's ready. The splash plays once each time you start Ledgerity. It doesn't play again when you reload the page or move between pages. If your device is set to reduce motion, the logo appears without animating.
+
 ## [2.30.0] - 2026-12-28
 
 ### Changed
